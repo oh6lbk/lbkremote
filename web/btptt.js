@@ -1,10 +1,10 @@
 "use strict";
 // Bluetooth-mikrofonin PTT-painike (esim. Inrico B01). Ääni kulkee puhelimen tavallista reittiä; painike lähettää
-// omalla yhteydellään tekstin +PTT=P (painettu) ja +PTT=R (vapautettu), BLE-painike joko saman tekstin tai tavun 1/0.
+// omalla yhteydellään tekstin +PTT=P tai +PTTS=P (painettu) ja +PTT=R tai +PTTS=R (vapautettu), BLE-painike joko saman tekstin tai tavun 1/0.
 class PttText{
   constructor(){this.s=""}
   feed(b){const out=[];if(b.length===1&&b[0]<2){this.s="";return[b[0]===1]}
-    for(const x of b){this.s=(this.s+String.fromCharCode(x)).slice(-16);if(this.s.endsWith("+PTT=P"))out.push(true);else if(this.s.endsWith("+PTT=R"))out.push(false);else continue;this.s=""}
+    for(const x of b){this.s=(this.s+String.fromCharCode(x)).slice(-16);const m=this.s.match(/\+PTTS?=([PR])$/);if(!m)continue;out.push(m[1]==="P");this.s=""}
     return out}}
 // sama painallus voi toistua: uusi lähetys alkaa vain uudesta painalluksesta, ei katkaistun lähetyksen toistosta
 class PttHold{
@@ -50,7 +50,7 @@ else{
       else if(kind&&s==="linked"){linked=true;appRead=reader();note("yhdistetty sovellus");text("Mikrofonin painike on yhdistetty")}
       else if(kind){up();if(linked){brokeAt=performance.now();note("katkesi")}linked=false;text("Mikrofonin painike katosi, yritetään uudelleen")}};
     // muut reitit (kuulokekomento, mediapainike): kirjataan lokiin, ja tuttu +PTT-teksti toimii niidenkin kautta
-    let seen=0;window.appEvent=(k,s)=>{if(!kind)return;if(seen++<80)note(k+" "+s);if(k==="komento"&&appRead&&/PTT/.test(s)){const m=s.replace(/[^A-Z0-9+=]/gi,"").match(/\+PTT=+([PR])/);if(m)appRead([...("+PTT="+m[1])].map(c=>c.charCodeAt(0)))}};
+    let seen=0;window.appEvent=(k,s)=>{if(!kind)return;if(seen++<80)note(k+" "+s);if(k==="komento"&&appRead&&/PTT/.test(s)){const m=s.replace(/[^A-Z0-9+=]/gi,"").match(/\+PTTS?=+([PR])/);if(m)appRead([...("+PTT="+m[1])].map(c=>c.charCodeAt(0)))}};
     window.appBytes=b=>{if(kind&&appRead)appRead(b)};
     if(P.bt)LbkApp.btResume()}
   btn.spp.onclick=()=>pick("spp");btn.ble.onclick=()=>pick("ble");
