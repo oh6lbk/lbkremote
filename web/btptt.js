@@ -52,7 +52,9 @@ else{
       else if(kind&&s==="linked"){linked=true;appRead=reader();note("yhdistetty sovellus");text("Mikrofonin painike on yhdistetty")}
       else if(kind){up();if(linked){brokeAt=performance.now();note("katkesi")}linked=false;text("Mikrofonin painike katosi, yritetään uudelleen")}};
     // muut reitit (kuulokekomento, mediapainike): kirjataan lokiin, ja tuttu +PTT-teksti toimii niidenkin kautta
-    let seen=0;window.appEvent=(k,s)=>{if(!kind)return;if(seen++<80)note(k+" "+s);if(k==="komento"&&appRead&&/PTT/.test(s)){const m=s.replace(/[^A-Z0-9+=]/gi,"").match(/\+PTTS?=+([PR])/);if(m)appRead([...("+PTT="+m[1])].map(c=>c.charCodeAt(0)))}};
+    let seen=0;const hunt=$("btHunt");hunt.hidden=!LbkApp.btHunt;hunt.onclick=()=>{if(!tx)LbkApp.btHunt()};
+    window.appEvent=(k,s)=>{if(k==="koe"){note("koe "+s);txt($("btWay"),s==="loppu"?T("Painiketta ei löytynyt."):s.startsWith("loytyi")?T("Painike löytyi!"):T("Paina PTT:tä noin sekunnin välein. Kokeillaan tapaa")+" "+s);return}
+      if(!kind)return;if(seen++<80)note(k+" "+s);if(k==="komento"&&appRead&&/PTT/.test(s)){const m=s.replace(/[^A-Z0-9+=]/gi,"").match(/\+PTTS?=+([PR])/);if(m)appRead([...("+PTT="+m[1])].map(c=>c.charCodeAt(0)))}};
     window.appBytes=b=>{if(kind&&appRead)appRead(b)};
     if(P.bt)LbkApp.btResume()}
   btn.spp.onclick=()=>pick("spp");btn.ble.onclick=()=>pick("ble");
