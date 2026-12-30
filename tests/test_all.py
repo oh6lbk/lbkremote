@@ -61,6 +61,12 @@ class Settings(unittest.TestCase):
         with open(path, 'w') as f: f.write('[lbkremote]\nciv_address = kissa\n')
         with self.assertRaises(SystemExit): settings.load(path)
 
+    def test_who_uses_other_program(self):
+        own = '0 0 127.0.0.1:8712 127.0.0.1:40000 users:(("ohjelma",pid=1,fd=9))'
+        self.assertFalse(server.outside_user([])); self.assertFalse(server.outside_user([own, own.replace('127.0.0.1', '[::1]')]))
+        self.assertTrue(server.outside_user([own, '0 0 127.0.0.1:40002 127.0.0.1:8712 users:(("tailscaled",pid=2,fd=9))']))
+        self.assertTrue(server.outside_user(['0 0 192.0.2.1:8713 192.0.2.9:50000']))
+
     def test_works_without_other_program(self):
         async def go():
             s = server.Services(); return await s.other_active(), await s.start_other()
@@ -314,7 +320,7 @@ class EndToEnd(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await self.until(lambda: self.f.text == 'CQ ^EEEEEEEE^AA', 3)); self.assertTrue(self.f.tx)
         self.assertTrue(await self.until(lambda: ''.join(x['t'] for x in self.seen if isinstance(x, dict) and x['k'] == 'cw') == 'CQ ........Ä', 1))
         self.assertTrue(self.st._quiet())
-        await ws.close(); self.assertTrue(await self.until(lambda: not self.f.tx, 1)); self.assertGreater(self.f.stopped, 1)
+        await ws.close(); self.assertTrue(await self.until(lambda: not self.f.tx, 1)); self.assertTrue(await self.until(lambda: self.f.stopped > 1, 1))
         self.assertTrue(await self.until(lambda: not self.st._quiet(), 2))
 
     async def test_idle_gives_back(self):

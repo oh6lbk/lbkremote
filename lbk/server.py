@@ -88,6 +88,15 @@ class Pin:
             self._save()
 
 
+def outside_user(lines):
+    """Onko `ss -Htnp` -listassa yhteys muualta: suoraan toisesta laitteesta tai Tailscalen kautta."""
+    for line in lines:
+        w = line.split()
+        if 'tailscaled' in line or len(w) > 3 and not w[3].startswith(('127.', '[::1]', '[::ffff:127.')):
+            return True
+    return False
+
+
 class Services:
     """Vaihto toisen ohjelman kanssa: vain yksi ohjaa radiota kerrallaan. Ilman toista ohjelmaa ei tee mitään."""
 
@@ -101,7 +110,12 @@ class Services:
         return bool(OTHER) and (await self._run('systemctl', 'is-active', OTHER))[1].strip() in ('active', 'activating')
 
     async def other_in_use(self):
-        return True                 # ei tiedetä, joten kysytään käyttäjältä
+        ports = [p for p in S['other_ports'].replace(',', ' ').split() if p.isdigit()]
+        if not ports:
+            return True             # ei tiedetä, joten kysytään käyttäjältä
+        rule = ' or '.join('sport = :%s or dport = :%s' % (p, p) for p in ports)
+        code, out = await self._run('sudo', '-n', 'ss', '-Htnp', 'state', 'established', '( %s )' % rule)
+        return code != 0 or outside_user(out.splitlines())
 
     async def stop_other(self):
         return (await self._run('sudo', '-n', 'systemctl', 'stop', OTHER))[0] == 0
