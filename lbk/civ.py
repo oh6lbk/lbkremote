@@ -11,7 +11,7 @@ SPANS = (2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000)  # spektrin pu
 LEVELS = {'af': 0x01, 'rf': 0x02, 'sql': 0x03, 'nr_level': 0x06, 'power': 0x0A, 'mic': 0x0B,
           'comp_level': 0x0E, 'nb_level': 0x12}
 METERS = {'s': 0x02, 'po': 0x11, 'swr': 0x12, 'alc': 0x13}
-SWITCHES = {'nb': 0x22, 'nr': 0x40, 'comp': 0x44}
+SWITCHES = {'nb': 0x22, 'nr': 0x40, 'comp': 0x44, 'notch': 0x41}
 _LEVEL_NAME = {v: k for k, v in LEVELS.items()}
 _METER_NAME = {v: k for k, v in METERS.items()}
 _SWITCH_NAME = {v: k for k, v in SWITCHES.items()}
@@ -96,6 +96,32 @@ def set_level(name, percent):
 
 def set_switch(name, on):
     return frame(0x16, SWITCHES[name], 1 if on else 0)
+
+
+def set_filter(mode, data, n):
+    """Suodatin FIL1–FIL3 lähetelajia vaihtamatta."""
+    return frame(0x26, 0x00, MODE_CODE[mode], 1 if data else 0, n)
+
+
+# Radion etuaste: yksi neljästä. Vaimennin ja esivahvistin eivät ole yhtä aikaa päällä.
+FRONTS = {'off': (0x00, 0), 'amp1': (0x00, 1), 'amp2': (0x00, 2), 'att': (0x20, 0)}
+ATT_READ, AMP_READ, AGC_READ, WIDTH_READ = frame(0x11), frame(0x16, 0x02), frame(0x16, 0x12), frame(0x1A, 0x03)
+RIT_READ = frame(0x21, 0x00), frame(0x21, 0x01)
+RIT_OFF = frame(0x21, 0x01, 0)
+
+
+def set_front(name):
+    att, amp = FRONTS[name]
+    first, last = frame(0x11, att), frame(0x16, 0x02, amp)
+    return (last, first) if att else (first, last)
+
+
+def set_agc(n):
+    return frame(0x16, 0x12, n)
+
+
+def set_rit(hz):
+    return frame(0x21, 0x00, *bcd_le(abs(hz), 2), 1 if hz < 0 else 0)
 
 
 def set_span(half):
@@ -185,6 +211,18 @@ def decode(msg):
             return {_SWITCH_NAME[d[0]]: d[1] == 1}
         if cmd == 0x1A and len(d) >= 2 and d[0] == 0x06:
             return {'data': d[1] == 1}
+        if cmd == 0x11 and len(d) == 1:
+            return {'att': d[0] == 0x20}
+        if cmd == 0x16 and len(d) == 2 and d[0] == 0x02 and d[1] <= 2:
+            return {'amp': d[1]}
+        if cmd == 0x16 and len(d) == 2 and d[0] == 0x12 and d[1] <= 3:
+            return {'agc': d[1]}
+        if cmd == 0x1A and len(d) == 2 and d[0] == 0x03:
+            return {'width': from_bcd(d[1:])}       # merkitys riippuu lähetelajista
+        if cmd == 0x21 and len(d) == 4 and d[0] == 0x00:
+            return {'rit': from_bcd_le(d[1:3]) * (-1 if d[3] else 1)}
+        if cmd == 0x21 and len(d) == 2 and d[0] == 0x01:
+            return {'rit_on': d[1] == 1}
         if cmd == 0x1C and len(d) == 2 and d[0] == 0:
             return {'tx': d[1] == 1}
         if cmd == 0x1C and len(d) == 2 and d[0] == 1:

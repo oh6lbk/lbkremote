@@ -28,9 +28,10 @@
 
   <section class="dial">
     <div id="freq" class="freq" aria-label="Taajuus"></div>
-    <div class="side"><b id="modeTxt">–</b><div><button id="splitBtn" class="chip">SPLIT</button><button id="keyIn" class="chip">MHz</button></div></div>
+    <div class="side"><b id="modeTxt">–</b><div><button id="ritBtn" class="chip">RIT</button><button id="splitBtn" class="chip">SPLIT</button><button id="keyIn" class="chip">MHz</button></div></div>
     <div class="meter"><canvas id="sm" height="30"></canvas><b id="smTxt">S0</b></div>
-    <div id="splitBar" hidden><b>TX</b><button id="txIn" aria-label="Lähetystaajuus"></button><button data-k="-1">−1</button><button data-k="1">+1</button><button data-k="5">+5</button><button id="swap" aria-label="Vaihda kuuntelu- ja lähetystaajuus">A/B</button></div>
+    <div id="ritBar" class="bar" hidden><b>RIT</b><button id="ritTxt" aria-label="RIT 0"></button><button data-r="-50">−50</button><button data-r="-10">−10</button><button data-r="10">+10</button><button data-r="50">+50</button></div>
+    <div id="splitBar" class="bar" hidden><b>TX</b><button id="txIn" aria-label="Lähetystaajuus"></button><button data-k="-1">−1</button><button data-k="1">+1</button><button data-k="5">+5</button><button id="swap" aria-label="Vaihda kuuntelu- ja lähetystaajuus">A/B</button></div>
   </section>
 
   <section class="scope">
@@ -39,7 +40,7 @@
     <div id="idle" class="idle" hidden><p id="idleTxt"></p><button id="takeBtn" class="main">Ota radio käyttöön</button></div>
   </section>
 
-  <nav id="tabs"><button data-t="tune">Viritys</button><button data-t="set">Säädöt</button><button data-t="mem">Muistit</button><button data-t="met">Mittarit</button></nav>
+  <nav id="tabs"><button data-t="tune">Viritys</button><button data-t="set">Säädöt</button><button data-t="mem">Muistit</button><button data-t="dx">DX</button><button data-t="log">Loki</button><button data-t="met">Mittarit</button></nav>
 
   <section class="panel" id="p-tune">
     <div id="vfo"><button data-n="-10" aria-label="Kymmenen askelta alas">◀◀</button><button data-n="-1" aria-label="Askel alas">◀</button><canvas id="knob" role="slider" tabindex="0" aria-label="Viritysnuppi"></canvas><button data-n="1" aria-label="Askel ylös">▶</button><button data-n="10" aria-label="Kymmenen askelta ylös">▶▶</button></div>
@@ -47,10 +48,12 @@
     <div class="chips" id="modes"></div>
     <div class="chips wrap" id="bands"></div>
   </section>
-  <section class="panel" id="p-set"><div class="lv"><span>RX-ääni</span><input id="vol" type="range" min="0" max="200" step="5" aria-label="Kuuntelun äänenvoimakkuus"><b id="volTxt"></b></div><div class="chips wrap"><button id="hush"></button></div><div id="levels"></div>
-    <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="logout">Kirjaudu ulos</button></div>
+  <section class="panel" id="p-set"><div class="lv"><span>RX-ääni</span><input id="vol" type="range" min="0" max="200" step="5" aria-label="Kuuntelun äänenvoimakkuus"><b id="volTxt"></b></div><div id="rxset"><button id="filBtn"><small>Suodatin</small><b></b></button><button id="frontBtn"><small>Etuaste</small><b></b></button><button id="notchBtn"><small>Notch</small><b></b></button><button id="agcBtn"><small>AGC</small><b></b></button></div><div class="chips wrap"><button id="cleanBtn">Kohinanpoisto</button><button id="saveBtn">Säästötila</button></div><div id="levels"></div><div class="chips wrap"><button id="hush"></button></div>
+    <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="lang"></button><button id="logout">Kirjaudu ulos</button></div>
   </section>
-  <section class="panel" id="p-mem"><div class="chips wrap"><button id="memLoad">Hae muistit</button><button id="memSave">Tallenna muistiin…</button></div><div id="mems"></div></section>
+  <section class="panel" id="p-mem"><div class="head"><b>Lähetettävät viestit</b><button id="msgEdit" class="chip"></button></div><div id="msgs"></div><p id="msgHelp" class="none"></p><div class="chips wrap"><button id="memLoad">Hae muistit</button><button id="memSave">Tallenna muistiin…</button></div><div id="mems"></div></section>
+  <section class="panel" id="p-dx"><div class="chips"><button id="dxOn">DX näkyviin</button><button id="dxBand">Vain tämä bandi</button></div><div id="dxs"></div></section>
+  <section class="panel" id="p-log"><form id="qForm" autocomplete="off"><label class="wide"><span>Kutsu</span><input id="qCall" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" required></label><label><span>Annettu</span><input id="qSent" maxlength="8" inputmode="numeric"></label><label><span>Saatu</span><input id="qGot" maxlength="8" inputmode="numeric"></label><label class="wide"><span>Huomautus</span><input id="qNote" maxlength="80"></label><button class="main">Tallenna</button></form><p id="qInfo" class="none" role="status"></p><div class="head"><span id="logN"></span><a id="adif" class="chip" href="/loki.adi" download>Lataa ADIF</a></div><div id="logs"></div></section>
   <section class="panel" id="p-met"><div id="meters"></div></section>
 
   <footer>
@@ -66,6 +69,9 @@
 <div id="toast" role="status"></div>
 <script src="/scope.js"></script>
 <script src="/cw.js"></script>
+<script src="/en.js"></script>
 <script src="/app.js"></script>
+<script src="/extra.js"></script>
+<script src="/start.js"></script>
 </body>
 </html>

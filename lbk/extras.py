@@ -1,0 +1,191 @@
+"""Viestimuistit, loki ja DX-vihjeet. Tiedostot ovat käyttäjän asetuskansiossa, eivät koskaan ohjelman mukana."""
+import asyncio
+import json
+import logging
+import os
+import pathlib
+import re
+import time
+
+import numpy as np
+from aiohttp import ClientSession, ClientTimeout
+
+from . import audio, civ
+from .settings import S
+
+log = logging.getLogger('lisat')
+
+BANDS = ((1.8, 2, '160m'), (3.5, 4, '80m'), (5.06, 5.45, '60m'), (7, 7.3, '40m'), (10.1, 10.15, '30m'), (14, 14.35, '20m'),
+         (18.068, 18.168, '17m'), (21, 21.45, '15m'), (24.89, 24.99, '12m'), (28, 29.7, '10m'), (50, 54, '6m'), (70, 71, '4m'))
+CALL = re.compile(r'(?=.*\d)(?=.*[A-Z])[A-Z0-9/]{3,20}')
+
+
+def band(hz):
+    return next((n for a, b, n in BANDS if a <= hz / 1e6 <= b), '')
+
+
+def write(path, data):
+    """Kokonaan tai ei ollenkaan: virtakatko ei jätä vajaata tiedostoa."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.tmp')
+    with open(tmp, 'wb') as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+class Messages:
+    """Neljä CW-tekstiä ja kolme nauhoitettua puheviestiä."""
+    CW, VOICE, MAX_S = 4, 3, 20
+    CODES = {sign: code for code, sign in civ.MORSE.items() if len(sign) == 1}
+
+    def __init__(self, home):
+        self.home = pathlib.Path(home)
+        self.file = self.home / 'cw-viestit.json'
+        me = S['callsign'].upper()
+        self.cw = ['CQ CQ DE %s %s K' % (me, me) if me else 'CQ CQ', 'TU 73', '', '']
+        try:
+            old = json.loads(self.file.read_text())
+            self.cw = [str(x) for x in old][:self.CW] + [''] * (self.CW - len(old))
+        except (OSError, ValueError, TypeError):
+            pass
+
+    @classmethod
+    def clean(cls, text):
+        return ' '.join(''.join(ch for ch in str(text).upper() if ch in cls.CODES or ch == ' ').split())[:80]
+
+    def set_cw(self, n, text):
+        self.cw[n] = self.clean(text)
+        write(self.file, json.dumps(self.cw, ensure_ascii=False).encode())
+
+    def path(self, n):
+        return self.home / ('puhe%d.raw' % (n + 1))
+
+    def set_voice(self, n, blocks):
+        """Painalluksen napsahdukset pois alusta ja lopusta."""
+        pcm = np.concatenate(blocks) if blocks else np.zeros(0, np.int16)
+        pcm = pcm[audio.RATE // 4:-audio.RATE // 5]
+        if len(pcm) < audio.RATE // 2:
+            return False
+        write(self.path(n), pcm.astype('<i2').tobytes())
+        return True
+
+    def voice(self, n):
+        try:
+            return np.frombuffer(self.path(n).read_bytes(), '<i2')
+        except OSError:
+            return np.zeros(0, np.int16)
+
+    def state(self):
+        def seconds(n):
+            try:
+                return round(self.path(n).stat().st_size / 2 / audio.RATE, 1)
+            except OSError:
+                return 0
+        return {'k': 'msgs', 'cw': self.cw, 'voice': [seconds(n) for n in range(self.VOICE)]}
+
+
+class Log:
+    """Yhteysloki: yksi JSON-rivi yhteyttä kohti. Ladataan ADIF-tiedostona muihin lokiohjelmiin."""
+
+    def __init__(self, home):
+        self.file = pathlib.Path(home) / 'loki.jsonl'
+        self.rows = []
+        try:
+            for line in self.file.read_text('utf-8').splitlines():
+                try:
+                    self.rows.append(json.loads(line))
+                except ValueError:
+                    log.warning('lokissa epäselvä rivi, ohitetaan')
+        except OSError:
+            pass
+
+    def add(self, call, hz, mode, sent='', got='', note=''):
+        call = str(call).upper().strip()
+        if not CALL.fullmatch(call):
+            return None
+        def short(x, n):
+            return ''.join(ch for ch in str(x) if ch.isprintable()).strip()[:n]
+        row = {'id': max((r['id'] for r in self.rows), default=0) + 1, 't': int(time.time()), 'call': call, 'hz': hz,
+               'mode': mode, 'sent': short(sent, 8), 'got': short(got, 8), 'note': short(note, 80)}
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.file, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(row, ensure_ascii=False) + '\n')
+            f.flush()
+            os.fsync(f.fileno())
+        self.rows.append(row)
+        return row
+
+    def remove(self, n):
+        left = [r for r in self.rows if r['id'] != n]
+        if len(left) != len(self.rows):
+            write(self.file, ''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in left).encode())
+            self.rows = left
+
+    def state(self):
+        return {'k': 'log', 'n': len(self.rows), 'l': self.rows[-100:]}
+
+    def worked(self, call):
+        call = str(call).upper().strip()
+        hits = [r for r in self.rows if r['call'] == call]
+        return {'k': 'worked', 'call': call, 'n': len(hits), 'l': hits[-3:]}
+
+    def adif(self):
+        def field(name, value):
+            value = str(value)
+            return '<%s:%d>%s' % (name, len(value), value) if value else ''
+        out = ['LBKREMOTE\n<ADIF_VER:5>3.1.4<PROGRAMID:9>LBKREMOTE<EOH>\n']
+        for r in self.rows:
+            t, mode = time.gmtime(r['t']), r['mode'].removesuffix('-R')
+            note = r['note'].encode('ascii', 'replace').decode()
+            out.append(field('CALL', r['call']) + field('QSO_DATE', time.strftime('%Y%m%d', t)) + field('TIME_ON', time.strftime('%H%M%S', t))
+                       + field('FREQ', '%.6f' % (r['hz'] / 1e6)) + field('BAND', band(r['hz']))
+                       + (field('MODE', 'SSB') + field('SUBMODE', mode) if mode in ('LSB', 'USB') else field('MODE', mode))
+                       + field('RST_SENT', r['sent']) + field('RST_RCVD', r['got']) + field('COMMENT', note)
+                       + field('STATION_CALLSIGN', S['callsign'].upper()) + '<EOR>\n')
+        return ''.join(out)
+
+
+class Spots:
+    """DX-vihjeet HamQTH.comin avoimesta listasta. Haetaan vain, kun joku katsoo; mitään omia tietoja ei lähetetä."""
+    URL = 'https://www.hamqth.com/dxc_csv.php?limit=100'
+
+    def __init__(self, url=URL, every=30):
+        self.url, self.every = url, every
+        self.list, self.at, self.error = [], 0.0, False
+
+    @staticmethod
+    def parse(text):
+        out, seen = [], set()
+        for line in text.splitlines():
+            w = line.split('^')
+            try:
+                hz, call = round(float(w[1]) * 1000), w[2].strip().upper()
+                hour = w[4].split()[0]
+            except (IndexError, ValueError):
+                continue
+            if not 1800000 <= hz <= 74800000 or not CALL.fullmatch(call) or not re.fullmatch(r'\d{4}', hour) or (call, band(hz)) in seen:
+                continue
+            seen.add((call, band(hz)))
+            out.append({'f': hz, 'c': call, 't': hour, 'n': w[3].strip()[:40], 'l': w[9].strip()[:24] if len(w) > 9 else ''})
+        return out
+
+    def state(self):
+        return {'k': 'dx', 'l': self.list, 'bad': self.error}
+
+    async def run(self, wanted, tell):
+        async with ClientSession(timeout=ClientTimeout(total=12)) as s:
+            while True:
+                await asyncio.sleep(0.5)
+                if not wanted() or time.monotonic() - self.at < self.every and self.at:
+                    continue
+                self.at = time.monotonic()
+                try:
+                    async with s.get(self.url) as r:
+                        r.raise_for_status()
+                        self.list, self.error = self.parse((await r.content.read(300000)).decode('utf-8', 'replace')), False
+                except Exception as e:          # verkkokatko tai sivuston vika ei saa näkyä muussa käytössä
+                    log.info('DX-lista: %s', type(e).__name__)
+                    self.error = True
+                tell(self.state())

@@ -12,11 +12,12 @@ import secrets
 import struct
 import time
 
+import numpy as np
 from aiohttp import WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from . import audio, civ
+from . import audio, civ, extras
 from .radio import Radio
 from .settings import S
 
@@ -128,7 +129,8 @@ class Client:
     def __init__(self, ws):
         self.ws, self.id = ws, secrets.token_hex(4)
         self.pc = self.track = None
-        self.boost = 1.0
+        self.boost, self.clean, self.save, self.dx = 1.0, False, False, False
+        self.rec, self.hold_at, self.last_pic, self.last_lvl = None, 0.0, 0.0, 0.0
         self.out = collections.deque(maxlen=200)
         self.scope = None
         self.wake = asyncio.Event()
@@ -157,11 +159,14 @@ SPLIT_MAX = 1000000             # SPLIT pois, jos vastaanotto viedään näin ka
 
 
 class Station:
-    def __init__(self, services=None, opener=None, rec=None, play=None, idle=IDLE_S):
+    def __init__(self, services=None, opener=None, rec=None, play=None, idle=IDLE_S, home=None):
         self.sv, self.opener, self.idle = services or Services(), opener, idle
         self.capture, self.playback = audio.Capture(rec), audio.Playback(play)
         self.clients, self.radio, self.loop = {}, None, None
         self.lock = asyncio.Lock()
+        home = home or os.path.expanduser('~/.config/lbkremote')
+        self.msgs, self.log, self.spots = extras.Messages(home), extras.Log(home), extras.Spots()
+        self.msg_task, self.msg_owner = None, None
         self.last_seen, self.last_pic = time.monotonic(), 0.0
         self.tasks, self.tone_task = [], None
         self.cw_heard, self.capture.on_level = [], self._cw_level
@@ -191,6 +196,7 @@ class Station:
             r, self.radio = self.radio, None
             if not r:
                 return
+            await self.msg_stop()
             await self.playback.stop()
             await asyncio.to_thread(r.stop)
             await self.capture.stop()
@@ -227,12 +233,19 @@ class Station:
             if n % 20 == 0:                 # sivu huomaa tästä hiljaa kuolleen yhteyden
                 self.broadcast({'k': 'up'})
             if self.clients and self.radio:
-                self.broadcast({'k': 'lvl', 'rx': self.capture.level, 'tx': self.playback.level})
+                for c in self.clients.values():
+                    if not c.save or n % 5 == 0:
+                        c.send({'k': 'lvl', 'rx': self.capture.level, 'tx': self.playback.level})
 
     # --- radiolta ---
     def broadcast(self, obj):
         for c in self.clients.values():
             c.send(obj)
+
+    def tell_dx(self, state):
+        for c in self.clients.values():
+            if c.dx:
+                c.send(state)
 
     def _state(self, d):
         if 'mem' in d:
@@ -273,7 +286,9 @@ class Station:
         self.last_pic = now
         data = struct.pack('<BII', 1, lo, hi) + pts
         for c in self.clients.values():
-            c.picture(data)
+            if not c.save or now - c.last_pic > 0.35:
+                c.last_pic = now
+                c.picture(data)
 
     # --- selaimelta ---
     async def command(self, c, m):
@@ -291,6 +306,27 @@ class Station:
             if c.track:
                 c.track.boost = c.boost
             return
+        if a == 'clean' and isinstance(v, bool):
+            c.clean = v
+            if c.track:
+                c.track.clean = v
+            return
+        if a == 'save' and isinstance(v, bool):         # äänen tiivistys vaihtuu, kun sivu avaa ääniyhteyden uudelleen
+            c.save = v
+            return
+        if a == 'dx' and isinstance(v, bool):
+            c.dx = v
+            if v and self.spots.at:
+                c.send(self.spots.state())
+            return
+        if a == 'mhold':
+            c.hold_at = time.monotonic()
+            if self.msg_owner == c.id and self.radio and not self.radio.cw_end:
+                self.radio.hold(c.id)
+            return
+        if a in ('cwset', 'rec', 'recend', 'qso', 'qsodel', 'qsos', 'worked'):
+            self.note(c, a, v, m)
+            return
         if a == 'back':
             log.info('sivu %s palasi: tauko %s s, %s', c.id, int(v) if isinstance(v, (int, float)) else '?',
                      ', '.join(k for k in ('hidden', 'listening', 'loaded', 'discarded') if m.get(k)) or 'näkyvissä')
@@ -298,7 +334,13 @@ class Station:
         r = self.radio
         if not r:
             return
-        if a == 'ptt':
+        if self.msg_owner == c.id and (a in ('cw', 'cwkey', 'msgstop') or a == 'ptt' and v):
+            await self.msg_stop()               # oma avain tai PTT keskeyttää viestin
+            if a in ('ptt', 'msgstop'):
+                return
+        if a == 'msg':
+            self.msg_start(c, r, v)
+        elif a == 'ptt':
             if v:
                 await self.key(c, r)
             else:
@@ -352,6 +394,18 @@ class Station:
             r.send(civ.set_level(a, v), **{a: v})
         elif a in civ.SWITCHES and isinstance(v, bool):
             r.send(civ.set_switch(a, v), **{a: v})
+        elif a == 'fil' and v in (1, 2, 3) and not r.keyer.on:
+            if r.state.get('mode'):
+                r.send(civ.set_filter(r.state['mode'], r.state.get('data'), v), civ.WIDTH_READ, filter=v)
+        elif a == 'front' and v in civ.FRONTS:
+            att, amp = civ.FRONTS[v]
+            r.send(*civ.set_front(v), att=bool(att), amp=amp)
+        elif a == 'agc' and v in (1, 2, 3):
+            r.send(civ.set_agc(v), agc=v)
+        elif a == 'rit' and v is False:
+            r.send(civ.RIT_OFF, rit_on=False)
+        elif a == 'rit' and type(v) is int and abs(v) <= 9990:
+            r.send(civ.set_rit(v), civ.frame(0x21, 0x01, 1), rit=v, rit_on=True)
         elif a == 'span' and v in civ.SPANS:
             r.send(civ.set_span(v), span=v)
         elif a == 'tuner' and v in (0, 1, 2) and not r.keyer.on:
@@ -372,6 +426,109 @@ class Station:
         elif a == 'store' and isinstance(v, int) and 1 <= v <= 99 and not r.keyer.on:
             r.send(civ.frame(0x08, *civ.bcd(v)), civ.frame(0x07), civ.frame(0x09),
                    civ.frame(0x1A, 0x00, *civ.bcd(v)))
+
+    # --- viestit ja loki ---
+    def note(self, c, a, v, m):
+        if a == 'cwset' and v in range(extras.Messages.CW):
+            self.msgs.set_cw(v, m.get('t', ''))
+            self.broadcast(self.msgs.state())
+        elif a == 'rec' and v in range(extras.Messages.VOICE):
+            if c.pc and not (self.radio and self.radio.keyer.on):
+                c.rec = (v, [])
+            else:
+                c.send({'k': 'err', 't': 'Paina ensin Kuuntele ja salli mikrofoni'})
+        elif a == 'recend' and c.rec:
+            (n, blocks), c.rec = c.rec, None
+            if v is not False and not self.msgs.set_voice(n, blocks):
+                c.send({'k': 'err', 't': 'Nauhoitus oli liian lyhyt'})
+            self.broadcast(self.msgs.state())
+        elif a == 'qso':
+            st = self.radio.state if self.radio else {}
+            if not st.get('freq') or not st.get('mode'):
+                c.send({'k': 'err', 't': 'Ota ensin radio käyttöön'})
+                return
+            hz = st.get('tx_freq') if st.get('split') else None
+            row = self.log.add(m.get('call', ''), hz or st['freq'], '' if st.get('data') else st['mode'], m.get('sent', ''), m.get('got', ''), m.get('note', ''))
+            c.send({'k': 'saved', 'call': row['call']} if row else {'k': 'err', 't': 'Kutsumerkki ei kelpaa'})
+            if row:
+                self.broadcast(self.log.state())
+        elif a == 'qsodel' and isinstance(v, int):
+            self.log.remove(v)
+            self.broadcast(self.log.state())
+        elif a == 'qsos':
+            c.send(self.log.state())
+        elif a == 'worked':
+            c.send(self.log.worked(v))
+
+    def msg_start(self, c, r, n):
+        if self.msg_task or r.keyer.on or type(n) is not int:
+            return
+        cw = r.state.get('mode') in ('CW', 'CW-R')
+        if not 0 <= n < (extras.Messages.CW if cw else extras.Messages.VOICE):
+            return
+        c.hold_at, self.msg_owner = time.monotonic(), c.id
+        self.msg_task = asyncio.create_task(self.msg_run(c, r, n, cw))
+
+    async def msg_run(self, c, r, n, cw):
+        """Viesti lähtee vain, kun sivu vahvistaa sen koko ajan: verkkokatko katkaisee sen sekunnissa."""
+        try:
+            self.broadcast({'k': 'msg', 'id': c.id, 'n': n})
+            await (self.msg_cw if cw else self.msg_voice)(c, r, n)
+        except Exception:
+            log.exception('viesti')
+        finally:
+            r.release(c.id)
+            if not cw:
+                await self.playback.stop()
+            self.msg_task = self.msg_owner = None
+            self.broadcast({'k': 'msg', 'id': c.id, 'n': None})
+            self.broadcast({'k': 'who', 'id': None})
+
+    def msg_alive(self, c):
+        return c.id in self.clients and time.monotonic() - c.hold_at < 1
+
+    async def msg_cw(self, c, r, n):
+        started = False
+        for ch in self.msgs.cw[n]:
+            while started and r.keyer.owner == c.id and self.msg_alive(c) and r.cw_end and r.cw_end - time.monotonic() > 0.5:
+                await asyncio.sleep(0.03)
+            if not self.msg_alive(c) or started and r.keyer.owner != c.id:
+                return
+            why = r.cw(c.id, ch, 4 if ch == ' ' else civ.cw_dots(extras.Messages.CODES[ch]))
+            if why:
+                c.send({'k': 'err', 't': why})
+                return
+            started = True
+            c.send({'k': 'cw', 't': ch})
+        while started and r.keyer.owner == c.id and self.msg_alive(c):
+            await asyncio.sleep(0.03)
+
+    async def msg_voice(self, c, r, n):
+        pcm = await asyncio.to_thread(self.msgs.voice, n)
+        if not len(pcm):
+            return
+        await self.playback.start()
+        await asyncio.sleep(audio.OPEN_S)
+        why = r.press(c.id)
+        if why:
+            c.send({'k': 'err', 't': why})
+            return
+        self.broadcast({'k': 'who', 'id': c.id})
+        quiet = np.zeros(int(audio.RATE * (audio.START_MUTE_S + audio.FADE_S)) // audio.BLOCK * audio.BLOCK, np.int16)
+        pcm = np.concatenate([quiet, pcm])
+        t0 = time.monotonic()
+        for i in range(0, len(pcm) - audio.BLOCK + 1, audio.BLOCK):
+            if r.keyer.owner != c.id or not self.msg_alive(c):
+                return
+            self.playback.mic(pcm[i:i + audio.BLOCK])
+            await asyncio.sleep(max(0, t0 + i / audio.RATE - time.monotonic()))
+        await asyncio.sleep(0.25)               # varasto ehtii radioon
+
+    async def msg_stop(self):
+        t = self.msg_task
+        if t:
+            t.cancel()
+            await asyncio.gather(t, return_exceptions=True)
 
     @staticmethod
     def split_off(r):
@@ -443,7 +600,10 @@ class Station:
         pc = c.pc = RTCPeerConnection()
         c.track = audio.RadioTrack()
         c.track.boost = c.boost
-        pc.addTrack(c.track)
+        c.track.clean = c.clean
+        sender = pc.addTrack(c.track)
+        if c.save:
+            sender._RTCRtpSender__encoder = audio.LowOpus()
         self.capture.tracks.add(c.track)
 
         @pc.on('track')
@@ -460,7 +620,10 @@ class Station:
                 f = await track.recv()
                 r = self.radio
                 tone_on = self.tone_task and not self.tone_task.done()
-                if r and r.keyer.owner == c.id and not tone_on:
+                if c.rec:
+                    if len(c.rec[1]) < extras.Messages.MAX_S * audio.RATE // audio.BLOCK:
+                        c.rec[1].append(audio.to_mono(f))
+                elif r and r.keyer.owner == c.id and not tone_on and not self.msg_task:
                     self.playback.mic(audio.to_mono(f))
         except MediaStreamError:
             pass
@@ -475,6 +638,8 @@ class Station:
         self.clients.pop(c.id, None)
         self.last_seen = time.monotonic()
         r = self.radio
+        if self.msg_owner == c.id:
+            await self.msg_stop()
         if r and r.keyer.owner == c.id:
             r.release(c.id)
             await self.playback.stop()
@@ -537,6 +702,23 @@ def make_app(station, pin):
         pin.logout(token(req))
         return web.json_response({'ok': True})
 
+    def private(req):
+        if not pin.valid(token(req)):
+            raise web.HTTPForbidden()
+
+    async def adif(req):
+        private(req)
+        return web.Response(text=station.log.adif(), content_type='text/plain', charset='utf-8', headers={
+            'Content-Disposition': 'attachment; filename="lbkremote-%s.adi"' % time.strftime('%Y%m%d', time.gmtime())})
+
+    async def speech(req):
+        private(req)
+        n = int(req.match_info['n']) - 1
+        pcm = await asyncio.to_thread(station.msgs.voice, n)
+        size = len(pcm) * 2
+        head = struct.pack('<4sI8sIHHIIHH4sI', b'RIFF', 36 + size, b'WAVEfmt ', 16, 1, 1, audio.RATE, audio.RATE * 2, 2, 16, b'data', size)
+        return web.Response(body=head + pcm.tobytes(), content_type='audio/wav', headers={'Cache-Control': 'no-store'})
+
     async def socket(req):
         if not same_site(req) or not pin.valid(token(req)):
             raise web.HTTPForbidden()
@@ -549,6 +731,8 @@ def make_app(station, pin):
         r = station.radio
         c.send({'k': 'hi', 'id': c.id, 'own': bool(r), 'call': S['callsign'], 'd': dict(r.state) if r else {},
                 'mem': list(r.mem.values()) if r else []})
+        c.send(station.msgs.state())
+        c.send(station.log.state())
         jobs = set()
         try:
             async for msg in ws:
@@ -581,7 +765,8 @@ def make_app(station, pin):
 
     async def up(app):
         station.loop = asyncio.get_running_loop()
-        station.tasks = [asyncio.create_task(station.watch()), asyncio.create_task(station.meters())]
+        station.tasks = [asyncio.create_task(station.watch()), asyncio.create_task(station.meters()),
+                         asyncio.create_task(station.spots.run(lambda: any(c.dx for c in station.clients.values()), station.tell_dx))]
 
     async def down(app):
         for t in station.tasks:
@@ -595,6 +780,8 @@ def make_app(station, pin):
     app.router.add_post('/login', login)
     app.router.add_post('/logout', logout)
     app.router.add_get('/ws', socket)
+    app.router.add_get('/loki.adi', adif)
+    app.router.add_get('/puhe/{n:[1-3]}.wav', speech)
     app.router.add_static('/', WEB)
     async def fresh(req, res):
         res.headers.setdefault('Cache-Control', 'no-cache')     # päivitys näkyy heti puhelimessa
@@ -613,7 +800,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')
     for name in ('aiohttp.access', 'aioice'):
         logging.getLogger(name).setLevel(logging.WARNING)
-    serve(Station(), Pin(a.config), a.port)
+    serve(Station(home=pathlib.Path(a.config).parent), Pin(a.config), a.port)
 
 
 if __name__ == '__main__':

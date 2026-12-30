@@ -9,7 +9,9 @@ import time
 import av
 import numpy as np
 from aiortc import MediaStreamTrack
+from aiortc.codecs.opus import OpusEncoder
 
+from .clean import Clean
 from .settings import S
 
 log = logging.getLogger('aani')
@@ -155,6 +157,7 @@ class RadioTrack(MediaStreamTrack):
         super().__init__()
         self.q = asyncio.Queue(maxsize=5)
         self.pts = 0
+        self.clean = False
         self.boost, self.limit = 1.0, Limiter(1.0, 0.9)      # kuuntelijan pyytämä vahvistus; huiput eivät säröydy
 
     def push(self, pcm):
@@ -182,6 +185,7 @@ class Capture:
     def __init__(self, cmd=None):
         self.cmd = cmd or record_cmd()
         self.tracks, self.task, self.level = set(), None, 0
+        self.cleaner = None
         self.on_level = lambda level: None
         self.quiet = lambda: False      # CW:n aikana kuuntelijalle hiljaisuutta
 
@@ -206,8 +210,13 @@ class Capture:
                     self.on_level(self.level)
                     if self.quiet():
                         pcm = SILENCE
+                    if any(t.clean for t in self.tracks):       # lasketaan kerran, vaikka kuuntelijoita olisi monta
+                        self.cleaner = self.cleaner or Clean()
+                        soft = self.cleaner(pcm)
+                    else:
+                        self.cleaner = None
                     for t in tuple(self.tracks):
-                        t.push(pcm)
+                        t.push(soft if t.clean else pcm)
             except (asyncio.IncompleteReadError, asyncio.TimeoutError):
                 log.warning('äänen luku loppui, avataan uudelleen')
                 self.level = 0
@@ -302,6 +311,15 @@ class Playback:
             t.cancel()
         if p:
             await end(p)
+
+
+class LowOpus(OpusEncoder):
+    """Säästötila: enintään noin 24 kbit/s."""
+
+    def __init__(self):
+        super().__init__()
+        self.whole = self.cdata
+        self.cdata = self.whole[0:60]
 
 
 def to_mono(frame):

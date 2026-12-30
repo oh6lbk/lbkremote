@@ -18,7 +18,7 @@ const Scope=(()=>{
 
   function make(cv){
     const g=cv.getContext("2d"),fall=document.createElement("canvas"),fg=fall.getContext("2d");
-    let rows=[],n=0,floor=20,drawn=[],three=false,peak=0,vfo=0,txf=0,pass=[0,0],W=0,H=0,D=1,vx=0;
+    let rows=[],n=0,floor=20,drawn=[],three=false,peak=0,vfo=0,txf=0,pass=[0,0],marks=[],W=0,H=0,D=1,vx=0;
     const lo=()=>rows[0].lo,hi=()=>rows[0].hi,X=f=>(f-lo())/(hi()-lo())*W;
     const top=()=>Math.round(H*(three?.3:.42));
     function fit(){D=Math.min(2,devicePixelRatio||1);const w=Math.round(cv.clientWidth*D),h=Math.round(cv.clientHeight*D);
@@ -48,9 +48,12 @@ const Scope=(()=>{
       g.font=`${11*D}px system-ui`;g.fillStyle="rgba(6,20,26,.62)";g.fillRect(0,H-18*D,W,18*D);g.fillStyle="#d5e6e3";g.textAlign="center";
       for(let f=Math.ceil(lo()/st)*st;f<hi();f+=st){const x=X(f);g.fillRect(x,T-4*D,D,4*D);if(x>24*D&&x<W-24*D)g.fillText((f/1e6).toFixed(3),x,H-6*D)}
       if(txf){const x=X(txf);if(x>=0&&x<=W){g.fillStyle="#ffd84a";g.fillRect(x-D*.75,0,D*1.5,three?T:H);if(three)floorLine(x,T);g.textAlign=x>W-30*D?"right":"left";g.fillText("TX",x+(x>W-30*D?-4:4)*D,12*D)}}
+      labels(T);
       const x=X(vfo);if(x>=0&&x<=W){g.fillStyle="#ff6a5c";g.fillRect(x-D*.75,0,D*1.5,H)}}
     // toinen taajuus 3D-kuvan lattialla: viiva kulkee samaan suuntaan kuin signaalien harjat
     function floorLine(x,T){const h=H-T,y=H-20*D,far=y-(h-h*AMP*.62-20*D);g.strokeStyle=g.fillStyle;g.lineWidth=1.5*D;g.beginPath();g.moveTo(x,y);g.lineTo(vx+(x-vx)*FAR,far);g.stroke()}
+    // DX-kutsut spektrin yläosaan enintään kahdelle riville; päällekkäin menevät jäävät pois
+    function labels(T){const end=[-1,-1];g.font=`600 ${10.5*D}px system-ui`;g.textAlign="left";for(const m of marks){const x=X(m.f);if(x<0||x>W)continue;const w=g.measureText(m.c).width,a=Math.max(0,Math.min(W-w-4*D,x-w/2)),k=end.findIndex(e=>a>e);if(k<0)continue;end[k]=a+w+7*D;const y=(12+k*14)*D;g.fillStyle="rgba(143,176,176,.5)";g.fillRect(x,y+3*D,D,T-y-3*D);g.fillStyle="rgba(6,20,26,.8)";g.fillRect(a-2*D,y-10*D,w+4*D,13*D);g.fillStyle="#9fd8ff";g.fillText(m.c,a,y)}}
     function hills(T){const h=H-T,A=h*AMP;vx=Math.max(0,Math.min(W,X(vfo)));drawn=[];const f=(n%4+1)/4;
       rows.forEach((r,j)=>{const s=shrink(Math.min(1,(j?j-1+f:0)/(DEPTH-1)));if(r.hi<=lo()||r.lo>=hi())return;
         drawn.push({s,y:H-20*D-(h-A*.62-20*D)*(1-s)/(1-FAR),h:A*s,c:columns(r,lo(),hi(),COL)})});
@@ -60,7 +63,7 @@ const Scope=(()=>{
       g.setTransform(1,0,0,1,0,0)}
     return {push,draw,clear(){rows=[];fg.clearRect(0,0,W,H);draw()},
       set three(v){three=v;fg.fillStyle="#06141a";fg.fillRect(0,0,W,H)},get three(){return three},
-      tune(f,p,t){vfo=f;pass=p;txf=t||0},range:()=>rows.length?hi()-lo():0,
+      tune(f,p,t){vfo=f;pass=p;txf=t||0},set marks(l){marks=l.slice().sort((a,b)=>a.f-b.f)},range:()=>rows.length?hi()-lo():0,
       at(x,y){if(!rows.length)return 0;x*=D;y*=D;if(three&&y>top())x=hit(drawn,vx,W,x,y);return lo()+x/W*(hi()-lo())}}}
   return {make,level,columns,shrink,hit,DEPTH}})();
 if(typeof module!=="undefined")module.exports=Scope;

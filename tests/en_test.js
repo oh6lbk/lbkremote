@@ -1,0 +1,12 @@
+// Jokaisella näkyvällä suomenkielisellä tekstillä on englanninkielinen vastine
+const fs=require("fs"),a=require("assert"),EN=require("../web/en.js"),read=f=>fs.readFileSync(__dirname+"/../"+f,"utf8"),miss=new Set();
+const need=s=>{s=s.trim();if(/[a-zåäö]{3}/i.test(s)&&!EN[s]&&!EN[s+" "]&&!["aria-label","connected","LBKREMOTE","REMOTE","LBK","SPLIT","MHz","PTT","RIT","RIT 0","Notch","AGC","PIN","CW","DX","1750"].includes(s))miss.add(s)};
+const html=read("web/index.html").replace(/[\s\S]*<body>/,"").replace(/<script[^]*?<\/script>/g,"");
+for(const m of html.matchAll(/>([^<>]+)</g))need(m[1]);for(const m of html.matchAll(/aria-label="([^"]+)"/g))need(m[1]);
+const js=read("web/app.js")+read("web/extra.js");
+for(const m of js.matchAll(/\bT\(/g)){let d=1,i=m.index+2,s="";while(d){const c=js[i++];if(c==='"'){const e=js.indexOf('"',i);s+='"'+js.slice(i,e)+'"';i=e+1;continue}if(c==="(")d++;if(c===")")d--;s+=c}for(const q of s.matchAll(/"([^"]*)"/g))need(q[1])}
+for(const m of (read("lbk/server.py")+read("lbk/radio.py")).matchAll(/(?:'t': |return )'([A-ZÄÖ][^']+)'/g))need(m[1]);
+a.deepStrictEqual([...miss],[]);
+// lähettämättä jäänyt käännös: suomenkielinen ilmoitus ilman T-funktiota
+for(const m of js.matchAll(/(toast|confirm|prompt)\((["`])/g))a.fail("ilman käännöstä: "+js.substr(m.index,60));
+console.log("OK en "+Object.keys(EN).length);

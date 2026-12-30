@@ -11,7 +11,7 @@ from aiohttp import ClientSession, WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from lbk import audio, civ, radio, server, settings
+from lbk import audio, civ, clean, extras, radio, server, settings
 from tests import sim
 
 
@@ -43,6 +43,13 @@ class Civ(unittest.TestCase):
             m = civ.set_level('mic', p)[4:-1]
             self.assertEqual(civ.decode(m), {'mic': p})
 
+
+    def test_receive_settings(self):
+        d = lambda h: civ.decode(bytes.fromhex(h))                     # oikean radion vastauksia
+        self.assertEqual([d(x) for x in ('1100', '160200', '161202', '164100', '1a0328', '2100909900', '210100')],
+                         [{'att': False}, {'amp': 0}, {'agc': 2}, {'notch': False}, {'width': 28}, {'rit': 9990}, {'rit_on': False}])
+        self.assertEqual(civ.set_filter('LSB', False, 2)[4:-1].hex(), '2600000002'); self.assertEqual(d('1120'), {'att': True})
+        for hz in (-9990, -120, 0, 50, 9990): self.assertEqual(civ.decode(civ.set_rit(hz)[4:-1]), {'rit': hz})
 
     def test_wpm_and_morse(self):
         for w in range(6, 49): self.assertEqual(civ.decode(civ.set_wpm(w)[4:-1]), {'wpm': w})
@@ -208,6 +215,16 @@ class Sound(unittest.TestCase):
         loud, bad = asyncio.run(run(.5, 32)); self.assertLessEqual(loud, .901); self.assertGreater(loud, .8); self.assertLess(bad, .01)
         same, _ = asyncio.run(run(.5, 1)); self.assertAlmostEqual(same, .5, delta=.01)
 
+    def test_clean(self):
+        n = 48000 * 7; t = np.arange(n) / 48000; rng = np.random.default_rng(1)
+        X = np.fft.rfft(rng.normal(size=n)); f = np.fft.rfftfreq(n, 1 / 48000); X[(f < 300) | (f > 2700)] = 0
+        noise = np.fft.irfft(X, n); noise *= 300 / noise.std(); s = 900 * np.sin(2 * np.pi * 600 * t) * ((t % .24) < .12)
+        def run(x):
+            c = clean.Clean(); return np.concatenate([c(x[i:i + 960].astype(np.int16)) for i in range(0, n, 960)])[1440:].astype(float)
+        late = slice(48000 * 4, None); y = run(noise); self.assertLess(y[late].std(), .45 * noise.std())
+        y = run(s + noise)[late]; s = s[:n - 1440][late]; g = (y @ s) / (s @ s); self.assertGreater(g, .55); self.assertLess((y - g * s).std() / g, .75 * 300)
+        self.assertEqual(np.abs(clean.Clean()(np.zeros(960, np.int16))).max(), 0)
+
     def test_tone(self):
         x = np.concatenate([audio.tone(i * 960) for i in range(50)]); f = np.abs(np.fft.rfft(x)); self.assertEqual(int(f.argmax()), 1750)
 
@@ -239,11 +256,11 @@ class Pins(unittest.TestCase):
         self.assertEqual(p.check('123456', 11), 'lukossa'); self.assertIs(p.check('123456', 99), True)
 
 
-class EndToEnd(unittest.IsolatedAsyncioTestCase):
+class Page(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.f, self.sv, self.wav = sim.FakeRadio(), sim.FakeServices(), tempfile.mktemp()
         self.pin = server.Pin(tempfile.mkdtemp() + '/c.json'); self.pin.choose('123456')
-        self.st = server.Station(self.sv, self.f.open, sim.REC, sim.play_to(self.wav))
+        self.st = server.Station(self.sv, self.f.open, sim.REC, sim.play_to(self.wav), home=tempfile.mkdtemp())
         self.run_ = web.AppRunner(server.make_app(self.st, self.pin)); await self.run_.setup()
         site = web.TCPSite(self.run_, '127.0.0.1', 0); await site.start()
         self.url = 'http://127.0.0.1:%d' % site._server.sockets[0].getsockname()[1]
@@ -264,6 +281,8 @@ class EndToEnd(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.02)
         return False
 
+
+class EndToEnd(Page):
     async def test_no_entry_without_login(self):
         async with ClientSession() as s:
             for h in ({}, {'Cookie': 'lbk=x'}):
@@ -365,6 +384,78 @@ class EndToEnd(unittest.IsolatedAsyncioTestCase):
         await ws.send_json({'a': 'store', 'v': 5}); self.assertTrue(await self.until(lambda: 5 in self.st.radio.mem)); self.assertEqual(self.st.radio.mem[5]['freq'], 3699000)
         await ws.send_json({'a': 'mems'}); self.assertTrue(await self.until(lambda: len(self.st.radio.mem) == 99, 8))
         await ws.send_json({'a': 'recall', 'v': 1}); self.assertTrue(await self.until(lambda: self.st.radio.state['freq'] == 145500000))
+
+
+
+class Extras(Page):
+    async def test_receive_controls(self):
+        ws = await self.join(); await self.st.take(); r = self.st.radio
+        self.assertTrue(await self.until(lambda: r.state.get('mode') and all(k in r.state for k in ('att', 'amp', 'agc', 'width', 'rit', 'rit_on', 'notch')), 8))
+        async def do(a, v=0, **x): await ws.send_json({'a': a, 'v': v, **x})
+        await do('fil', 3); await do('front', 'att'); await do('agc', 1); await do('notch', True); await do('rit', -120)
+        self.assertTrue(await self.until(lambda: (self.f.fil, self.f.mode, self.f.att, self.f.amp, self.f.agc, self.f.switches[0x41], self.f.rit.hex(), self.f.rit_on) == (3, 0, 0x20, 0, 1, 1, '200101', 1)))
+        self.assertTrue(await self.until(lambda: r.state['width'] == 22)); await do('front', 'amp2'); await do('rit', False); await do('rit', 99999)
+        self.assertTrue(await self.until(lambda: (self.f.att, self.f.amp, self.f.rit_on) == (0, 2, 0))); await asyncio.sleep(.3); self.assertEqual(r.state['rit'], -120)
+
+    async def test_cw_message(self):
+        self.f.mode = 3; ws = await self.join(); await self.st.take(); r = self.st.radio
+        self.assertTrue(await self.until(lambda: r.state.get('mode') == 'CW' and r.state.get('wpm'), 6))
+        async def do(a, v=0, **x): await ws.send_json({'a': a, 'v': v, **x})
+        async def holds():
+            while True: await do('mhold'); await asyncio.sleep(.2)
+        await do('cwset', 2, t='tu ä! 73\n'); self.assertTrue(await self.until(lambda: self.st.msgs.cw[2] == 'TU Ä 73'))
+        self.assertEqual(extras.Messages(self.st.msgs.home).cw[2], 'TU Ä 73')
+        h = asyncio.create_task(holds()); await do('msg', 2)
+        self.assertTrue(await self.until(lambda: self.f.text == 'TU ^AA 73', 6)); self.assertTrue(await self.until(lambda: not self.f.tx and not self.st.msg_task, 4))
+        self.assertTrue(await self.until(lambda: any(isinstance(x, dict) and x.get('k') == 'msg' and x['n'] is None for x in self.seen))); self.f.text = ''
+        await do('cwset', 3, t='CQ ' * 20); await do('msg', 3); self.assertTrue(await self.until(lambda: len(self.f.text) > 3)); await do('msgstop')
+        self.assertTrue(await self.until(lambda: not self.f.tx, .6)); await asyncio.sleep(.6); self.assertFalse(self.f.tx); self.assertIsNone(self.st.msg_task)
+        await do('msg', 3); self.assertTrue(await self.until(lambda: self.f.tx)); h.cancel()              # vahvistus loppuu
+        self.assertTrue(await self.until(lambda: not self.f.tx, 1.8)); await asyncio.sleep(.5); self.assertFalse(self.f.tx)
+
+    async def test_voice_message(self):
+        ws = await self.join(); await self.st.take(); r = self.st.radio; self.assertTrue(await self.until(lambda: r.state.get('mode') == 'LSB'))
+        t = audio.tone(0, 48000 * 3, hz=900, level=.5); self.assertFalse(self.st.msgs.set_voice(0, [t[:9600]])); self.assertTrue(self.st.msgs.set_voice(0, [t]))
+        async def do(a, v=0): await ws.send_json({'a': a, 'v': v})
+        async def holds():
+            while True: await do('mhold'); await asyncio.sleep(.2)
+        async with self.s.get(self.url + '/puhe/1.wav') as x: self.assertEqual((await x.read())[:4], b'RIFF')
+        async with ClientSession() as s:
+            for p in ('/puhe/1.wav', '/loki.adi'):
+                async with s.get(self.url + p) as x: self.assertEqual(x.status, 403)
+        h = asyncio.create_task(holds()); await do('msg', 0); self.assertTrue(await self.until(lambda: self.f.tx, 1)); await asyncio.sleep(2); self.assertTrue(self.f.tx)
+        self.assertTrue(await self.until(lambda: not self.f.tx, 3)); y = np.fromfile(self.wav, np.int16).astype(float); self.assertGreater(len(y), 48000 * 2.5)
+        self.assertAlmostEqual(np.abs(np.fft.rfft(y)).argmax() * 48000 / len(y), 900, delta=5); self.assertLessEqual(np.abs(y).max(), .3 * 32768)
+        await asyncio.sleep(.2); await do('msg', 0); self.assertTrue(await self.until(lambda: self.f.tx, 1)); h.cancel(); self.assertTrue(await self.until(lambda: not self.f.tx, 1.8))
+        await asyncio.sleep(.3); h = asyncio.create_task(holds()); await do('msg', 0); self.assertTrue(await self.until(lambda: self.f.tx, 1)); h.cancel(); await ws.close(); self.assertTrue(await self.until(lambda: not self.f.tx, .8))
+
+    async def test_log(self):
+        ws = await self.join(); await ws.send_json({'a': 'qso', 'call': 'OH1AA'}); self.assertTrue(await self.until(lambda: any(isinstance(x, dict) and x.get('k') == 'err' for x in self.seen)))
+        await self.st.take(); self.assertTrue(await self.until(lambda: self.st.radio.state.get('mode') and self.st.radio.state.get('freq')))
+        for c in ('oh1aa', 'eikutsu', 'SM/OH2BB'): await ws.send_json({'a': 'qso', 'call': c, 'sent': '59', 'got': '57', 'note': 'Äijä <EOR>'})
+        self.assertTrue(await self.until(lambda: len(self.st.log.rows) == 2)); await ws.send_json({'a': 'worked', 'v': 'oh1aa'})
+        self.assertTrue(await self.until(lambda: any(isinstance(x, dict) and x.get('k') == 'worked' and x['n'] == 1 for x in self.seen)))
+        async with self.s.get(self.url + '/loki.adi') as x: t = await x.text()
+        self.assertIn('<CALL:5>OH1AA', t); self.assertIn('<BAND:3>80m<MODE:3>SSB<SUBMODE:3>LSB', t); self.assertIn('<COMMENT:10>?ij? <EOR>', t)
+        await ws.send_json({'a': 'qsodel', 'v': 1}); self.assertTrue(await self.until(lambda: len(self.st.log.rows) == 1)); self.assertEqual([x['call'] for x in extras.Log(self.st.msgs.home).rows], ['SM/OH2BB'])
+
+    async def test_dx(self):
+        n = []
+        async def csv(req): n.append(1); return web.Response(text='A^14195.0^dl1abc^cq^1417 2026-12-30^^E^EU^20M^Germany^1\nroskaa\nB^144174.0^T77RN^x^1417 2026-12-30^^^EU^2M^San Marino^2\nC^14196.0^DL1ABC^uusi^1416 2026-12-30^^^EU^20M^Germany^1\n')
+        app = web.Application(); app.router.add_get('/x', csv); run = web.AppRunner(app); await run.setup(); site = web.TCPSite(run, '127.0.0.1', 0); await site.start()
+        self.st.spots.url = 'http://127.0.0.1:%d/x' % site._server.sockets[0].getsockname()[1]
+        ws = await self.join(); await asyncio.sleep(1.2); self.assertEqual(n, [])                       # ei haeta, jos kukaan ei katso
+        await ws.send_json({'a': 'dx', 'v': True}); self.assertTrue(await self.until(lambda: any(isinstance(x, dict) and x.get('k') == 'dx' for x in self.seen)))
+        self.assertEqual(self.st.spots.list, [{'f': 14195000, 'c': 'DL1ABC', 't': '1417', 'n': 'cq', 'l': 'Germany'}]); await run.cleanup()
+
+    async def test_saving_sends_less(self):
+        size = lambda e: sum(len(b) for i in range(50) for b in e.encode(self.frame(i))[0])
+        def frame(i):
+            import av, fractions
+            f = av.AudioFrame.from_ndarray(np.random.default_rng(i).integers(-9000, 9000, 960, np.int16).reshape(1, -1), format='s16', layout='mono'); f.sample_rate, f.pts, f.time_base = 48000, i * 960, fractions.Fraction(1, 48000); return f
+        self.frame = frame; low, full = size(audio.LowOpus()), size(audio.OpusEncoder()); self.assertLessEqual(low, 60 * 50); self.assertGreater(full, 2 * low)
+        ws = await self.join(); await ws.send_json({'a': 'save', 'v': True}); await self.st.take(); await self.until(lambda: any(isinstance(x, bytes) for x in self.seen)); self.seen.clear()
+        await asyncio.sleep(2); self.assertLessEqual(sum(isinstance(x, bytes) for x in self.seen), 7)
 
 
 class Closing(unittest.IsolatedAsyncioTestCase):

@@ -23,6 +23,7 @@ class FakeRadio(threading.Thread):
         self.switches = {c: 0 for c in civ.SWITCHES.values()}
         self.data, self.tuner, self.span, self.ignore_off = 0, 0, 100000, 0
         self.leads, self.tx_at = [], 0
+        self.fil, self.att, self.amp, self.agc, self.rit, self.rit_on = 2, 0, 0, 2, b'\x90\x99\x00', 0
         self.split, self.other, self.sent_on = False, (7100000, 0), None
         self.wpm, self.text, self.stopped = 85, '', 0
         self.log, self.mem, self.memch = [], {1: (145500000, 5, b'OH6 TOISTIN'[:10])}, 1
@@ -53,11 +54,23 @@ class FakeRadio(threading.Thread):
         if len(self.log) < 5000:
             self.log.append((time.monotonic(), m))
         if c == 3: self.say(3, *civ.bcd_le(self.freq))
-        elif c == 4: self.say(4, self.mode, 1)
+        elif c == 4: self.say(4, self.mode, self.fil)
         elif c == 5: self.freq = civ.from_bcd_le(d); self.say(0xFB)
         elif c == 6: self.mode = d[0]; self.say(0xFB)
         elif c == 7 and d == b'\xa0': self.other = (self.freq, self.mode); self.say(0xFB)
         elif c == 7 and d == b'\xb0': (self.freq, self.mode), self.other = self.other, (self.freq, self.mode); self.say(0xFB)
+        elif c == 0x11 and not d: self.say(0x11, self.att)
+        elif c == 0x11: self.att = d[0]; self.say(0xFB)
+        elif c == 0x16 and d[0] in (2, 0x12):
+            k = 'amp' if d[0] == 2 else 'agc'
+            if len(d) == 1: self.say(0x16, d[0], getattr(self, k))
+            else: setattr(self, k, d[1]); self.say(0xFB)
+        elif c == 0x1A and d == b'\x03': self.say(0x1A, 3, {1: 0x34, 2: 0x28, 3: 0x22}[self.fil])
+        elif c == 0x21 and d == b'\x00': self.say(0x21, 0, *self.rit)
+        elif c == 0x21 and d == b'\x01': self.say(0x21, 1, self.rit_on)
+        elif c == 0x21 and d[0] == 0: self.rit = d[1:]; self.say(0xFB)
+        elif c == 0x21 and d[0] == 1: self.rit_on = d[1]; self.say(0xFB)
+        elif c == 0x26 and len(d) == 4: self.mode, self.data, self.fil = d[1:]; self.say(0xFB)
         elif c == 0x0F and not d: self.say(0x0F, int(self.split))
         elif c == 0x0F: self.split = d[0] == 1; self.say(0xFB)
         elif c == 0x25 and d == b'\x01': self.say(0x25, 1, *civ.bcd_le(self.other[0]))
@@ -137,4 +150,5 @@ if __name__ == '__main__':      # python3 -m tests.sim : sivun kokeilu osoittees
     logging.basicConfig(level=logging.INFO)
     logging.getLogger('aiohttp.access').setLevel(logging.WARNING)
     f = FakeRadio()
-    serve(Station(FakeServices(), f.open, REC, play_to('/dev/null')), Pin(tempfile.mkdtemp() + '/c.json'), int(sys.argv[1]) if len(sys.argv) > 1 else 8721)
+    home = tempfile.mkdtemp()
+    serve(Station(FakeServices(), f.open, REC, play_to('/dev/null'), home=home), Pin(home + '/c.json'), int(sys.argv[1]) if len(sys.argv) > 1 else 8721)

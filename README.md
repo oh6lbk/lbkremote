@@ -14,6 +14,10 @@ ja puhelin avaa siltä sivun. Puhelimeen ei asenneta mitään.
 - SPLIT: kuuntelu ja lähetys eri taajuuksilla
 - Spektri ja vesiputous, myös 3D
 - Taajuus, lähetelajit, bandit, muistit, teho, MIC GAIN, NR, NB, COMP, SQL, viritin, radio päälle ja pois
+- Suodatin, esivahvistin ja vaimennin, notch, AGC, RIT ja kohinanpoisto kuunteluun
+- CW- ja puheviestit yhdellä painalluksella
+- DX-lista ja kutsut spektrissä, yhteysloki ja ADIF-tiedosto
+- Säästötila hitaaseen verkkoon; suomi ja englanti
 - Taustamelun ja tuulen vaimennus puheesta
 
 ## Vastuu
@@ -79,7 +83,13 @@ Kutsumerkin, sarjaportin, äänikortin ja CI-V-osoitteen voi vaihtaa tiedostossa
 - *Ääni ei kuulu*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` näyttää äänikortit.
 - *Loki*: `journalctl -u lbkremote -n 50`
 
-Radio vapautuu, kun kukaan ei ole ollut yhteydessä 3 minuuttiin. Käyttöliittymä on toistaiseksi vain suomeksi.
+Radio vapautuu, kun kukaan ei ole ollut yhteydessä 3 minuuttiin.
+
+## Viestit, DX ja loki
+
+- Viestin napautus **lähettää heti**. Se loppuu uudella napautuksella, PTT:stä tai avaimesta ja sekunnissa, jos yhteys katkeaa.
+- DX-lista haetaan [HamQTH.comista](https://www.hamqth.com) vain, kun *DX näkyviin* on päällä. Kutsuasi tai taajuuttasi ei lähetetä sinne.
+- Loki, viestit ja nauhoitukset ovat vain omassa Raspberryssäsi kansiossa `~/.config/lbkremote`.
 
 ## Kehittäjälle
 

@@ -14,9 +14,15 @@ Raspberry Pi, and the phone opens a page from it. Nothing is installed on the ph
 - SPLIT: listen and transmit on different frequencies
 - Spectrum and waterfall, also in 3D
 - Frequency, modes, bands, memories, power, MIC GAIN, NR, NB, COMP, SQL, tuner, radio on and off
+- Filter, preamp and attenuator, notch, AGC, RIT and noise reduction for listening
+- CW and voice messages with one tap
+- DX list with calls on the spectrum, contact log and ADIF file
+- Data saver for slow networks; Finnish and English
 - Background noise and wind reduction for speech
 
-**The user interface is in Finnish only for now.**
+The user interface is in English or Finnish: *Set → Suomeksi / Säädöt → In English*.
+
+A tap on a message **transmits at once**; tap again, press PTT or the key to stop it. The DX list comes from [HamQTH.com](https://www.hamqth.com) and is loaded only while *Show DX* is on. The log, messages and recordings stay on your own Raspberry Pi in `~/.config/lbkremote`.
 
 ## Your responsibility
 
