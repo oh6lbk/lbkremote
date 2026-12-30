@@ -130,6 +130,7 @@ class Client:
         self.ws, self.id = ws, secrets.token_hex(4)
         self.pc = self.track = None
         self.boost, self.clean, self.save, self.dx = 1.0, False, False, False
+        self.amp, self.raw = audio.Limiter(1.0, 0.9), 0.0         # tämän laitteen mikrofonin vahvistus ja puheen huippu
         self.rec, self.hold_at, self.last_pic, self.last_lvl = None, 0.0, 0.0, 0.0
         self.out = collections.deque(maxlen=200)
         self.scope = None
@@ -301,6 +302,9 @@ class Station:
             return
         if a == 'rtc':
             await self.rtc(c, m)
+            return
+        if a == 'mboost' and isinstance(v, (int, float)):
+            c.amp.gain = float(max(1.0, min(audio.MAX_BOOST, v)))
             return
         if a == 'boost' and isinstance(v, (int, float)):
             c.boost = max(1.0, min(audio.MAX_BOOST, v))
@@ -553,6 +557,8 @@ class Station:
         r.release(c.id)
         if not r.keyer.on:
             if self.playback.p:
+                log.info('puhe: mikrofonista %.3f, vahvistus %.1f', c.raw, c.amp.gain)
+                c.raw = 0.0
                 log.info('puhe: huippu %.3f, taustakohina %.4f, vaimennus %d, katkoja %d, varasto %d', self.playback.hush.peak, self.playback.hush.noise, self.playback.hush.kind, self.playback.gaps, self.playback.hold)
             await self.playback.stop()
             self.broadcast({'k': 'who', 'id': None})
@@ -615,6 +621,12 @@ class Station:
         await pc.setLocalDescription(await pc.createAnswer())
         c.send({'k': 'rtc', 'sdp': pc.localDescription.sdp})
 
+    @staticmethod
+    def speech(c, pcm):
+        """Hiljaisen (Bluetooth-)mikrofonin vahvistus; oletuksena ääni kulkee koskematta."""
+        c.raw = max(c.raw, float(np.max(np.abs(pcm.astype(np.int32)))) / 32768 if len(pcm) else 0.0)
+        return c.amp(pcm) if c.amp.gain > 1 else pcm
+
     async def listen_mic(self, c, track):
         try:
             while True:
@@ -623,9 +635,9 @@ class Station:
                 tone_on = self.tone_task and not self.tone_task.done()
                 if c.rec:
                     if len(c.rec[1]) < extras.Messages.MAX_S * audio.RATE // audio.BLOCK:
-                        c.rec[1].append(audio.to_mono(f))
+                        c.rec[1].append(self.speech(c, audio.to_mono(f)))
                 elif r and r.keyer.owner == c.id and not tone_on and not self.msg_task:
-                    self.playback.mic(audio.to_mono(f))
+                    self.playback.mic(self.speech(c, audio.to_mono(f)))
         except MediaStreamError:
             pass
 

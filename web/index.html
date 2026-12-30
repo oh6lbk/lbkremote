@@ -51,7 +51,7 @@
     <div class="chips" id="modes"></div>
     <div class="chips wrap" id="bands"></div>
   </section>
-  <section class="panel" id="p-set"><div class="lv"><span>RX-ääni</span><input id="vol" type="range" min="0" max="200" step="5" aria-label="Kuuntelun äänenvoimakkuus"><b id="volTxt"></b></div><div id="rxset"><button id="filBtn"><small>Suodatin</small><b></b></button><button id="frontBtn"><small>Etuaste</small><b></b></button><button id="notchBtn"><small>Notch</small><b></b></button><button id="agcBtn"><small>AGC</small><b></b></button></div><div class="chips wrap"><button id="cleanBtn">Kohinanpoisto</button><button id="saveBtn">Säästötila</button></div><div id="levels"></div><div class="chips wrap"><button id="hush"></button></div>
+  <section class="panel" id="p-set"><div class="lv"><span>RX-ääni</span><input id="vol" type="range" min="0" max="200" step="5" aria-label="Kuuntelun äänenvoimakkuus"><b id="volTxt"></b></div><div class="lv"><button id="micBtn">Mikrofoni</button><input id="mgain" type="range" min="0" max="30" step="3" aria-label="Puheen vahvistus"><b id="mgainTxt"></b></div><div id="micTxt"></div><div id="rxset"><button id="filBtn"><small>Suodatin</small><b></b></button><button id="frontBtn"><small>Etuaste</small><b></b></button><button id="notchBtn"><small>Notch</small><b></b></button><button id="agcBtn"><small>AGC</small><b></b></button></div><div class="chips wrap"><button id="cleanBtn">Kohinanpoisto</button><button id="saveBtn">Säästötila</button></div><div id="levels"></div><div class="chips wrap"><button id="hush"></button></div>
     <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="style"></button><button id="lang"></button><button id="logout">Kirjaudu ulos</button></div>
     <div class="chips wrap"><button id="btSpp">Bluetooth-PTT</button><button id="btBle">Bluetooth-PTT (BLE)</button></div><div id="btTxt"></div>
     <div id="ver"><span id="verTxt"></span><div id="verNew" hidden><b id="verHead"></b><p>Aja Raspberryn komentorivillä. Asetukset ja PIN säilyvät.</p><code>cd ~/lbkremote-lataus &amp;&amp; git pull &amp;&amp; sh asennus/asenna.sh</code><p><a href="https://github.com/oh6lbk/lbkremote/releases" target="_blank" rel="noopener noreferrer">Mitä uutta</a></p></div></div>
@@ -77,6 +77,7 @@
 <script src="/en.js"></script>
 <script src="/app.js"></script>
 <script src="/extra.js"></script>
+<script src="/mic.js"></script>
 <script src="/keep.js"></script>
 <script src="/btptt.js"></script>
 <script src="/scroll.js"></script>

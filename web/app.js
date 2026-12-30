@@ -70,15 +70,15 @@ function setVol(){const v=P.vol<=100?(P.vol/100)**2:10**((P.vol-100)*.015);   //
   $("rx").volume=Math.min(1,v);clearTimeout(boostT);boostT=setTimeout(()=>send("boost",Math.max(1,v)),60);if(out)out.gain.value=Math.min(2,v);$("vol").value=P.vol;$("volTxt").textContent=P.vol}
 $("vol").oninput=e=>{P.vol=+e.target.value;keep();setVol()};
 // valinnat palvelimelle aina uuden yhteyden alussa, ennen ääniyhteyttä
-function prefs(){send("hush",P.hush);send("clean",!!P.clean);send("save",!!P.save);if(P.dx)send("dx",true)}
+function prefs(){send("hush",P.hush);sendGain();send("clean",!!P.clean);send("save",!!P.save);if(P.dx)send("dx",true)}
 function thin(){if(P.save&&pc)for(const s of pc.getSenders())if(s.track){const p=s.getParameters();if(p.encodings&&p.encodings[0]){p.encodings[0].maxBitrate=24000;s.setParameters(p).catch(()=>{})}}}
 function drop(){if(pc){const c=pc;pc=null;c.close()}}
 async function listen(){if(listening)return;
   if(navigator.mediaDevices)try{// ei selaimen omaa käsittelyä: se voimistaisi kaukaisetkin äänet
-    mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
+    mic=await openMic()}
   catch(e){mic=null;toast(T("Mikrofonia ei saatu: voit vain kuunnella"))}
   else toast(T("Mikrofoni vaatii https-osoitteen: voit vain kuunnella"));
-  listening=true;sessionStorage.lbkListen=1;$("hear").classList.add("on");keepAlive(true);await call()}
+  showMic();listening=true;sessionStorage.lbkListen=1;$("hear").classList.add("on");keepAlive(true);await call()}
 function hangup(){unkey();recStop(false);listening=false;delete sessionStorage.lbkListen;keepAlive(false);drop();if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;$("hear").classList.remove("on")}
 $("hear").onclick=()=>listening?hangup():listen();
 
