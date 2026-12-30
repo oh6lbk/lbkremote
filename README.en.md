@@ -2,6 +2,10 @@
 
 *[Suomeksi](README.md)*
 
+> **Test version 0.9.** The program has been tried with only one IC-7300, and the installation has not yet been tried
+> on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
+> Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
+
 Remote control of the Icom IC-7300 with the web browser of a phone or computer. The radio is connected by USB to a
 Raspberry Pi, and the phone opens a page from it. Nothing is installed on the phone.
 
@@ -44,17 +48,23 @@ On the radio, MENU → SET → Connectors:
 
 ## Installing
 
-On the command line of the Raspberry Pi, as a normal user and in a folder other than `~/lbkremote`:
+1. Install [Tailscale](https://tailscale.com/download) on the Raspberry Pi and the phone, and log in to the same account on both.
+2. On the command line of the Raspberry Pi, as a normal user:
 
 ```sh
+sudo apt install -y git
+git clone https://github.com/oh6lbk/lbkremote.git ~/lbkremote-lataus
+cd ~/lbkremote-lataus
 sh asennus/asenna.sh
 ```
+
+The first time, Tailscale may show a link for allowing the https address. Open it and run the last command again.
 
 At the end it shows the address, like `https://raspberry-name.your-net.ts.net:8443`. Open it on the phone and
 **choose a PIN at once** (6–12 digits): the first visitor chooses it. Then press *Ota radio käyttöön* (take the radio)
 and *Kuuntele* (listen), and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
 
-Update with the same command from the new version. Settings and PIN are kept.
+The program does not update itself. To update: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Settings and PIN are kept.
 
 ## Security
 

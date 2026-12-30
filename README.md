@@ -2,6 +2,10 @@
 
 *[In English](README.en.md)*
 
+> **Testiversio 0.9.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
+> Raspberryllä. Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
+> Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
+
 Icom IC-7300:n etäohjaus puhelimen tai tietokoneen selaimella. Radio on USB-kaapelilla kiinni Raspberry Pissä,
 ja puhelin avaa siltä sivun. Puhelimeen ei asenneta mitään.
 
@@ -42,17 +46,23 @@ Radiossa MENU → SET → Connectors:
 
 ## Asennus
 
-Raspberryn komentorivillä, tavallisena käyttäjänä ja muussa kansiossa kuin `~/lbkremote`:
+1. Asenna [Tailscale](https://tailscale.com/download) Raspberryyn ja puhelimeen ja kirjaudu molemmissa samalla tunnuksella.
+2. Aja Raspberryn komentorivillä tavallisena käyttäjänä:
 
 ```sh
+sudo apt install -y git
+git clone https://github.com/oh6lbk/lbkremote.git ~/lbkremote-lataus
+cd ~/lbkremote-lataus
 sh asennus/asenna.sh
 ```
+
+Ensimmäisellä kerralla Tailscale voi näyttää linkin, josta https-osoite pitää sallia. Avaa se ja aja viimeinen komento uudelleen.
 
 Asennus näyttää lopuksi osoitteen, joka on muotoa `https://raspberryn-nimi.verkkosi.ts.net:8443`.
 Avaa se puhelimella ja **valitse PIN heti**: ensimmäinen avaaja valitsee sen. Paina sitten *Ota radio käyttöön*
 ja *Kuuntele* ja salli mikrofoni. Sopiva MIC GAIN on noin 50–60; ALC ei saa mennä yli.
 
-Päivitys tehdään samalla komennolla uudesta versiosta. Asetukset ja PIN säilyvät.
+Ohjelma ei päivity itsestään. Päivitys: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Asetukset ja PIN säilyvät.
 
 ## Turvallisuus
 
