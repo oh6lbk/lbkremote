@@ -1,5 +1,5 @@
 "use strict";
-const $=id=>document.getElementById(id),st={},P=Object.assign({hush:1,tab:"tune",step:100,three:true,light:false},JSON.parse(localStorage.getItem("lbk")||"{}"));
+const $=id=>document.getElementById(id),st={},P=Object.assign({vol:100,hush:1,tab:"tune",step:100,three:true,light:false},JSON.parse(localStorage.getItem("lbk")||"{}"));
 const keep=()=>localStorage.setItem("lbk",JSON.stringify(P));
 let ws,my,own=false,pc,mic,tx=false,lvl={rx:0,tx:0},mems=new Map(),busy=false,retry=0;
 const send=(a,v,x)=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify({a,v,...x}));return true}return false};
@@ -57,6 +57,9 @@ async function call(){drop();const c=pc=new RTCPeerConnection();
   await c.setLocalDescription(await c.createOffer());
   if(c.iceGatheringState!=="complete")await new Promise(r=>{const t=setTimeout(r,1500);c.onicegatheringstatechange=()=>{if(c.iceGatheringState==="complete"){clearTimeout(t);r()}}});
   if(c===pc)send("rtc",0,{sdp:c.localDescription.sdp})}
+// kuuntelun ja CW-sivuäänen voimakkuus tässä laitteessa; neliö tekee säätimestä korvalle tasaisen
+function setVol(){const v=(P.vol/100)**2;$("rx").volume=v;if(out)out.gain.value=v;$("vol").value=P.vol;$("volTxt").textContent=P.vol}
+$("vol").oninput=e=>{P.vol=+e.target.value;keep();setVol()};
 function drop(){if(pc){const c=pc;pc=null;c.close()}}
 async function listen(){if(listening)return;
   if(navigator.mediaDevices)try{// ei selaimen omaa käsittelyä: se voimistaisi kaukaisetkin äänet
@@ -84,7 +87,7 @@ function showTx(){$("ptt").classList.toggle("on",tx);$("pttTxt").textContent=tx?
 
 // ---------- CW ----------
 const isCw=()=>st.mode==="CW"||st.mode==="CW-R";
-let ac,gain,node,cutT,quietT=0,cwText="",keyed=0,busyT=0;
+let ac,out,gain,node,cutT,quietT=0,cwText="",keyed=0,busyT=0;
 const dot=()=>1200/(st.wpm||20);
 function keyDown(){if(Date.now()-quietT>40){quietT=Date.now();send("cwkey",Math.round(5*dot()+200))}}   // palvelin hiljentää radion äänen
 function side(on,ms){if(on)keyDown();if(gain){const t=ac.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(on?.25:0,t,.003);if(on&&ms)gain.gain.setTargetAtTime(0,t+ms/1000,.003)}}
@@ -98,9 +101,9 @@ function probe(){if(probing||!ac)return;probing=true;const p=[],t0=performance.n
 const toneLog=[];
 function tell(m){if(m.on)probe();busyT=Date.now()+15*dot();if(m.on)keyDown();node.port.postMessage({...m,dot:dot()})}
 async function sound(){if(ac){if(ac.state!=="running")ac.resume();return}
-  ac=new AudioContext({latencyHint:"interactive"});const o=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;o.frequency.value=600;o.connect(gain).connect(ac.destination);o.start();
+  ac=new AudioContext({latencyHint:"interactive"});const o=ac.createOscillator();out=ac.createGain();out.connect(ac.destination);setVol();gain=ac.createGain();gain.gain.value=0;o.frequency.value=600;o.connect(gain).connect(out);o.start();
   try{await ac.audioWorklet.addModule("/cw.js");await ac.audioWorklet.addModule("/cwkey.js");const n=new AudioWorkletNode(ac,"cwkey",{numberOfInputs:0,outputChannelCount:[1]});
-    n.port.onmessage=({data:m})=>{if(m.at!==undefined&&toneLog.length<40)toneLog.push((m.mk||(m.tone?"+":"/"))+Math.round(m.at%1e5));if(m.mk)return;if(m.send){if(m.send===" ")busyT=0;send("cw",m.send)}else if(m.tone){busyT=Date.now()+15*dot();keyDown()}};n.connect(ac.destination);plain.stop();node=n}catch(e){console.warn("cw",e)}}
+    n.port.onmessage=({data:m})=>{if(m.at!==undefined&&toneLog.length<40)toneLog.push((m.mk||(m.tone?"+":"/"))+Math.round(m.at%1e5));if(m.mk)return;if(m.send){if(m.send===" ")busyT=0;send("cw",m.send)}else if(m.tone){busyT=Date.now()+15*dot();keyDown()}};n.connect(out);plain.stop();node=n}catch(e){console.warn("cw",e)}}
 // ääni auki jo CW:tä valittaessa, ei vasta ensimmäisen merkin alkaessa
 document.addEventListener("pointerup",()=>sound());
 function cwShow(t){cwText=(cwText+t).slice(-40);$("cwOut").textContent=cwText}
@@ -216,4 +219,4 @@ function tab(t){P.tab=t;keep();for(const b of $("tabs").children)b.classList.tog
 $("tabs").onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
 const look=()=>document.documentElement.classList.toggle("light",P.light);$("look").onclick=()=>{P.light=!P.light;keep();look();paint()};
 let lockW;async function awake(){try{if(!document.hidden)lockW=await navigator.wakeLock.request("screen")}catch(_){}}document.addEventListener("visibilitychange",awake);awake();
-addEventListener("resize",paint);look();tab(P.tab);showTx();showMem();showOwn();begin();
+addEventListener("resize",paint);look();setVol();tab(P.tab);showTx();showMem();showOwn();begin();
