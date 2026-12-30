@@ -28,8 +28,9 @@
 
   <section class="dial">
     <div id="freq" class="freq" aria-label="Taajuus"></div>
-    <div class="side"><b id="modeTxt">–</b><button id="keyIn" class="chip">MHz</button></div>
+    <div class="side"><b id="modeTxt">–</b><div><button id="splitBtn" class="chip">SPLIT</button><button id="keyIn" class="chip">MHz</button></div></div>
     <div class="meter"><canvas id="sm" height="30"></canvas><b id="smTxt">S0</b></div>
+    <div id="splitBar" hidden><b>TX</b><button id="txIn" aria-label="Lähetystaajuus"></button><button data-k="-1">−1</button><button data-k="1">+1</button><button data-k="5">+5</button><button id="swap" aria-label="Vaihda kuuntelu- ja lähetystaajuus">A/B</button></div>
   </section>
 
   <section class="scope">

@@ -13,9 +13,10 @@ header{display:flex;align-items:center;gap:8px}
 .call{font-size:18px;letter-spacing:.02em}.state{flex:1;color:var(--soft);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.state.ok{color:var(--mint)}
 .chip{min-height:34px;padding:0 12px;font-size:13px;border-radius:17px}.icon{padding:0 10px;font-size:17px}
 .dial{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
-.freq{font-size:clamp(36px,12.2vw,60px);font-weight:300;line-height:1;font-variant-numeric:tabular-nums;display:flex;direction:ltr}
+.freq{font-size:clamp(34px,11.6vw,60px);font-weight:300;line-height:1;font-variant-numeric:tabular-nums;display:flex;direction:ltr}
 .freq span{padding:6px 0;touch-action:manipulation;cursor:ns-resize}.freq i{font-style:normal;color:var(--soft)}.freq .dim{color:var(--soft)}.freq small{font-size:.62em;align-self:flex-end;padding-bottom:.18em}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.side b{color:var(--mint);font-size:17px}
+.side div{display:flex;gap:4px}.side .chip{padding:0 9px}#splitBtn.on{background:var(--tx);color:#fff}#splitBar{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) repeat(4,46px);gap:5px;align-items:center;background:var(--card);border-radius:14px;padding:4px 4px 4px 12px;color:var(--tx)}#splitBar button{min-height:38px;padding:0;font-size:14px;color:var(--ink)}#txIn{font-variant-numeric:tabular-nums;font-size:16px!important}
 .meter{grid-column:1/-1;display:flex;gap:10px;align-items:center}.meter canvas{flex:1;min-width:0;height:30px}.meter b{width:62px;text-align:right;font-variant-numeric:tabular-nums}
 .scope{position:relative;flex:1 1 120px;min-height:110px;border-radius:14px;overflow:hidden;background:#06141a}
 .scope canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -24,7 +25,7 @@ header{display:flex;align-items:center;gap:8px}
 .idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(6,20,26,.88);color:#e8f3f0;text-align:center;padding:16px}.idle p{margin:0;max-width:34ch}
 nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border-radius:14px;padding:4px}
 nav button{background:none;color:var(--soft);padding:0;min-height:38px;font-size:14px}nav button.on{background:var(--raise);color:var(--ink)}
-.panel{display:none;flex:0 0 322px;overflow-y:auto;overflow-x:hidden}.panel.on{display:block}
+.panel{display:none;flex:0 1 322px;min-height:120px;overflow-y:auto;overflow-x:hidden}.panel.on{display:block}
 #vfo{display:grid;grid-template-columns:1fr 1fr 112px 1fr 1fr;gap:6px;align-items:center}#vfo button{height:64px;padding:0;font-size:17px;touch-action:none}#knob{width:112px;height:112px;touch-action:none;cursor:grab;border-radius:50%}#knob:focus-visible{outline:2px solid var(--mint)}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:8px}.chips.wrap{flex-wrap:wrap}
 #bands{display:grid;grid-template-columns:repeat(7,1fr)}#bands button{padding:0}
@@ -49,6 +50,6 @@ footer.cw{grid-template-columns:56px 1fr 56px}footer.cw>button{font-size:11px}#k
 @media (max-height:700px) and (orientation:portrait){.panel{flex-basis:178px}footer button{height:68px}}
 @media (min-width:900px),(orientation:landscape){
  #app{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,34vw,420px);grid-template-rows:auto auto auto minmax(0,1fr) auto}
- header{grid-column:1/-1}.scope{grid-column:1;grid-row:2/6}.dial,nav,.panel,footer{grid-column:2}.freq{font-size:clamp(34px,4.6vw,56px)}footer{grid-row:5}.panel{min-height:0}}
-@media (orientation:landscape) and (max-height:520px){#app{gap:5px;padding-top:6px;padding-bottom:6px}footer button{height:56px}#ptt small,.side .chip{display:none}.freq span{padding:0}}
+ #splitBar{grid-template-columns:auto minmax(0,1fr) repeat(4,36px);padding-left:8px}#txIn{font-size:14px!important}header{grid-column:1/-1}.scope{grid-column:1;grid-row:2/6}.dial,nav,.panel,footer{grid-column:2}.freq{font-size:clamp(34px,4.6vw,56px)}footer{grid-row:5}.panel{min-height:0}}
+@media (orientation:landscape) and (max-height:520px){#app{gap:5px;padding-top:6px;padding-bottom:6px}footer button{height:56px}#ptt small,#keyIn{display:none}.freq span{padding:0}}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}

@@ -152,6 +152,7 @@ class Client:
 
 
 LIMITS = {'freq': (30000, 74800000)}
+SPLIT_MAX = 1000000             # SPLIT pois, jos vastaanotto viedään näin kauas: lähetys ei jää vahingossa toiselle bandille
 
 
 class Station:
@@ -310,10 +311,27 @@ class Station:
                 self.tone_task = asyncio.create_task(self.tone(c, r))
         elif a == 'freq' and isinstance(v, int) and LIMITS['freq'][0] <= v <= LIMITS['freq'][1]:
             if not r.keyer.on:
+                if r.state.get('split') and abs(v - r.state.get('tx_freq', v)) > SPLIT_MAX:
+                    self.split_off(r)
                 r.send(civ.set_freq(v), freq=v)
+        elif a == 'split' and isinstance(v, bool) and not r.keyer.on:
+            hz = r.state.get('freq')
+            if not v:
+                self.split_off(r)
+            elif hz:
+                r.send(*civ.split_on(hz), split=True, tx_freq=hz)
+        elif a == 'txfreq' and isinstance(v, int) and LIMITS['freq'][0] <= v <= LIMITS['freq'][1]:
+            if not r.keyer.on and r.state.get('split') and abs(v - r.state.get('freq', 0)) <= SPLIT_MAX:
+                r.send(civ.set_tx_freq(v), tx_freq=v)
+        elif a == 'swap' and not r.keyer.on:
+            hz, other = r.state.get('freq'), r.state.get('tx_freq')
+            if r.state.get('split') and hz and other:
+                r.send(civ.SWAP_VFO, freq=other, tx_freq=hz)
         elif a == 'mode' and v in civ.MODE_CODE:
             if not r.keyer.on:
                 data = bool(m.get('data'))
+                if r.state.get('split'):        # toinen VFO jäisi vanhalle lähetelajille
+                    self.split_off(r)
                 r.send(*civ.set_mode(v, data), mode=v, data=data)
         elif a in civ.LEVELS and isinstance(v, (int, float)):
             v = round(max(0, min(100, v)))
@@ -334,10 +352,16 @@ class Station:
             r.send(*(civ.frame(0x1A, 0x00, *civ.bcd(ch)) for ch in range(1, 100)))
         elif a == 'recall' and isinstance(v, int) and 1 <= v <= 99 and not r.keyer.on:
             # muisti -> VFO, jolloin toistinero ja alaääni tulevat mukana
+            if r.state.get('split'):
+                self.split_off(r)
             r.send(civ.frame(0x08), civ.frame(0x08, *civ.bcd(v)), civ.frame(0x0A), civ.frame(0x07), civ.frame(0x03))
         elif a == 'store' and isinstance(v, int) and 1 <= v <= 99 and not r.keyer.on:
             r.send(civ.frame(0x08, *civ.bcd(v)), civ.frame(0x07), civ.frame(0x09),
                    civ.frame(0x1A, 0x00, *civ.bcd(v)))
+
+    @staticmethod
+    def split_off(r):
+        r.send(civ.SPLIT_OFF, split=False)
 
     async def key(self, c, r):
         if not r.keyer.on:                    # äänireitti auki hiljaisena ennen lähetystä: avauksen napsahdus ei lähde ilmaan

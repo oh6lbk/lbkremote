@@ -23,6 +23,7 @@ class FakeRadio(threading.Thread):
         self.switches = {c: 0 for c in civ.SWITCHES.values()}
         self.data, self.tuner, self.span, self.ignore_off = 0, 0, 100000, 0
         self.leads, self.tx_at = [], 0
+        self.split, self.other, self.sent_on = False, (7100000, 0), None
         self.wpm, self.text, self.stopped = 85, '', 0
         self.log, self.mem, self.memch = [], {1: (145500000, 5, b'OH6 TOISTIN'[:10])}, 1
         self.start()
@@ -55,6 +56,12 @@ class FakeRadio(threading.Thread):
         elif c == 4: self.say(4, self.mode, 1)
         elif c == 5: self.freq = civ.from_bcd_le(d); self.say(0xFB)
         elif c == 6: self.mode = d[0]; self.say(0xFB)
+        elif c == 7 and d == b'\xa0': self.other = (self.freq, self.mode); self.say(0xFB)
+        elif c == 7 and d == b'\xb0': (self.freq, self.mode), self.other = self.other, (self.freq, self.mode); self.say(0xFB)
+        elif c == 0x0F and not d: self.say(0x0F, int(self.split))
+        elif c == 0x0F: self.split = d[0] == 1; self.say(0xFB)
+        elif c == 0x25 and d == b'\x01': self.say(0x25, 1, *civ.bcd_le(self.other[0]))
+        elif c == 0x25 and d[0] == 1: self.other = (civ.from_bcd_le(d[1:]), self.other[1]); self.say(0xFB)
         elif c == 0x17:
             if d == b'\xff': self.stopped += 1
             elif self.tx and self.mode in (3, 7): self.text += d.decode(); self.leads.append(time.monotonic() - self.tx_at)
@@ -71,7 +78,7 @@ class FakeRadio(threading.Thread):
         elif c == 0x1C and len(d) == 1: self.say(0x1C, d[0], int(self.tx) if d[0] == 0 else self.tuner)
         elif c == 0x1C and d[0] == 0:
             if not d[1] and self.ignore_off: self.ignore_off -= 1; return
-            if d[1] and not self.tx: self.tx_at = time.monotonic()
+            if d[1] and not self.tx: self.tx_at = time.monotonic(); self.sent_on = self.other if self.split else (self.freq, self.mode)
             self.tx = bool(d[1]); self.say(0xFB)
         elif c == 0x1C: self.tuner = 1 if d[1] else 0; self.say(0xFB)
         elif c == 0x1A and d[:1] == b'\x06':

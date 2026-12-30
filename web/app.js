@@ -120,6 +120,13 @@ function showFreq(){const s=String(now()).padStart(8,"0"),el=$("freq");if(!el.ch
 $("freq").onclick=e=>{const s=e.target.closest("span");if(!s)return;const r=s.getBoundingClientRect();tune(now()+(e.clientY<r.top+r.height/2?1:-1)*10**+s.dataset.d)};
 $("freq").addEventListener("wheel",e=>{const s=e.target.closest("span");if(s){e.preventDefault();tune(now()-Math.sign(e.deltaY)*10**+s.dataset.d)}},{passive:false});
 $("keyIn").onclick=()=>{const v=prompt("Taajuus megahertseinä, esim. 3,699");if(!v)return;const f=parseFloat(v.replace(",","."))*1e6;f>=30000&&f<=74800000?tune(f):toast("Taajuus ei kelpaa")};
+// SPLIT: kuuntelu omalla, lähetys toisella taajuudella
+const mhz=f=>{const s=String(f).padStart(7,"0");return s.slice(0,-6)+"."+s.slice(-6,-3)+"."+s.slice(-3)};
+function txTune(f){f=Math.round(f);if(!own||!st.link||tx||st.tx)return;if(!(f>=30000&&f<=74800000)||Math.abs(f-now())>1e6){toast("Lähetystaajuus saa olla enintään 1 MHz:n päässä");return}st.tx_freq=f;send("txfreq",f);show()}
+$("splitBtn").onclick=()=>{if(own&&st.link&&!st.tx)send("split",!st.split)};$("swap").onclick=()=>{wantT=0;if(!st.tx)send("swap")};
+for(const b of document.querySelectorAll("#splitBar [data-k]"))b.onclick=()=>txTune((st.tx_freq||now())+b.dataset.k*1000);
+$("txIn").onclick=()=>{const v=prompt("Lähetystaajuus megahertseinä, esim. 14,205");if(v)txTune(parseFloat(v.replace(",","."))*1e6)};
+function showSplit(){$("splitBtn").classList.toggle("on",!!st.split);$("splitBar").hidden=!st.split;$("txIn").textContent=st.tx_freq?mhz(st.tx_freq):"–"}
 const snap=f=>Math.round(f/P.step)*P.step;
 
 // viritysnuppi: 30 askelta kierroksella; napit toistavat pohjassa
@@ -139,7 +146,7 @@ function knob(){const c=$("knob"),W=c.clientWidth;if(!W)return;const D=devicePix
 // ---------- spektri ----------
 const view=Scope.make($("view"));view.three=P.three;let raf=0;
 const PASS={LSB:[-2700,0],USB:[0,2700],CW:[-250,250],"CW-R":[-250,250],RTTY:[-250,250],"RTTY-R":[-250,250],AM:[-3000,3000],FM:[-6000,6000]};
-function paint(){if(cw.active())return;if(!raf)raf=requestAnimationFrame(()=>{raf=0;view.tune(now(),PASS[st.mode]||[0,0]);view.draw();knob();meter()})}
+function paint(){if(cw.active())return;if(!raf)raf=requestAnimationFrame(()=>{raf=0;view.tune(now(),PASS[st.mode]||[0,0],st.split?st.tx_freq:0);view.draw();knob();meter()})}
 {const c=$("view");let x0,f0,id=null,moved;c.onpointerdown=e=>{id=e.pointerId;c.setPointerCapture(id);x0=e.clientX;f0=now();moved=false};
   c.onpointermove=e=>{if(e.pointerId!==id)return;if(Math.abs(e.clientX-x0)>7)moved=true;if(moved&&view.range())tune(snap(f0-(e.clientX-x0)/c.clientWidth*view.range()))};
   c.onpointerup=e=>{if(e.pointerId!==id)return;id=null;if(moved)return;const f=view.at(e.offsetX,e.offsetY);if(f){const m=st.mode;tune(snap(f+(m==="USB"?-1500:m==="LSB"?1500:0)))}};c.onpointercancel=()=>id=null}
@@ -178,7 +185,7 @@ function show(){if(st.freq&&!tx){const b=band(st.freq);if(b&&st.mode){P.last[b[0
   chips("modes",["LSB","USB","CW","AM","FM","DATA"].map(x=>[x,x]),v=>v==="DATA"?st.data:v===st.mode&&!st.data,v=>v==="DATA"?send("mode",st.freq<1e7&&(st.freq<5e6||st.freq>6e6)?"LSB":"USB",{data:true}):send("mode",v,{data:false}));
   chips("bands",BANDS.map(b=>[b[0],b]),b=>band(now())===b,goBand);
   for(const d of $("levels").children){const r=d.querySelector("input"),v=st[d._k];if(v!==undefined&&Date.now()-(r._at||0)>900){r.value=v;d.querySelector("b").textContent=v}if(d._s)d.firstChild.classList.toggle("on",!!st[d._s])}
-  showCw();$("hush").textContent="Taustamelu: "+["ei vaimennusta","vaimennus","vahva vaimennus"][P.hush];
+  showCw();showSplit();$("hush").textContent="Taustamelu: "+["ei vaimennusta","vaimennus","vahva vaimennus"][P.hush];
   $("tunerBtn").classList.toggle("on",st.tuner>0);
   const n=$("net");if(ws&&ws.readyState===1){const ok=own&&st.link;n.textContent=!own?"radio on vapaana":!st.link?"radio ei vastaa":st.tx?"lähettää":listening&&pc&&pc.connectionState==="connected"?"kuuntelee":"yhdistetty";n.className="state"+(ok?" ok":"")}paint()}
 function showOwn(){$("idle").hidden=own;$("ownBtn").textContent=own?"Vapauta radio":"";$("ownBtn").hidden=!own;$("takeBtn").disabled=false;$("takeBtn").textContent=busy?"Ota silti":"Ota radio käyttöön";

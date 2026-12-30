@@ -68,6 +68,21 @@ def set_freq(hz):
     return frame(0x05, *bcd_le(hz))
 
 
+SPLIT_READ, TX_FREQ_READ = frame(0x0F), frame(0x25, 0x01)
+SPLIT_OFF = frame(0x0F, 0x00)
+SWAP_VFO = frame(0x07, 0xB0)
+
+
+def set_tx_freq(hz):
+    """Toinen VFO, jolla radio lähettää SPLITissä."""
+    return frame(0x25, 0x01, *bcd_le(hz))
+
+
+def split_on(hz):
+    """Toinen VFO samaksi kuin käytössä oleva (myös lähetelaji), sitten SPLIT päälle."""
+    return [frame(0x07, 0xA0), set_tx_freq(hz), frame(0x0F, 0x01)]
+
+
 def set_mode(name, data=None):
     out = [frame(0x06, MODE_CODE[name])]
     if data is not None:
@@ -156,6 +171,10 @@ def decode(msg):
             return {'freq': from_bcd_le(d)}
         if cmd in (0x01, 0x04, 0x06) and d and d[0] in MODES:
             return {'mode': MODES[d[0]], **({'filter': d[1]} if len(d) > 1 else {})}
+        if cmd == 0x0F and len(d) == 1 and d[0] in (0, 1):
+            return {'split': d[0] == 1}
+        if cmd == 0x25 and len(d) == 6 and d[0] == 1:
+            return {'tx_freq': from_bcd_le(d[1:])}
         if cmd == 0x14 and len(d) == 3 and d[0] in _LEVEL_NAME:
             return {_LEVEL_NAME[d[0]]: to_percent(from_bcd(d[1:]))}
         if cmd == 0x14 and len(d) == 3 and d[0] == 0x0C:

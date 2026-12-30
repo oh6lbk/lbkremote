@@ -326,6 +326,21 @@ class EndToEnd(unittest.IsolatedAsyncioTestCase):
     async def test_idle_gives_back(self):
         self.st.idle = 1; await self.st.take(); self.assertTrue(await self.until(lambda: self.sv.calls == ['stop', 'start'], 8))
 
+    async def test_split(self):
+        ws = await self.join(); await self.st.take(); r = self.st.radio
+        self.assertTrue(await self.until(lambda: r.state.get('split') is False and r.state.get('tx_freq') == 7100000 and r.state.get('freq') and r.state.get('mode'), 6))
+        async def do(a, v=0, **x): await ws.send_json({'a': a, 'v': v, **x})
+        await do('txfreq', 3700000); await do('split', True); await do('txfreq', 3704000)
+        self.assertTrue(await self.until(lambda: self.f.split and self.f.other == (3704000, 0)))
+        await asyncio.sleep(1.6); self.assertEqual((r.state['freq'], r.state['tx_freq'], r.state['split']), (3699000, 3704000, True))
+        await do('ptt', True); self.assertTrue(await self.until(lambda: self.f.tx)); self.assertEqual(self.f.sent_on, (3704000, 0))
+        await do('split', False); await do('swap'); await asyncio.sleep(.2); self.assertTrue(self.f.split); self.assertEqual(self.f.freq, 3699000)   # ei vaihdu kesken lähetyksen
+        await do('ptt', False); self.assertTrue(await self.until(lambda: not self.f.tx))
+        await do('swap'); self.assertTrue(await self.until(lambda: (self.f.freq, self.f.other[0]) == (3704000, 3699000)))
+        await do('txfreq', 14200000); await do('freq', 3710000); self.assertTrue(await self.until(lambda: self.f.freq == 3710000)); self.assertTrue(self.f.split); self.assertEqual(self.f.other[0], 3699000)
+        await do('freq', 14200000); self.assertTrue(await self.until(lambda: self.f.freq == 14200000)); self.assertFalse(self.f.split)      # toinen bandi
+        await do('split', True); self.assertTrue(await self.until(lambda: self.f.split)); await do('mode', 'CW'); self.assertTrue(await self.until(lambda: self.f.mode == 3)); self.assertFalse(self.f.split)
+
     async def test_tone_only_fm_and_memories(self):
         ws = await self.join(); await self.st.take(); await self.until(lambda: self.st.radio.state.get('mode'))
         await ws.send_json({'a': 'tone'}); await asyncio.sleep(0.3); self.assertFalse(self.f.tx)

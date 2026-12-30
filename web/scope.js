@@ -18,7 +18,7 @@ const Scope=(()=>{
 
   function make(cv){
     const g=cv.getContext("2d"),fall=document.createElement("canvas"),fg=fall.getContext("2d");
-    let rows=[],n=0,floor=20,drawn=[],three=false,vfo=0,pass=[0,0],W=0,H=0,D=1,vx=0;
+    let rows=[],n=0,floor=20,drawn=[],three=false,vfo=0,txf=0,pass=[0,0],W=0,H=0,D=1,vx=0;
     const lo=()=>rows[0].lo,hi=()=>rows[0].hi,X=f=>(f-lo())/(hi()-lo())*W;
     const top=()=>Math.round(H*(three?.3:.42));
     function fit(){D=Math.min(2,devicePixelRatio||1);const w=Math.round(cv.clientWidth*D),h=Math.round(cv.clientHeight*D);
@@ -47,6 +47,7 @@ const Scope=(()=>{
       const span=hi()-lo(),st=[1e3,2e3,5e3,1e4,2e4,5e4,1e5,2e5,5e5].find(s=>span/s<=5)||1e6;
       g.font=`${11*D}px system-ui`;g.fillStyle="#8fb0b0";g.textAlign="center";
       for(let f=Math.ceil(lo()/st)*st;f<hi();f+=st){const x=X(f);g.fillRect(x,T-4*D,D,4*D);if(x>24*D&&x<W-24*D)g.fillText((f/1e6).toFixed(3),x,H-6*D)}
+      if(txf){const x=X(txf);if(x>=0&&x<=W){g.fillStyle="#ffd84a";g.fillRect(x-D*.75,0,D*1.5,three?T:H);g.textAlign=x>W-30*D?"right":"left";g.fillText("TX",x+(x>W-30*D?-4:4)*D,12*D)}}
       const x=X(vfo);if(x>=0&&x<=W){g.fillStyle="#ff6a5c";g.fillRect(x-D*.75,0,D*1.5,three?T:H)}}
     function hills(T){const h=H-T,A=h*.52;vx=Math.max(0,Math.min(W,X(vfo)));drawn=[];const f=(n%4+1)/4;
       rows.forEach((r,j)=>{const s=shrink(Math.min(1,(j?j-1+f:0)/(DEPTH-1)));if(r.hi<=lo()||r.lo>=hi())return;
@@ -57,7 +58,7 @@ const Scope=(()=>{
       g.setTransform(1,0,0,1,0,0)}
     return {push,draw,clear(){rows=[];fg.clearRect(0,0,W,H);draw()},
       set three(v){three=v;fg.fillStyle="#06141a";fg.fillRect(0,0,W,H)},get three(){return three},
-      tune(f,p){vfo=f;pass=p},range:()=>rows.length?hi()-lo():0,
+      tune(f,p,t){vfo=f;pass=p;txf=t||0},range:()=>rows.length?hi()-lo():0,
       at(x,y){if(!rows.length)return 0;x*=D;y*=D;if(three&&y>top())x=hit(drawn,vx,W,x,y);return lo()+x/W*(hi()-lo())}}}
   return {make,level,columns,shrink,hit,DEPTH}})();
 if(typeof module!=="undefined")module.exports=Scope;

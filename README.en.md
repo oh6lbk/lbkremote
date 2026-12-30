@@ -7,6 +7,7 @@ Raspberry Pi, and the phone opens a page from it. Nothing is installed on the ph
 
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW with one or two keys; the radio's own keyer sends the characters
+- SPLIT: listen and transmit on different frequencies
 - Spectrum and waterfall, also in 3D
 - Frequency, modes, bands, memories, power, MIC GAIN, NR, NB, COMP, SQL, tuner, radio on and off
 - Background noise and wind reduction for speech

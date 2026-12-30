@@ -110,7 +110,7 @@ FAST_TX = (civ.frame(0x15, 0x12), civ.frame(0x15, 0x11), civ.frame(0x15, 0x13), 
 SLOW = [civ.frame(0x03), civ.TX_READ, civ.frame(0x04), civ.frame(0x1A, 0x06), civ.frame(0x03),
         *(civ.frame(0x14, c) for c in civ.LEVELS.values()), civ.frame(0x14, 0x0C), civ.frame(0x03),
         *(civ.frame(0x16, c) for c in civ.SWITCHES.values()), civ.TX_READ,
-        civ.frame(0x1C, 0x01), civ.frame(0x27, 0x15, 0x00)]
+        civ.SPLIT_READ, civ.TX_FREQ_READ, civ.frame(0x1C, 0x01), civ.frame(0x27, 0x15, 0x00)]
 
 
 class Radio(threading.Thread):
