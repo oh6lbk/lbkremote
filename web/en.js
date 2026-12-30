@@ -11,7 +11,7 @@ const EN={
 "Kymmenen askelta alas":"Ten steps down","Askel alas":"Step down","Viritysnuppi":"Tuning knob","Askel ylös":"Step up","Kymmenen askelta ylös":"Ten steps up",
 "RX-ääni":"RX audio","Kuuntelun äänenvoimakkuus":"Receive volume","Suodatin":"Filter","Etuaste":"Front end","pois":"off","päällä":"on","nopea":"fast","keski":"mid","hidas":"slow",
 "Kohinanpoisto":"Noise reduction","Säästötila":"Data saver","Mikrofonin taustamelu: ei vaimennusta":"Mic background: no reduction","Mikrofonin taustamelu: vaimennus":"Mic background: reduced","Mikrofonin taustamelu: vahva vaimennus":"Mic background: strongly reduced",
-"Viritin":"Tuner","Viritä antenni":"Tune antenna","Radio päälle":"Radio on","Radio pois":"Radio off","Kirjaudu ulos":"Log out","Teho":"Power","Ääni":"Audio","Puhe":"Speech",
+"Ulkoasu: vihreä":"Look: green","Ulkoasu: sininen":"Look: blue","Viritin":"Tuner","Viritä antenni":"Tune antenna","Radio päälle":"Radio on","Radio pois":"Radio off","Kirjaudu ulos":"Log out","Teho":"Power","Ääni":"Audio","Puhe":"Speech",
 "Hae muistit":"Load memories","Tallenna muistiin…":"Save to memory…","Haetaan muistit radiosta":"Loading memories from the radio","Muistit ovat tyhjiä.":"The memories are empty.","Paina Hae muistit.":"Press Load memories.",
 "Lähetettävät viestit":"Messages to send","Muokkaa":"Edit","Valmis":"Done","Lopeta":"Stop","Lopeta nauhoitus":"Stop recording","Nauhoita":"Record","tyhjä":"empty",
 "Kirjoita CW-viesti. Tyhjä teksti poistaa sen.":"Type the CW message. An empty text removes it.","Paina ensin Muokkaa ja tee viesti":"Press Edit first and make the message","Nauhoitus on käynnissä, puhu nyt":"Recording, speak now",

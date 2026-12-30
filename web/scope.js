@@ -18,7 +18,7 @@ const Scope=(()=>{
 
   function make(cv){
     const g=cv.getContext("2d"),fall=document.createElement("canvas"),fg=fall.getContext("2d");
-    let rows=[],n=0,floor=20,drawn=[],three=false,peak=0,vfo=0,txf=0,pass=[0,0],marks=[],W=0,H=0,D=1,vx=0;
+    let rows=[],n=0,floor=20,drawn=[],three=false,peak=0,vfo=0,txf=0,pass=[0,0],marks=[],bg="#06141a",W=0,H=0,D=1,vx=0;
     const lo=()=>rows[0].lo,hi=()=>rows[0].hi,X=f=>(f-lo())/(hi()-lo())*W;
     const top=()=>Math.round(H*(three?.3:.42));
     function fit(){D=Math.min(2,devicePixelRatio||1);const w=Math.round(cv.clientWidth*D),h=Math.round(cv.clientHeight*D);
@@ -33,12 +33,12 @@ const Scope=(()=>{
     function rain(old,row,p){const h=H-top(),st=Math.max(1,Math.round(D));
       // viritys siirtää vanhaa kuvaa taajuuden mukana, leveyden vaihto venyttää sen
       const k=old?(old.hi-old.lo)/(row.hi-row.lo):1,x=old?(old.lo-row.lo)/(row.hi-row.lo)*W:0;
-      if(old&&(k!==1||x)){const c=document.createElement("canvas");c.width=W;c.height=h;c.getContext("2d").drawImage(fall,0,0);fg.fillStyle="#06141a";fg.fillRect(0,0,W,H);fg.drawImage(c,0,0,W,h,x,0,W*k,h)}
+      if(old&&(k!==1||x)){const c=document.createElement("canvas");c.width=W;c.height=h;c.getContext("2d").drawImage(fall,0,0);fg.fillStyle=bg;fg.fillRect(0,0,W,H);fg.drawImage(c,0,0,W,h,x,0,W*k,h)}
       fg.drawImage(fall,0,0,W,h-st,0,st,W,h-st);
       const im=fg.createImageData(W,st),px=new Uint32Array(im.data.buffer);
       for(let i=0;i<W;i++){const c=PIX[Math.round(level(p[i*p.length/W|0],row.floor,row.range)*255)];for(let y=0;y<st;y++)px[y*W+i]=c}
       fg.putImageData(im,0,0)}
-    function draw(){fit();g.fillStyle="#06141a";g.fillRect(0,0,W,H);if(!rows.length||!W)return;
+    function draw(){fit();g.fillStyle=bg;g.fillRect(0,0,W,H);if(!rows.length||!W)return;
       const T=top();three?hills(T):g.drawImage(fall,0,0,W,H-T,0,T,W,H-T);
       const a=X(vfo+pass[0]),b=X(vfo+pass[1]);g.fillStyle="rgba(79,224,176,.2)";g.fillRect(a,0,b-a,T);
       const r=rows[0],q=v=>T-2-level(v,r.floor,r.range)*(T-8*D);
@@ -62,8 +62,8 @@ const Scope=(()=>{
         for(let c=0;c<=COL;c++)g.lineTo(x(c),-A*r.c[c]);g.strokeStyle=edge;g.lineWidth=1.3*D;g.stroke();g.lineTo(x(COL),3);g.lineTo(x(0),3);g.closePath();g.fillStyle=body;g.fill()}
       g.setTransform(1,0,0,1,0,0)}
     return {push,draw,clear(){rows=[];fg.clearRect(0,0,W,H);draw()},
-      set three(v){three=v;fg.fillStyle="#06141a";fg.fillRect(0,0,W,H)},get three(){return three},
-      tune(f,p,t){vfo=f;pass=p;txf=t||0},set marks(l){marks=l.slice().sort((a,b)=>a.f-b.f)},range:()=>rows.length?hi()-lo():0,
+      set three(v){three=v;fg.fillStyle=bg;fg.fillRect(0,0,W,H)},get three(){return three},
+      tune(f,p,t){vfo=f;pass=p;txf=t||0},set bg(c){if(c!==bg){bg=c;fg.fillStyle=bg;fg.fillRect(0,0,W,H)}},set marks(l){marks=l.slice().sort((a,b)=>a.f-b.f)},range:()=>rows.length?hi()-lo():0,
       at(x,y){if(!rows.length)return 0;x*=D;y*=D;if(three&&y>top())x=hit(drawn,vx,W,x,y);return lo()+x/W*(hi()-lo())}}}
   return {make,level,columns,shrink,hit,DEPTH}})();
 if(typeof module!=="undefined")module.exports=Scope;

@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="fi">
+<html lang="fi" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="google" content="notranslate">
 <title>LBKREMOTE</title>
 <meta name="theme-color" content="#0a1a20">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,6 +35,8 @@
     <div id="splitBar" class="bar" hidden><b>TX</b><button id="txIn" aria-label="Lähetystaajuus"></button><button data-k="-1">−1</button><button data-k="1">+1</button><button data-k="5">+5</button><button id="swap" aria-label="Vaihda kuuntelu- ja lähetystaajuus">A/B</button></div>
   </section>
 
+  <div id="quick" hidden></div>
+
   <section class="scope">
     <canvas id="view"></canvas>
     <div class="over"><button id="spanDn" aria-label="Kapeampi">−</button><span id="spanTxt">–</span><button id="spanUp" aria-label="Leveämpi">+</button><button id="v3d">3D</button></div>
@@ -49,7 +52,7 @@
     <div class="chips wrap" id="bands"></div>
   </section>
   <section class="panel" id="p-set"><div class="lv"><span>RX-ääni</span><input id="vol" type="range" min="0" max="200" step="5" aria-label="Kuuntelun äänenvoimakkuus"><b id="volTxt"></b></div><div id="rxset"><button id="filBtn"><small>Suodatin</small><b></b></button><button id="frontBtn"><small>Etuaste</small><b></b></button><button id="notchBtn"><small>Notch</small><b></b></button><button id="agcBtn"><small>AGC</small><b></b></button></div><div class="chips wrap"><button id="cleanBtn">Kohinanpoisto</button><button id="saveBtn">Säästötila</button></div><div id="levels"></div><div class="chips wrap"><button id="hush"></button></div>
-    <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="lang"></button><button id="logout">Kirjaudu ulos</button></div>
+    <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="style"></button><button id="lang"></button><button id="logout">Kirjaudu ulos</button></div>
   </section>
   <section class="panel" id="p-mem"><div class="head"><b>Lähetettävät viestit</b><button id="msgEdit" class="chip"></button></div><div id="msgs"></div><p id="msgHelp" class="none"></p><div class="chips wrap"><button id="memLoad">Hae muistit</button><button id="memSave">Tallenna muistiin…</button></div><div id="mems"></div></section>
   <section class="panel" id="p-dx"><div class="chips"><button id="dxOn">DX näkyviin</button><button id="dxBand">Vain tämä bandi</button></div><div id="dxs"></div></section>
