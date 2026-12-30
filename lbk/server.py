@@ -130,6 +130,7 @@ class Client:
         self.ws, self.id = ws, secrets.token_hex(4)
         self.pc = self.track = None
         self.boost, self.clean, self.save, self.dx = 1.0, False, False, False
+        self.cut = self.loud = 0                                     # leikkautuneet ja kaikki kuuluvat näytteet
         self.amp, self.raw = audio.Limiter(1.0, 0.9), 0.0         # tämän laitteen mikrofonin vahvistus ja puheen huippu
         self.rec, self.hold_at, self.last_pic, self.last_lvl = None, 0.0, 0.0, 0.0
         self.out = collections.deque(maxlen=200)
@@ -557,8 +558,8 @@ class Station:
         r.release(c.id)
         if not r.keyer.on:
             if self.playback.p:
-                log.info('puhe: mikrofonista %.3f, vahvistus %.1f', c.raw, c.amp.gain)
-                c.raw = 0.0
+                log.info('puhe: mikrofonista %.3f, leikkautuu %.2f %%, vahvistus %.1f', c.raw, 100 * c.cut / max(1, c.loud), c.amp.gain)
+                c.raw, c.cut, c.loud = 0.0, 0, 0
                 log.info('puhe: huippu %.3f, taustakohina %.4f, vaimennus %d, katkoja %d, varasto %d', self.playback.hush.peak, self.playback.hush.noise, self.playback.hush.kind, self.playback.gaps, self.playback.hold)
             await self.playback.stop()
             self.broadcast({'k': 'who', 'id': None})
@@ -624,7 +625,9 @@ class Station:
     @staticmethod
     def speech(c, pcm):
         """Hiljaisen (Bluetooth-)mikrofonin vahvistus; oletuksena ääni kulkee koskematta."""
-        c.raw = max(c.raw, float(np.max(np.abs(pcm.astype(np.int32)))) / 32768 if len(pcm) else 0.0)
+        a = np.abs(pcm.astype(np.int32))
+        c.raw = max(c.raw, float(np.max(a)) / 32768 if len(a) else 0.0)
+        c.cut, c.loud = c.cut + int(np.sum(a > 32400)), c.loud + int(np.sum(a > 1000))
         return c.amp(pcm) if c.amp.gain > 1 else pcm
 
     async def listen_mic(self, c, track):

@@ -452,9 +452,9 @@ class Extras(Page):
         import types
         x = (np.sin(np.arange(960) * .1) * 300).astype(np.int16)
         for gain, low, high in ((1.0, 290, 301), (20.0, 5500, 6001), (32.0, 9000, 9601)):
-            c = types.SimpleNamespace(raw=0.0, amp=audio.Limiter(gain, .9)); y = [self.st.speech(c, x) for _ in range(5)][-1]
+            c = types.SimpleNamespace(raw=0.0, cut=0, loud=0, amp=audio.Limiter(gain, .9)); y = [self.st.speech(c, x) for _ in range(5)][-1]
             self.assertTrue(low <= np.max(np.abs(y)) <= high, np.max(np.abs(y))); self.assertAlmostEqual(c.raw, 300 / 32768, 3)
-        c = types.SimpleNamespace(raw=0.0, amp=audio.Limiter(32.0, .9)); y = [self.st.speech(c, (x * 60).astype(np.int16)) for _ in range(5)][-1]
+        c = types.SimpleNamespace(raw=0.0, cut=0, loud=0, amp=audio.Limiter(32.0, .9)); y = [self.st.speech(c, (x * 60).astype(np.int16)) for _ in range(5)][-1]
         self.assertLessEqual(np.max(np.abs(y.astype(int))), .9 * 32768)
 
     async def test_new_version(self):
