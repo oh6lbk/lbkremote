@@ -49,6 +49,8 @@ else{
     window.appBt=s=>{if(s==="wait"){if(P.mic&&!/bluetooth/i.test(P.mic))delete P.mic;clearTimeout(retryT);up();turn++;kind="spp";linked=false;P.bt="app";keep();unknown=0;appRead=reader();text("Yhdistetään mikrofonin painikkeeseen")}
       else if(kind&&s==="linked"){linked=true;appRead=reader();note("yhdistetty sovellus");text("Mikrofonin painike on yhdistetty")}
       else if(kind){up();if(linked){brokeAt=performance.now();note("katkesi")}linked=false;text("Mikrofonin painike katosi, yritetään uudelleen")}};
+    // muut reitit (kuulokekomento, mediapainike): kirjataan lokiin, ja tuttu +PTT-teksti toimii niidenkin kautta
+    let seen=0;window.appEvent=(k,s)=>{if(!kind)return;if(seen++<80)note(k+" "+s);if(k==="komento"&&appRead&&/PTT/.test(s)){const m=s.replace(/[^A-Z0-9+=]/gi,"").match(/\+PTT=+([PR])/);if(m)appRead([...("+PTT="+m[1])].map(c=>c.charCodeAt(0)))}};
     window.appBytes=b=>{if(kind&&appRead)appRead(b)};
     if(P.bt)LbkApp.btResume()}
   btn.spp.onclick=()=>pick("spp");btn.ble.onclick=()=>pick("ble");
