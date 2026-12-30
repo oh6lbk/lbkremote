@@ -1,0 +1,18 @@
+[Unit]
+Description=lbkremote - IC-7300 remote control
+After=user@@UID@.service network.target sound.target
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@
+SupplementaryGroups=dialout audio
+WorkingDirectory=@HOME@/lbkremote
+ExecStart=/usr/bin/python3 -m lbk.server
+ExecStopPost=-/usr/bin/python3 -B -m lbk.after
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,133 @@
+"""Simuloitu IC-7300 pseudopäätteen päässä sekä valeäänikortti. Ei koske oikeaan radioon."""
+import math
+import os
+import random
+import struct
+import sys
+import threading
+import time
+import tty
+
+from lbk import civ
+
+
+class FakeRadio(threading.Thread):
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.master, slave = os.openpty()
+        tty.setraw(slave)
+        self.slave_name = os.ttyname(slave)
+        self.keep = slave
+        self.freq, self.mode, self.tx, self.swr, self.mute = 3699000, 0, False, 20, False
+        self.levels = {c: 128 for c in civ.LEVELS.values()}
+        self.switches = {c: 0 for c in civ.SWITCHES.values()}
+        self.data, self.tuner, self.span, self.ignore_off = 0, 0, 100000, 0
+        self.leads, self.tx_at = [], 0
+        self.wpm, self.text, self.stopped = 85, '', 0
+        self.log, self.mem, self.memch = [], {1: (145500000, 5, b'OH6 TOISTIN'[:10])}, 1
+        self.start()
+
+    def open(self):
+        return os.open(self.slave_name, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+
+    def say(self, *d):
+        if not self.mute:
+            os.write(self.master, bytes((0xFE, 0xFE, civ.PC, civ.RADIO, *d, 0xFD)))
+
+    def run(self):
+        buf, pic = b'', 0
+        import select
+        while True:
+            if select.select([self.master], [], [], 0.02)[0]:
+                buf += os.read(self.master, 4096)
+                while b'\xfd' in buf:
+                    one, buf = buf.split(b'\xfd', 1)
+                    self.got(one[one.rfind(b'\xfe\xfe') + 4:])
+            if time.monotonic() > pic:
+                pic = time.monotonic() + 0.07
+                self.picture()
+
+    def got(self, m):
+        c, d = m[0], m[1:]
+        if len(self.log) < 5000:
+            self.log.append((time.monotonic(), m))
+        if c == 3: self.say(3, *civ.bcd_le(self.freq))
+        elif c == 4: self.say(4, self.mode, 1)
+        elif c == 5: self.freq = civ.from_bcd_le(d); self.say(0xFB)
+        elif c == 6: self.mode = d[0]; self.say(0xFB)
+        elif c == 0x17:
+            if d == b'\xff': self.stopped += 1
+            elif self.tx and self.mode in (3, 7): self.text += d.decode(); self.leads.append(time.monotonic() - self.tx_at)
+            self.say(0xFB)
+        elif c == 0x14 and d == b'\x0c': self.say(0x14, 0x0C, *civ.bcd(self.wpm))
+        elif c == 0x14 and d[0] == 0x0C: self.wpm = civ.from_bcd(d[1:]); self.say(0xFB)
+        elif c == 0x14 and len(d) == 1: self.say(0x14, d[0], *civ.bcd(self.levels[d[0]]))
+        elif c == 0x14: self.levels[d[0]] = civ.from_bcd(d[1:]); self.say(0xFB)
+        elif c == 0x16 and len(d) == 1: self.say(0x16, d[0], self.switches[d[0]])
+        elif c == 0x16: self.switches[d[0]] = d[1]; self.say(0xFB)
+        elif c == 0x15:
+            v = {2: int(60 + 50 * abs(math.sin(time.time()))), 0x11: 143 if self.tx else 0, 0x12: self.swr if self.tx else 0, 0x13: 40 if self.tx else 0}[d[0]]
+            self.say(0x15, d[0], *civ.bcd(v))
+        elif c == 0x1C and len(d) == 1: self.say(0x1C, d[0], int(self.tx) if d[0] == 0 else self.tuner)
+        elif c == 0x1C and d[0] == 0:
+            if not d[1] and self.ignore_off: self.ignore_off -= 1; return
+            if d[1] and not self.tx: self.tx_at = time.monotonic()
+            self.tx = bool(d[1]); self.say(0xFB)
+        elif c == 0x1C: self.tuner = 1 if d[1] else 0; self.say(0xFB)
+        elif c == 0x1A and d[:1] == b'\x06':
+            if len(d) == 1: self.say(0x1A, 6, self.data, 1)
+            else: self.data = d[1]; self.say(0xFB)
+        elif c == 0x1A and d[:1] == b'\x00':
+            ch = civ.from_bcd(d[1:3]); e = self.mem.get(ch)
+            self.say(0x1A, 0, *d[1:3], *([0xFF] if not e else [0, *civ.bcd_le(e[0]), e[1], 1, *([0] * 21), *e[2].ljust(10)]))
+        elif c == 0x08 and d: self.memch = civ.from_bcd(d)
+        elif c == 0x0A and self.memch in self.mem: self.freq, self.mode = self.mem[self.memch][:2]
+        elif c == 0x09: self.mem[self.memch] = (self.freq, self.mode, b'')
+        elif c == 0x27 and d[:1] == b'\x15':
+            if len(d) == 2: self.say(0x27, 0x15, 0, *civ.bcd_le(self.span))
+            else: self.span = civ.from_bcd_le(d[2:]); self.say(0xFB)
+        else: self.say(0xFB)
+
+    def picture(self):
+        if self.tx: return
+        lo, w, t = self.freq - self.span, 2 * self.span, time.time()
+        p = [random.randint(14, 26) for _ in range(475)]
+        def sig(f, width, a):
+            c = (f - lo) / w * 475
+            for i in range(max(0, int(c - 4 * width)), min(475, int(c + 4 * width) + 1)):
+                p[i] = min(160, int(p[i] + a * math.exp(-((i - c) / width) ** 2)))
+        sig(3697500, 5, 40 + 50 * abs(math.sin(2.3 * t))); sig(3655000, 1.2, 75); sig(3741000, 4, 30 + 60 * abs(math.sin(1.7 * t)))
+        if t % 1.6 < .8: sig(3716000, 1.2, 110)
+        self.say(0x27, 0, 0, 1, 0x11, 0, *civ.bcd_le(self.freq), *civ.bcd_le(self.span), 0)
+        for i in range(2, 12):
+            self.say(0x27, 0, 0, *civ.bcd(i, 1), 0x11, *p[(i - 2) * 50:(i - 1) * 50])
+
+
+class FakeServices:
+    def __init__(self): self.other, self.used, self.calls = True, False, []
+    async def other_active(self): return self.other
+    async def other_in_use(self): return self.used
+    async def stop_other(self): self.other = False; self.calls.append('stop'); return True
+    async def start_other(self): self.other = True; self.calls.append('start'); return True
+
+
+# 440 Hz oikeassa tahdissa / kaikki vastaan
+REC = [sys.executable, '-c', '''
+import math,struct,sys,time
+t=time.monotonic();n=0
+while 1:
+    sys.stdout.buffer.write(struct.pack("<960h",*(int(8000*math.sin(2*math.pi*440*(n+i)/48000)) for i in range(960))));sys.stdout.buffer.flush()
+    n+=960;time.sleep(max(0,t+n/48000-time.monotonic()))''']
+
+
+def play_to(path):
+    return ['sh', '-c', 'cat > ' + path]
+
+
+if __name__ == '__main__':      # python3 -m tests.sim : sivun kokeilu osoitteessa localhost:8721
+    import logging, tempfile
+    from lbk.server import Pin, Station, serve
+    logging.basicConfig(level=logging.INFO)
+    logging.getLogger('aiohttp.access').setLevel(logging.WARNING)
+    f = FakeRadio()
+    serve(Station(FakeServices(), f.open, REC, play_to('/dev/null')), Pin(tempfile.mkdtemp() + '/c.json'), int(sys.argv[1]) if len(sys.argv) > 1 else 8721)

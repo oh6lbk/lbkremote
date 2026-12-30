@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>lbkremote</title>
+<meta name="theme-color" content="#0a1a20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="gate" hidden><form id="pinForm">
+  <h1>lbk<span>remote</span></h1>
+  <p id="pinHelp">Anna PIN</p>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="6" maxlength="12" aria-label="PIN">
+  <button class="main">Jatka</button>
+  <p id="pinErr" class="bad" role="alert"></p>
+</form></div>
+
+<main id="app" hidden>
+  <header>
+    <b class="call" id="call">lbkremote</b><span id="net" class="state">yhdistetään</span>
+    <button id="ownBtn" class="chip"></button>
+    <button id="look" class="chip icon" aria-label="Vaihda vaalea tai tumma">◐</button>
+  </header>
+
+  <section class="dial">
+    <div id="freq" class="freq" aria-label="Taajuus"></div>
+    <div class="side"><b id="modeTxt">–</b><button id="keyIn" class="chip">MHz</button></div>
+    <div class="meter"><canvas id="sm" height="30"></canvas><b id="smTxt">S0</b></div>
+  </section>
+
+  <section class="scope">
+    <canvas id="view"></canvas>
+    <div class="over"><button id="spanDn" aria-label="Kapeampi">−</button><span id="spanTxt">–</span><button id="spanUp" aria-label="Leveämpi">+</button><button id="v3d">3D</button></div>
+    <div id="idle" class="idle" hidden><p id="idleTxt"></p><button id="takeBtn" class="main">Ota radio käyttöön</button></div>
+  </section>
+
+  <nav id="tabs"><button data-t="tune">Viritys</button><button data-t="set">Säädöt</button><button data-t="mem">Muistit</button><button data-t="met">Mittarit</button></nav>
+
+  <section class="panel" id="p-tune">
+    <div id="vfo"><button data-n="-10" aria-label="Kymmenen askelta alas">◀◀</button><button data-n="-1" aria-label="Askel alas">◀</button><canvas id="knob" role="slider" tabindex="0" aria-label="Viritysnuppi"></canvas><button data-n="1" aria-label="Askel ylös">▶</button><button data-n="10" aria-label="Kymmenen askelta ylös">▶▶</button></div>
+    <div class="chips" id="steps"></div>
+    <div class="chips" id="modes"></div>
+    <div class="chips wrap" id="bands"></div>
+  </section>
+  <section class="panel" id="p-set"><div class="chips wrap"><button id="hush"></button></div><div id="levels"></div>
+    <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="logout">Kirjaudu ulos</button></div>
+  </section>
+  <section class="panel" id="p-mem"><div class="chips wrap"><button id="memLoad">Hae muistit</button><button id="memSave">Tallenna muistiin…</button></div><div id="mems"></div></section>
+  <section class="panel" id="p-met"><div id="meters"></div></section>
+
+  <footer>
+    <div id="cwbar" hidden><output id="cwOut" aria-label="Lähetetyt merkit"></output><button id="wDn" aria-label="Hitaammin">−</button><b id="wTxt">–</b><button id="wUp" aria-label="Nopeammin">+</button></div>
+    <button id="hear"><i>♪</i><span>Kuuntele</span></button>
+    <button id="ptt"><b id="pttTxt">PTT</b><small id="pttSub">pidä painettuna</small><i id="mic"></i></button>
+    <div id="keys" hidden><button id="kDit" aria-label="Piste"><b>•</b></button><button id="kDah" aria-label="Viiva"><b>–</b></button><button id="kOne"><b>CW</b><small>avain</small></button></div>
+    <button id="tone"><i>1750</i><span>Hz</span></button>
+    <button id="kNum" hidden><i id="kNumTxt">2</i><span>nappia</span></button>
+  </footer>
+</main>
+<audio id="rx" autoplay playsinline></audio>
+<div id="toast" role="status"></div>
+<script src="/scope.js"></script>
+<script src="/cw.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

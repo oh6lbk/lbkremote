@@ -1,0 +1,202 @@
+"use strict";
+const $=id=>document.getElementById(id),st={},P=Object.assign({hush:1,tab:"tune",step:100,three:true,light:false},JSON.parse(localStorage.getItem("lbk")||"{}"));
+const keep=()=>localStorage.setItem("lbk",JSON.stringify(P));
+let ws,my,own=false,pc,mic,tx=false,lvl={rx:0,tx:0},mems=new Map(),busy=false,retry=0;
+const send=(a,v,x)=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify({a,v,...x}));return true}return false};
+let toastT;function toast(t){$("toast").textContent=t;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.remove("on"),3500)}
+
+// ---------- kirjautuminen ----------
+async function begin(){let m;try{m=await(await fetch("/me",{cache:"no-store"})).json()}catch(e){setTimeout(begin,2000);return}
+  $("gate").hidden=m.in;$("app").hidden=!m.in;
+  if(m.in){connect();return}
+  $("pinHelp").textContent=m.set?"Anna PIN":"Valitse oma PIN: 6–12 numeroa. Sitä kysytään jokaiselta uudelta laitteelta.";$("pin").focus()}
+$("pinForm").onsubmit=async e=>{e.preventDefault();$("pinErr").textContent="";
+  const r=await fetch("/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:$("pin").value})}).catch(()=>null);
+  $("pin").value="";if(!r){$("pinErr").textContent="Ei yhteyttä palvelimeen";return}
+  if(r.ok){begin();return}const j=await r.json().catch(()=>({}));
+  $("pinErr").textContent=j.locked?"Liian monta väärää yritystä. Odota hetki.":"PIN ei kelpaa"};
+$("logout").onclick=async()=>{hangup();await fetch("/logout",{method:"POST"});location.reload()};
+
+// ---------- yhteys ----------
+function connect(){ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws`);ws.binaryType="arraybuffer";
+  ws.onmessage=e=>{if(typeof e.data!=="string"){const d=new DataView(e.data);if(d.getUint8(0)===1&&!document.hidden){view.push(d.getUint32(1,true),d.getUint32(5,true),new Uint8Array(e.data,9));paint()}return}
+    const m=JSON.parse(e.data);
+    if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"lbkremote";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));send("hush",P.hush);showOwn();show();showMem();if(listening)call()}
+    else if(m.k==="st"){Object.assign(st,m.d);show()}
+    else if(m.k==="lvl"){lvl=m;$("mic").style.width=tx?Math.min(100,m.tx/9830*100)+"%":"0"}
+    else if(m.k==="own"){own=m.on;send("hush",P.hush);busy=false;if(!own){for(const k in st)delete st[k];view.clear();unkey()}showOwn();show()}
+    else if(m.k==="busy"){busy=true;showOwn()}
+    else if(m.k==="mem"){mems.set(m.m.ch,m.m);showMem()}
+    else if(m.k==="who"){if(m.id!==my)unkey(true)}
+    else if(m.k==="cut"){unkey();cwCut();toast({swr:"Lähetys lopetettiin: SWR on yli 4. Tarkista antenni.",aika:"Lähetys lopetettiin: 3 minuuttia tuli täyteen.",yhteys:"Lähetys lopetettiin: yhteys katkesi hetkeksi."}[m.why])}
+    else if(m.k==="err"){unkey();cwCut();toast(m.t);showOwn()}
+    else if(m.k==="cw")cwShow(m.t)
+    else if(m.k==="rtc"&&pc)pc.setRemoteDescription({type:"answer",sdp:m.sdp}).catch(e=>toast("Ääni: "+e.message))};
+  ws.onclose=()=>{unkey(true);cw.stop();$("net").textContent="yhteys poikki, yritetään uudelleen";$("net").className="state";drop();if(!away)setTimeout(begin,Math.min(8000,500*2**retry++))}}
+
+// taustalle unohtunut sivu ei pidä radiota varattuna, ellei sillä kuunnella
+let away=false,awayT;
+document.addEventListener("visibilitychange",()=>{clearTimeout(awayT);if(document.hidden){awayT=setTimeout(()=>{if(!listening&&document.hidden&&ws){away=true;ws.close()}},60000)}else if(away){away=false;begin()}});
+
+// ---------- ääni ----------
+let listening=false;
+async function call(){drop();const c=pc=new RTCPeerConnection();
+  c.ontrack=e=>{$("rx").srcObject=e.streams[0]||new MediaStream([e.track]);try{e.receiver.jitterBufferTarget=80}catch(_){}$("rx").play().catch(()=>toast("Napauta Kuuntele uudelleen"))};
+  c.onconnectionstatechange=()=>{if(c===pc&&c.connectionState==="failed"&&listening)setTimeout(()=>c===pc&&call(),1000);show()};
+  if(mic){mic.getAudioTracks()[0].enabled=false;c.addTransceiver(mic.getAudioTracks()[0],{direction:"sendrecv",streams:[mic]})}else c.addTransceiver("audio",{direction:"recvonly"});
+  await c.setLocalDescription(await c.createOffer());
+  if(c.iceGatheringState!=="complete")await new Promise(r=>{const t=setTimeout(r,1500);c.onicegatheringstatechange=()=>{if(c.iceGatheringState==="complete"){clearTimeout(t);r()}}});
+  if(c===pc)send("rtc",0,{sdp:c.localDescription.sdp})}
+function drop(){if(pc){const c=pc;pc=null;c.close()}}
+async function listen(){if(listening)return;
+  if(navigator.mediaDevices)try{// ei selaimen omaa käsittelyä: se voimistaisi kaukaisetkin äänet
+    mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
+  catch(e){mic=null;toast("Mikrofonia ei saatu: voit vain kuunnella")}
+  else toast("Mikrofoni vaatii https-osoitteen: voit vain kuunnella");
+  listening=true;$("hear").classList.add("on");await call()}
+function hangup(){unkey();listening=false;drop();if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;$("hear").classList.remove("on")}
+$("hear").onclick=()=>listening?hangup():listen();
+
+// ---------- lähetys ----------
+let holdT,micT;
+function key(){if(tx||!own||!st.link||isCw())return;
+  if(!mic){toast("Paina ensin Kuuntele ja salli mikrofoni");return}
+  $("rx").muted=true;   // kaiutin hiljaa heti, mikrofoni auki vasta kun kaiuttimen loppuääni on vaiennut
+  if(!send("ptt",true))return;tx=true;clearTimeout(micT);micT=setTimeout(()=>{if(tx&&mic)mic.getAudioTracks()[0].enabled=true},350);holdT=setInterval(()=>send("hold"),200);showTx();if(navigator.vibrate)navigator.vibrate(25)}
+function unkey(quiet){if(!tx){return}tx=false;clearInterval(holdT);clearTimeout(micT);if(!quiet)send("ptt",false);
+  if(mic)setTimeout(()=>{if(!tx&&mic)mic.getAudioTracks()[0].enabled=false},150);setTimeout(()=>{if(!tx)$("rx").muted=false},250);showTx()}
+function showTx(){$("ptt").classList.toggle("on",tx);$("pttTxt").textContent=tx?"LÄHETÄT":"PTT";$("pttSub").textContent=tx?"vapauta lopettaaksesi":"pidä painettuna"}
+{const b=$("ptt");b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}key()};
+  for(const n of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(n,()=>unkey());b.oncontextmenu=e=>e.preventDefault();
+  const typing=e=>e.target.closest&&e.target.closest("input,button");
+  addEventListener("keydown",e=>{if(e.code==="Space"&&!typing(e)){e.preventDefault();if(!e.repeat)key()}});addEventListener("keyup",e=>{if(e.code==="Space")unkey()});
+  addEventListener("blur",()=>unkey());document.addEventListener("visibilitychange",()=>{if(document.hidden)unkey()});addEventListener("pagehide",()=>unkey())}
+
+// ---------- CW ----------
+const isCw=()=>st.mode==="CW"||st.mode==="CW-R";
+let ac,gain,node,cutT,quietT=0,cwText="",keyed=0,busyT=0;
+const dot=()=>1200/(st.wpm||20);
+function keyDown(){if(Date.now()-quietT>40){quietT=Date.now();send("cwkey",Math.round(5*dot()+200))}}   // palvelin hiljentää radion äänen
+function side(on,ms){if(on)keyDown();if(gain){const t=ac.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(on?.25:0,t,.003);if(on&&ms)gain.gain.setTargetAtTime(0,t+ms/1000,.003)}}
+const plain=Cw.make({dot,tone:side,send:c=>send("cw",c)});   // varalla, jos äänisäiettä ei saa
+const cw={paddle(k,on){node?tell({k,on}):plain.paddle(k,on)},straight(on,when){node?tell({k:"1",on,when}):plain.straight(on,when)},
+  stop(){plain.stop();busyT=0;if(node)node.port.postMessage({stop:1})},active:()=>node?Date.now()<busyT:plain.active()};
+// mittaus lokiin: eteneekö puhelimen äänentoisto tasaisesti painalluksen jälkeen (sivun kello/toistettu ääni, ms)
+let probing=false;
+function probe(){if(probing||!ac)return;probing=true;const p=[],t0=performance.now(),go=()=>{const s=ac.getOutputTimestamp?ac.getOutputTimestamp():{contextTime:0,performanceTime:0};p.push([performance.now()-t0,s.performanceTime-t0,s.contextTime*1000,ac.currentTime*1000].map(Math.round).join("/"));
+  if(performance.now()-t0<900)setTimeout(go,40);else{probing=false;send("cwlog",(node?"äänisäie ":"varalla ")+ac.state+" viive "+Math.round((ac.outputLatency||0)*1000)+" dot "+Math.round(dot())+" | "+toneLog.splice(0).join(" "))}};go()}
+const toneLog=[];
+function tell(m){if(m.on)probe();busyT=Date.now()+15*dot();if(m.on)keyDown();node.port.postMessage({...m,dot:dot()})}
+async function sound(){if(ac){if(ac.state!=="running")ac.resume();return}
+  ac=new AudioContext({latencyHint:"interactive"});const o=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;o.frequency.value=600;o.connect(gain).connect(ac.destination);o.start();
+  try{await ac.audioWorklet.addModule("/cw.js");await ac.audioWorklet.addModule("/cwkey.js");const n=new AudioWorkletNode(ac,"cwkey",{numberOfInputs:0,outputChannelCount:[1]});
+    n.port.onmessage=({data:m})=>{if(m.at!==undefined&&toneLog.length<40)toneLog.push((m.mk||(m.tone?"+":"/"))+Math.round(m.at%1e5));if(m.mk)return;if(m.send){if(m.send===" ")busyT=0;send("cw",m.send)}else if(m.tone){busyT=Date.now()+15*dot();keyDown()}};n.connect(ac.destination);plain.stop();node=n}catch(e){console.warn("cw",e)}}
+// ääni auki jo CW:tä valittaessa, ei vasta ensimmäisen merkin alkaessa
+document.addEventListener("pointerup",()=>sound());
+function cwShow(t){cwText=(cwText+t).slice(-40);$("cwOut").textContent=cwText}
+function cwCut(){cw.stop();if(!isCw())return;clearTimeout(cutT);cutT=setTimeout(()=>send("ptt",false),1000)}   // SWR-lukko aukeaa vasta tauon jälkeen
+const ready=()=>own&&st.link&&isCw();
+function press(k,on,when){if(on&&!ready())return;if(on)sound();if(on&&raf){cancelAnimationFrame(raf);raf=0}if(on&&k==="1"&&navigator.vibrate)navigator.vibrate(8);$({".":"kDit","-":"kDah","1":"kOne"}[k]).classList.toggle("on",on);k==="1"?cw.straight(on,when):cw.paddle(k,on)}
+for(const [id,k] of [["kDit","."],["kDah","-"],["kOne","1"]]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}press(k,true,e.timeStamp)};for(const n of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(n,e=>b.classList.contains("on")&&press(k,false,e.timeStamp));b.oncontextmenu=e=>e.preventDefault()}
+function cwEnd(){cw.stop();for(const id of ["kDit","kDah","kOne"])$(id).classList.remove("on")}
+{const K={Space:"1",KeyZ:".",KeyX:"-"},ok=e=>K[e.code]&&isCw()&&!(e.target.closest&&e.target.closest("input"));
+  addEventListener("keydown",e=>{if(ok(e)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(!e.repeat)press(K[e.code],true,e.timeStamp)}});
+  addEventListener("keyup",e=>{const k=K[e.code];if(k&&isCw()){e.preventDefault();press(k,false,e.timeStamp)}});
+  addEventListener("blur",cwEnd);document.addEventListener("visibilitychange",()=>{if(document.hidden)cwEnd()})}
+$("kNum").onclick=()=>{cwEnd();P.keys=P.keys===1?2:1;keep();showCw()};
+function wpm(d){const w=Math.max(6,Math.min(48,(st.wpm||20)+d));if(send("wpm",w)){st.wpm=w;showCw()}}
+$("wDn").onclick=()=>wpm(-1);$("wUp").onclick=()=>wpm(1);
+function showCw(){const c=isCw(),one=P.keys===1;if(!c&&keyed)cwEnd();keyed=c;document.querySelector("footer").classList.toggle("cw",c);$("cwbar").hidden=$("keys").hidden=$("kNum").hidden=!c;$("ptt").hidden=$("tone").hidden=c;
+  $("kDit").hidden=$("kDah").hidden=one;$("kOne").hidden=!one;$("kNumTxt").textContent=one?"1":"2";$("kNum").lastChild.textContent=one?"nappi":"nappia";$("wTxt").textContent=(st.wpm||"–")+" WPM"}
+$("tone").onclick=()=>{if(st.mode!=="FM"){toast("1750 Hz toimii vain FM:llä");return}send("tone")};
+
+// ---------- taajuus ----------
+let want=0,wantT=0,sendT=0,late;
+const now=()=>Date.now()-wantT<700?want:st.freq||0;
+function tune(f){if(!own||!st.link||tx)return;f=Math.max(30000,Math.min(74800000,Math.round(f)));want=f;wantT=Date.now();clearTimeout(late);
+  const go=()=>{sendT=Date.now();send("freq",want)};Date.now()-sendT>60?go():late=setTimeout(go,60);showFreq();paint()}
+function showFreq(){const s=String(now()).padStart(8,"0"),el=$("freq");if(!el.children.length){el.innerHTML=[0,1,".",2,3,4,".",5,6,7].map(d=>d==="."?"<i>.</i>":`<span data-d="${7-d}"></span>`).join("")}
+  const blank=!st.freq;let lead=true;el.querySelectorAll("span").forEach((e,i)=>{const c=s[i];if(c!=="0"||i>=1)lead=false;e.textContent=blank?"–":c;e.className=lead&&c==="0"?"dim":""})}
+$("freq").onclick=e=>{const s=e.target.closest("span");if(!s)return;const r=s.getBoundingClientRect();tune(now()+(e.clientY<r.top+r.height/2?1:-1)*10**+s.dataset.d)};
+$("freq").addEventListener("wheel",e=>{const s=e.target.closest("span");if(s){e.preventDefault();tune(now()-Math.sign(e.deltaY)*10**+s.dataset.d)}},{passive:false});
+$("keyIn").onclick=()=>{const v=prompt("Taajuus megahertseinä, esim. 3,699");if(!v)return;const f=parseFloat(v.replace(",","."))*1e6;f>=30000&&f<=74800000?tune(f):toast("Taajuus ei kelpaa")};
+const snap=f=>Math.round(f/P.step)*P.step;
+
+// viritysnuppi: 30 askelta kierroksella; napit toistavat pohjassa
+const turn=n=>tune(snap(now())+n*P.step);
+{const c=$("knob");let id=null,a0,sum;const ang=e=>{const b=c.getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)};
+  c.onpointerdown=e=>{e.preventDefault();id=e.pointerId;try{c.setPointerCapture(id)}catch(_){}a0=ang(e);sum=0};
+  c.onpointermove=e=>{if(e.pointerId!==id)return;const a=ang(e);let d=a-a0;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;a0=a;sum+=d*15/Math.PI;const n=Math.trunc(sum);if(n){sum-=n;turn(n)}};
+  c.onpointerup=c.onpointercancel=()=>id=null;c.addEventListener("wheel",e=>{e.preventDefault();turn(-Math.sign(e.deltaY))},{passive:false});
+  c.onkeydown=e=>{const n={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(n){e.preventDefault();turn(n)}};
+  for(const b of $("vfo").querySelectorAll("button")){let t;const n=+b.dataset.n,stop=()=>clearTimeout(t);b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}turn(n);const go=()=>{turn(n);t=setTimeout(go,90)};stop();t=setTimeout(go,400)};
+    b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop;b.oncontextmenu=e=>e.preventDefault();b.onkeydown=e=>{if(e.key==="Enter")turn(n)};addEventListener("blur",stop)}}
+function knob(){const c=$("knob"),W=c.clientWidth;if(!W)return;const D=devicePixelRatio||1;if(c.width!==Math.round(W*D))c.width=c.height=Math.round(W*D);const g=c.getContext("2d"),s=getComputedStyle(document.documentElement),V=n=>s.getPropertyValue(n),R=W/2,rot=(now()/P.step%30)*Math.PI/15-Math.PI/2;
+  g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,W);g.translate(R,R);const disc=(r,f)=>{g.fillStyle=f;g.beginPath();g.arc(0,0,r,0,7);g.fill()};
+  disc(R,V("--card"));g.strokeStyle=V("--soft");g.lineWidth=1.5;for(let i=0;i<30;i++){const a=rot+i*Math.PI/15;g.beginPath();g.moveTo(Math.cos(a)*(R-7),Math.sin(a)*(R-7));g.lineTo(Math.cos(a)*(R-2),Math.sin(a)*(R-2));g.stroke()}
+  disc(R-11,V("--raise"));g.strokeStyle=V("--line");g.stroke();g.fillStyle=V("--mint");g.beginPath();g.arc(Math.cos(rot)*(R-28),Math.sin(rot)*(R-28),10,0,7);g.fill()}
+
+// ---------- spektri ----------
+const view=Scope.make($("view"));view.three=P.three;let raf=0;
+const PASS={LSB:[-2700,0],USB:[0,2700],CW:[-250,250],"CW-R":[-250,250],RTTY:[-250,250],"RTTY-R":[-250,250],AM:[-3000,3000],FM:[-6000,6000]};
+function paint(){if(cw.active())return;if(!raf)raf=requestAnimationFrame(()=>{raf=0;view.tune(now(),PASS[st.mode]||[0,0]);view.draw();knob();meter()})}
+{const c=$("view");let x0,f0,id=null,moved;c.onpointerdown=e=>{id=e.pointerId;c.setPointerCapture(id);x0=e.clientX;f0=now();moved=false};
+  c.onpointermove=e=>{if(e.pointerId!==id)return;if(Math.abs(e.clientX-x0)>7)moved=true;if(moved&&view.range())tune(snap(f0-(e.clientX-x0)/c.clientWidth*view.range()))};
+  c.onpointerup=e=>{if(e.pointerId!==id)return;id=null;if(moved)return;const f=view.at(e.offsetX,e.offsetY);if(f){const m=st.mode;tune(snap(f+(m==="USB"?-1500:m==="LSB"?1500:0)))}};c.onpointercancel=()=>id=null}
+const SPANS=[2500,5000,10000,25000,50000,100000,250000,500000];
+function span(d){const i=SPANS.indexOf(st.span),n=SPANS[Math.max(0,Math.min(7,(i<0?5:i)+d))];send("span",n)}
+$("spanDn").onclick=()=>span(-1);$("spanUp").onclick=()=>span(1);
+$("v3d").onclick=()=>{P.three=!P.three;keep();view.three=P.three;show();paint()};
+
+// ---------- näkymä ----------
+const sTxt=r=>r<=120?"S"+Math.round(r/120*9):"S9+"+Math.round((r-120)/121*60);
+const swr=r=>r<=48?1+r/96:r<=80?1.5+(r-48)/64:r<=120?2+(r-80)/40:3+(r-120)/40;
+const watts=r=>Math.round(r<=143?r/143*50:50+(r-143)/70*50);
+let ms=0;
+function meter(){const c=$("sm"),W=c.clientWidth;if(!W)return;const D=devicePixelRatio||1;if(c.width!==Math.round(W*D)){c.width=Math.round(W*D);c.height=30*D}const g=c.getContext("2d"),s=getComputedStyle(document.documentElement),V=n=>s.getPropertyValue(n);
+  g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,30);const v=st.tx?(st.po||0)/213:(st.s||0)/241;ms=Math.min(1,Math.max(v,ms-.02));const n=Math.floor(W/7);
+  for(let i=0;i<n;i++){const u=i/n;g.fillStyle=u<ms?V(st.tx||u>.5?"--tx":"--mint"):V("--raise");g.fillRect(i*7,0,5,14)}
+  g.fillStyle=V("--soft");g.font="11px system-ui";g.textAlign="center";(st.tx?[[25,72],[50,143],[75,178],[100,213]].map(([t,r])=>[t+" W",r/213]):[["1",13],["3",40],["5",67],["7",93],["9",120],["+20",160],["+40",201]].map(([t,r])=>[t,r/241])).forEach(([t,x])=>x*W<W-14&&g.fillText(t,x*W,27));
+  $("smTxt").textContent=st.link?(st.tx?watts(st.po||0)+" W":sTxt(st.s||0)):"–"}
+setInterval(()=>{if(!document.hidden&&own)paint()},100);
+function chips(id,list,on,act){const b=$(id);if(!b.children.length)list.forEach(([t,v])=>{const x=document.createElement("button");x.textContent=t;x.onclick=()=>act(v);x._v=v;b.append(x)});for(const x of b.children)x.classList.toggle("on",on(x._v))}
+const BANDS=[["160",1840e3,"LSB",1810e3,2000e3],["80",3699e3,"LSB",3500e3,3800e3],["60",5354e3,"USB",5351e3,5367e3],["40",7100e3,"LSB",7000e3,7200e3],["30",10136e3,"USB",10100e3,10150e3],["20",14200e3,"USB",14000e3,14350e3],["17",18130e3,"USB",18068e3,18168e3],["15",21250e3,"USB",21000e3,21450e3],["12",24950e3,"USB",24890e3,24990e3],["11",27555e3,"USB",26900e3,27900e3],["10",28500e3,"USB",28000e3,29700e3],["6",50150e3,"USB",50000e3,52000e3],["4",70200e3,"USB",70000e3,70500e3]];
+P.last=P.last||{};
+const band=f=>BANDS.find(b=>f>=b[3]&&f<=b[4]);
+function goBand(b){const m=P.last[b[0]]||[b[1],b[2]];tune(m[0]);if(m[1]!==st.mode)send("mode",m[1],{data:false})}
+const LV=[["power","Teho"],["mic","MIC GAIN"],["comp_level","COMP","comp"],["nr_level","NR","nr"],["nb_level","NB","nb"],["sql","SQL"],["rf","RF GAIN"]];
+{const box=$("levels");for(const [k,t,sw] of LV){const d=document.createElement("div");d.className="lv";d.innerHTML=(sw?`<button>${t}</button>`:`<span>${t}</span>`)+`<input type="range" min="0" max="100" aria-label="${t}"><b></b>`;
+  const r=d.querySelector("input");r.oninput=()=>{d.querySelector("b").textContent=r.value;clearTimeout(r._t);r._t=setTimeout(()=>send(k,+r.value),70);r._at=Date.now()};if(sw)d.firstChild.onclick=()=>send(sw,!st[sw]);d._k=k;d._s=sw;box.append(d)}}
+{const box=$("meters");for(const [k,t] of [["po","Teho"],["swr","SWR"],["alc","ALC"],["rx","Ääni"],["mc","Puhe"]]){const d=document.createElement("div");d.className="mm";d._k=k;d.innerHTML=`<span>${t}</span><div><i></i></div><b></b>`;box.append(d)}}
+function showMeters(){if(P.tab!=="met"&&innerWidth<900)return;for(const d of $("meters").children){const k=d._k,on=st.tx;let u=0,t="–";
+  if(k==="po"&&on){u=(st.po||0)/213;t=watts(st.po||0)+" W"}else if(k==="swr"&&on){const v=swr(st.swr||0);u=(v-1)/4;t=v.toFixed(1)}else if(k==="alc"&&on){u=(st.alc||0)/120;t=Math.round(u*100)+" %"}else if(k==="rx"){u=lvl.rx/32767;t=Math.round(u*100)+" %"}else if(k==="mc"&&tx){u=lvl.tx/9830;t=Math.round(u*100)+" %"}
+  d.querySelector("i").style.width=Math.min(100,u*100)+"%";d.querySelector("b").textContent=t;d.classList.toggle("hot",k==="swr"&&u>.5||k==="alc"&&u>1)}}
+setInterval(showMeters,120);
+function show(){if(st.freq&&!tx){const b=band(st.freq);if(b&&st.mode){P.last[b[0]]=[st.freq,st.mode];keep()}}
+  showFreq();$("modeTxt").textContent=(st.mode||"–")+(st.data?" DATA":"");$("spanTxt").textContent=st.span?"±"+(st.span/1000).toLocaleString("fi")+" kHz":"–";$("v3d").classList.toggle("on",P.three);
+  chips("steps",[[ "10 Hz",10],["100 Hz",100],["1 kHz",1000],["5 kHz",5000],["12,5",12500]],v=>v===P.step,v=>{P.step=v;keep();show()});
+  chips("modes",["LSB","USB","CW","AM","FM","DATA"].map(x=>[x,x]),v=>v==="DATA"?st.data:v===st.mode&&!st.data,v=>v==="DATA"?send("mode",st.freq<1e7&&(st.freq<5e6||st.freq>6e6)?"LSB":"USB",{data:true}):send("mode",v,{data:false}));
+  chips("bands",BANDS.map(b=>[b[0],b]),b=>band(now())===b,goBand);
+  for(const d of $("levels").children){const r=d.querySelector("input"),v=st[d._k];if(v!==undefined&&Date.now()-(r._at||0)>900){r.value=v;d.querySelector("b").textContent=v}if(d._s)d.firstChild.classList.toggle("on",!!st[d._s])}
+  showCw();$("hush").textContent="Taustamelu: "+["ei vaimennusta","vaimennus","vahva vaimennus"][P.hush];
+  $("tunerBtn").classList.toggle("on",st.tuner>0);
+  const n=$("net");if(ws&&ws.readyState===1){const ok=own&&st.link;n.textContent=!own?"radio on vapaana":!st.link?"radio ei vastaa":st.tx?"lähettää":listening&&pc&&pc.connectionState==="connected"?"kuuntelee":"yhdistetty";n.className="state"+(ok?" ok":"")}paint()}
+function showOwn(){$("idle").hidden=own;$("ownBtn").textContent=own?"Vapauta radio":"";$("ownBtn").hidden=!own;$("takeBtn").disabled=false;$("takeBtn").textContent=busy?"Ota silti":"Ota radio käyttöön";
+  $("idleTxt").textContent=busy?"Toinen radio-ohjelma on käynnissä. Jos otat radion, sen yhteys katkeaa.":"Radio on vapaana. Ota se käyttöön, niin voit kuunnella ja lähettää."}
+$("takeBtn").onclick=()=>{$("takeBtn").disabled=true;$("takeBtn").textContent="Otetaan…";send("take",0,{force:busy})};
+$("ownBtn").onclick=()=>{if(!tx)send("give")};
+$("hush").onclick=()=>{P.hush=(P.hush+1)%3;keep();send("hush",P.hush);show()};
+$("tunerBtn").onclick=()=>send("tuner",st.tuner?0:1);
+$("tuneNow").onclick=()=>{if(confirm("Antennin viritys lähettää kantoaaltoa muutaman sekunnin. Jatketaanko?"))send("tuner",2)};
+$("pwrOn").onclick=()=>send("radio",true);$("pwrOff").onclick=()=>{if(confirm("Sammutetaanko radio?"))send("radio",false)};
+$("memLoad").onclick=()=>{send("mems");toast("Haetaan muistit radiosta")};
+$("memSave").onclick=()=>{const v=parseInt(prompt("Mihin muistipaikkaan (1–99) nykyinen taajuus tallennetaan?")||"",10);if(!(v>=1&&v<=99))return;const o=mems.get(v);
+  if(confirm(o&&!o.empty?`Paikassa ${v} on ${(o.freq/1e6).toFixed(3)} MHz ${o.name}. Korvataanko se?`:o?`Tallennetaanko paikkaan ${v}?`:`Paikan ${v} sisältöä ei ole haettu, ja se korvataan. Tallennetaanko?`))send("store",v)};
+let memT;function showMem(){clearTimeout(memT);memT=setTimeout(()=>{const l=[...mems.values()].filter(m=>!m.empty).sort((a,b)=>a.ch-b.ch),b=$("mems");b.textContent="";
+  if(!l.length){const p=document.createElement("p");p.className="none";p.textContent=mems.size?"Muistit ovat tyhjiä.":"Paina Hae muistit.";b.append(p)}
+  for(const m of l){const x=document.createElement("button");x.className="mem";for(const [n,t] of [["i",m.ch],["span",m.name||m.mode],["b",(m.freq/1e6).toFixed(3)]]){const e=document.createElement(n);e.textContent=t;x.append(e)}x.onclick=()=>send("recall",m.ch);b.append(x)}},120)}
+function tab(t){P.tab=t;keep();for(const b of $("tabs").children)b.classList.toggle("on",b.dataset.t===t);for(const p of document.querySelectorAll(".panel"))p.classList.toggle("on",p.id==="p-"+t);paint()}
+$("tabs").onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
+const look=()=>document.documentElement.classList.toggle("light",P.light);$("look").onclick=()=>{P.light=!P.light;keep();look();paint()};
+let lockW;async function awake(){try{if(!document.hidden)lockW=await navigator.wakeLock.request("screen")}catch(_){}}document.addEventListener("visibilitychange",awake);awake();
+addEventListener("resize",paint);look();tab(P.tab);showTx();showMem();showOwn();begin();

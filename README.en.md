@@ -1,0 +1,81 @@
+# lbkremote
+
+*[Suomeksi](README.md)*
+
+Remote control of the Icom IC-7300 with the web browser of a phone or computer. The radio is connected by USB to a
+Raspberry Pi, and the phone opens a page from it. Nothing is installed on the phone.
+
+- Listening and voice (PTT), 1750 Hz tone in FM
+- CW with one or two keys; the radio's own keyer sends the characters
+- Spectrum and waterfall, also in 3D
+- Frequency, modes, bands, memories, power, MIC GAIN, NR, NB, COMP, SQL, tuner, radio on and off
+- Background noise and wind reduction for speech
+
+**The user interface is in Finnish only for now.**
+
+## Your responsibility
+
+Transmitting requires an amateur radio licence, and you are responsible for your transmissions. **The program does not
+stop you from choosing a frequency you are not allowed to transmit on.** Start with low power and a dummy load.
+There is no warranty. Transmission ends by itself if the connection is lost (1 s), SWR exceeds 4 or it lasts over
+3 minutes, but make sure you can also switch the radio off in another way.
+
+## You need
+
+- Icom IC-7300 (other models have not been tried) and a USB cable
+- Raspberry Pi 4 or newer with Raspberry Pi OS (Debian 13)
+- A [Tailscale](https://tailscale.com/download) account, with Tailscale on the Raspberry Pi and the phone
+
+## Radio settings
+
+On the radio, MENU → SET → Connectors:
+
+| Setting | Value |
+|---|---|
+| CI-V USB Port | Unlink from [REMOTE] |
+| CI-V USB Baud Rate | 115200 |
+| CI-V Address | 94h |
+| USB SEND and USB Keying (CW, RTTY) | OFF |
+| ACC/USB Output Select | AF |
+| DATA OFF MOD | USB |
+
+**USB SEND and USB Keying must be OFF**, otherwise the radio may start transmitting when the cable is connected or the Raspberry Pi starts.
+
+## Installing
+
+On the command line of the Raspberry Pi, as a normal user and in a folder other than `~/lbkremote`:
+
+```sh
+sh asennus/asenna.sh
+```
+
+At the end it shows the address, like `https://raspberry-name.your-net.ts.net:8443`. Open it on the phone and
+**choose a PIN at once** (6–12 digits): the first visitor chooses it. Then press *Ota radio käyttöön* (take the radio)
+and *Kuuntele* (listen), and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
+
+Update with the same command from the new version. Settings and PIN are kept.
+
+## Security
+
+- Only devices in your own Tailscale network can open the page. Do not open it to the whole internet (Tailscale Funnel or router port forwarding).
+- Do not give the address, PIN or Tailscale account to others.
+- Forgotten PIN: `rm ~/.config/lbkremote/config.json && sudo systemctl restart lbkremote`, then choose a new one.
+
+## Settings and problems
+
+Callsign, serial port, sound card and CI-V address can be changed in `~/.config/lbkremote/asetukset.ini`.
+
+- *Radio ei vastaa* (no answer from the radio): check the cable and the CI-V settings. No other program may use the same port.
+- *No sound*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` lists the sound cards.
+- *Log*: `journalctl -u lbkremote -n 50`
+
+The radio is released when nobody has been connected for 3 minutes.
+
+## For developers
+
+`lbk/civ.py` radio commands, `radio.py` control and transmit protection, `audio.py` sound, `server.py` page and login, `web/` the page.
+Tests with a simulated radio: `sh tests/aja.sh` and `for f in tests/*_test.js; do node $f; done`. The page without a radio: `python3 -m tests.sim`, <http://localhost:8721>.
+
+## Licence
+
+[MIT](LICENSE). Made with the help of Claude AI. Not a product of Icom and not endorsed by Icom.

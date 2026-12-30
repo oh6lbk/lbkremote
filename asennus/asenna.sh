@@ -1,0 +1,33 @@
+#!/bin/sh
+# Asentaa tai päivittää ohjelman / installs or updates the program.  Aja tavallisena käyttäjänä: sh asennus/asenna.sh
+set -e
+cd "$(dirname "$0")/.."
+[ "$(id -u)" != 0 ] || { echo "Aja ilman sudoa / run without sudo"; exit 1; }
+P="python3-aiortc python3-aiohttp python3-numpy pipewire-bin pipewire-pulse wireplumber curl"
+dpkg -s $P >/dev/null 2>&1 || { sudo apt-get update; sudo apt-get install -y $P; }
+D="$HOME/lbkremote" C="$HOME/.config/lbkremote"
+[ "$(pwd -P)" != "$D" ] || { echo "Pura ohjelma muuhun kansioon kuin $D / unpack elsewhere than $D"; exit 1; }
+sudo loginctl enable-linger "$(id -un)"          # ääni toimii ilman kirjautumista / sound works without a login
+mkdir -p "$D" "$C"
+[ -e "$C/asetukset.ini" ] || cp asennus/asetukset.ini "$C/"
+# uusi versio valmiiksi viereen, vasta sitten vaihto: keskeytyminen ei jätä ohjelmaa vajaaksi
+rm -rf "$D/uusi" "$D/vanha"
+mkdir "$D/uusi" "$D/vanha"
+cp -r lbk web LICENSE "$D/uusi/"
+for d in lbk web LICENSE; do
+  [ ! -e "$D/$d" ] || mv "$D/$d" "$D/vanha/"
+  mv "$D/uusi/$d" "$D/"
+done
+sed "s|@USER@|$(id -un)|; s|@UID@|$(id -u)|g; s|@HOME@|$HOME|" asennus/lbkremote.service | sudo tee /etc/systemd/system/lbkremote.service >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl enable -q lbkremote
+sudo systemctl restart lbkremote
+rm -rf "$D/uusi" "$D/vanha"
+ok=0; for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf -o /dev/null http://127.0.0.1:8720/me && { ok=1; break; }; sleep 1; done
+[ $ok = 1 ] || { echo "Ohjelma ei käynnistynyt / did not start:  journalctl -u lbkremote -n 30"; exit 1; }
+echo "Ohjelma on käynnissä / the program is running."
+if command -v tailscale >/dev/null && tailscale status >/dev/null 2>&1; then
+  sudo tailscale serve --bg --https=8443 http://127.0.0.1:8720
+else
+  echo "Asenna vielä Tailscale ja aja tämä uudelleen / install Tailscale, then run this again: https://tailscale.com/download"
+fi
