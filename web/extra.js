@@ -46,4 +46,6 @@ function rst(){const v=isCw()?"599":"59";for(const id of ["qSent","qGot"])if(doc
 $("qCall").oninput=worked;
 $("qForm").onsubmit=e=>{e.preventDefault();send("qso",0,{call:$("qCall").value,sent:$("qSent").value,got:$("qGot").value,note:$("qNote").value})||toast(T("Ei yhteyttä palvelimeen"));document.activeElement.blur()};
 function onSaved(m){toast(T("Tallennettu: {0}",m.call));for(const id of ["qCall","qNote","qSent","qGot"])$(id).value="";$("qInfo").textContent="";rst()}
-const onExtra={msgs:m=>{msgs=m;showMsgs()},msg:onMsg,dx:onDx,log:onLog,worked:onWorked,saved:onSaved};
+// ---------- versio ----------
+function onVer(m){$("verTxt").textContent=T("Versio {0}",m.v);$("verNew").hidden=$("verDot").hidden=!m.new;if(m.new)$("verHead").textContent=T("Uusi versio {0} saatavilla",m.new)}
+const onExtra={ver:onVer,msgs:m=>{msgs=m;showMsgs()},msg:onMsg,dx:onDx,log:onLog,worked:onWorked,saved:onSaved};

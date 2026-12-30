@@ -11,6 +11,7 @@ DEFAULTS = {
     'other_service': '',
     'other_ports': '',
     'usb_restart_file': '',
+    'update_check': 'yes',
 }
 
 

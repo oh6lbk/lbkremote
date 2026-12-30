@@ -2,7 +2,7 @@
 
 *[In English](README.en.md)*
 
-> **Testiversio 0.9.2.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
+> **Testiversio 0.9.3.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
 > Raspberryllä. Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -66,7 +66,7 @@ Asennus näyttää lopuksi osoitteen, joka on muotoa `https://raspberryn-nimi.ve
 Avaa se puhelimella ja **valitse PIN heti**: ensimmäinen avaaja valitsee sen. Paina sitten *Ota radio käyttöön*
 ja *Kuuntele* ja salli mikrofoni. Sopiva MIC GAIN on noin 50–60; ALC ei saa mennä yli.
 
-Ohjelma ei päivity itsestään. Päivitys: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Asetukset ja PIN säilyvät.
+Ohjelma ei päivity itsestään, mutta kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`). Päivitys: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Asetukset ja PIN säilyvät.
 
 ## Turvallisuus
 

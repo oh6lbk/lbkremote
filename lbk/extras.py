@@ -10,7 +10,7 @@ import time
 import numpy as np
 from aiohttp import ClientSession, ClientTimeout
 
-from . import audio, civ
+from . import VERSION, audio, civ
 from .settings import S
 
 log = logging.getLogger('lisat')
@@ -189,3 +189,39 @@ class Spots:
                     log.info('DX-lista: %s', type(e).__name__)
                     self.error = True
                 tell(self.state())
+
+
+class Updates:
+    """Kysyy GitHubista kerran päivässä uusimman version numeron. Ei lataa eikä asenna mitään."""
+    URL = 'https://api.github.com/repos/oh6lbk/lbkremote/releases?per_page=5'
+
+    def __init__(self, url=URL, every=86400):
+        self.url, self.every = url, every
+        self.on, self.new, self.next = False, None, 0.0
+
+    @staticmethod
+    def number(text):
+        m = re.fullmatch(r'v?(\d{1,4}(?:\.\d{1,4}){1,3})', str(text))
+        return tuple(int(x) for x in m[1].split('.')) if m else ()
+
+    def newest(self, releases):
+        best = max((self.number(r.get('tag_name')) for r in releases if not r.get('draft')), default=())
+        return '.'.join(map(str, best)) if best > self.number(VERSION) else None
+
+    def state(self):
+        return {'k': 'ver', 'v': VERSION, 'new': self.new}
+
+    async def run(self, wanted, tell):
+        while True:
+            await asyncio.sleep(0.5)
+            if not self.on or not wanted() or time.monotonic() < self.next:
+                continue
+            self.next = time.monotonic() + self.every
+            try:
+                async with ClientSession(timeout=ClientTimeout(total=15)) as s, s.get(self.url) as r:
+                    r.raise_for_status()
+                    self.new = self.newest(json.loads(await r.content.read(1000000)))
+                tell(self.state())
+            except Exception as e:              # ilman verkkoa ohjelma toimii kuten ennenkin
+                log.info('version tarkistus: %s', type(e).__name__)
+                self.next = time.monotonic() + min(3600, self.every)

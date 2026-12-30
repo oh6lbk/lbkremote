@@ -2,7 +2,7 @@
 
 *[Suomeksi](README.md)*
 
-> **Test version 0.9.2.** The program has been tried with only one IC-7300, and the installation has not yet been tried
+> **Test version 0.9.3.** The program has been tried with only one IC-7300, and the installation has not yet been tried
 > on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -70,7 +70,7 @@ At the end it shows the address, like `https://raspberry-name.your-net.ts.net:84
 **choose a PIN at once** (6–12 digits): the first visitor chooses it. Then press *Take the radio*
 and *Listen*, and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
 
-The program does not update itself. To update: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Settings and PIN are kept.
+The program does not update itself, but the *Set* tab tells when there is a new version (off: `update_check = no`). To update: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Settings and PIN are kept.
 
 ## Security
 

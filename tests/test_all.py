@@ -11,7 +11,7 @@ from aiohttp import ClientSession, WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from lbk import audio, civ, clean, extras, radio, server, settings
+from lbk import VERSION, audio, civ, clean, extras, radio, server, settings
 from tests import sim
 
 
@@ -447,6 +447,18 @@ class Extras(Page):
         ws = await self.join(); await asyncio.sleep(1.2); self.assertEqual(n, [])                       # ei haeta, jos kukaan ei katso
         await ws.send_json({'a': 'dx', 'v': True}); self.assertTrue(await self.until(lambda: any(isinstance(x, dict) and x.get('k') == 'dx' for x in self.seen)))
         self.assertEqual(self.st.spots.list, [{'f': 14195000, 'c': 'DL1ABC', 't': '1417', 'n': 'cq', 'l': 'Germany'}]); await run.cleanup()
+
+    async def test_new_version(self):
+        u = self.st.updates; tag = lambda *a: [{'tag_name': x} for x in a]
+        self.assertEqual([u.newest(tag(*x)) for x in ((), ('v0.9.1',), ('v' + VERSION,), ('v0.9.2', 'v0.10', 'roska'), ('v1.0 <b>',))], [None, None, None, '0.10', None])
+        for f in ('README.md', 'README.en.md'):
+            with open(os.path.join(os.path.dirname(__file__), '..', f), encoding='utf-8') as x: self.assertIn(' ' + VERSION + '.**', x.read())
+        n = []
+        async def rel(req): n.append(1); return web.json_response(tag('v9.1', 'v9.0'))
+        app = web.Application(); app.router.add_get('/r', rel); run = web.AppRunner(app); await run.setup(); site = web.TCPSite(run, '127.0.0.1', 0); await site.start()
+        u.url = 'http://127.0.0.1:%d/r' % site._server.sockets[0].getsockname()[1]; ver = lambda new: any(x == {'k': 'ver', 'v': VERSION, 'new': new} for x in self.seen if isinstance(x, dict))
+        await self.join(); self.assertTrue(await self.until(lambda: ver(None))); await asyncio.sleep(.7); self.assertEqual(n, []); u.on = True
+        self.assertTrue(await self.until(lambda: ver('9.1'))); await asyncio.sleep(1.2); self.assertEqual(n, [1]); await run.cleanup()
 
     async def test_saving_sends_less(self):
         size = lambda e: sum(len(b) for i in range(50) for b in e.encode(self.frame(i))[0])

@@ -1,6 +1,6 @@
 // Jokaisella näkyvällä suomenkielisellä tekstillä on englanninkielinen vastine
 const fs=require("fs"),a=require("assert"),EN=require("../web/en.js"),read=f=>fs.readFileSync(__dirname+"/../"+f,"utf8"),miss=new Set();
-const need=s=>{s=s.trim();if(/[a-zåäö]{3}/i.test(s)&&!EN[s]&&!EN[s+" "]&&!["aria-label","connected","LBKREMOTE","REMOTE","LBK","SPLIT","MHz","PTT","RIT","RIT 0","Notch","AGC","PIN","CW","DX","1750"].includes(s))miss.add(s)};
+const need=s=>{s=s.trim();if(/[a-zåäö]{3}/i.test(s)&&!EN[s]&&!EN[s+" "]&&!/^cd ~/.test(s)&&!["aria-label","connected","LBKREMOTE","REMOTE","LBK","SPLIT","MHz","PTT","RIT","RIT 0","Notch","AGC","PIN","CW","DX","1750"].includes(s))miss.add(s)};
 const html=read("web/index.html").replace(/[\s\S]*<body>/,"").replace(/<script[^]*?<\/script>/g,"");
 for(const m of html.matchAll(/>([^<>]+)</g))need(m[1]);for(const m of html.matchAll(/aria-label="([^"]+)"/g))need(m[1]);
 const js=read("web/app.js")+read("web/extra.js");

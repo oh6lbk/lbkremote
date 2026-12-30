@@ -166,6 +166,7 @@ class Station:
         self.lock = asyncio.Lock()
         home = home or os.path.expanduser('~/.config/lbkremote')
         self.msgs, self.log, self.spots = extras.Messages(home), extras.Log(home), extras.Spots()
+        self.updates = extras.Updates()
         self.msg_task, self.msg_owner = None, None
         self.last_seen, self.last_pic = time.monotonic(), 0.0
         self.tasks, self.tone_task = [], None
@@ -733,6 +734,7 @@ def make_app(station, pin):
                 'mem': list(r.mem.values()) if r else []})
         c.send(station.msgs.state())
         c.send(station.log.state())
+        c.send(station.updates.state())
         jobs = set()
         try:
             async for msg in ws:
@@ -766,7 +768,8 @@ def make_app(station, pin):
     async def up(app):
         station.loop = asyncio.get_running_loop()
         station.tasks = [asyncio.create_task(station.watch()), asyncio.create_task(station.meters()),
-                         asyncio.create_task(station.spots.run(lambda: any(c.dx for c in station.clients.values()), station.tell_dx))]
+                         asyncio.create_task(station.spots.run(lambda: any(c.dx for c in station.clients.values()), station.tell_dx)),
+                         asyncio.create_task(station.updates.run(lambda: bool(station.clients), station.broadcast))]
 
     async def down(app):
         for t in station.tasks:
@@ -800,7 +803,9 @@ def main():
     logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')
     for name in ('aiohttp.access', 'aioice'):
         logging.getLogger(name).setLevel(logging.WARNING)
-    serve(Station(home=pathlib.Path(a.config).parent), Pin(a.config), a.port)
+    station = Station(home=pathlib.Path(a.config).parent)
+    station.updates.on = S['update_check'].lower() not in ('no', 'ei', '0', 'off', 'false')
+    serve(station, Pin(a.config), a.port)
 
 
 if __name__ == '__main__':
