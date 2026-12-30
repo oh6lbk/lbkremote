@@ -2,7 +2,7 @@
 
 *[Suomeksi](README.md)*
 
-> **Test version 0.9.** The program has been tried with only one IC-7300, and the installation has not yet been tried
+> **Test version 0.9.1.** The program has been tried with only one IC-7300, and the installation has not yet been tried
 > on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
