@@ -2,7 +2,7 @@
 
 *[Suomeksi](README.md)*
 
-> **Test version 0.9.1.** The program has been tried with only one IC-7300, and the installation has not yet been tried
+> **Test version 0.9.2.** The program has been tried with only one IC-7300, and the installation has not yet been tried
 > on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -17,7 +17,7 @@ Raspberry Pi, and the phone opens a page from it. Nothing is installed on the ph
 - Filter, preamp and attenuator, notch, AGC, RIT and noise reduction for listening
 - CW and voice messages with one tap
 - DX list with calls on the spectrum, contact log and ADIF file
-- Data saver for slow networks; Finnish and English
+- Data saver for slow networks; Finnish and English; two looks
 - Background noise and wind reduction for speech
 
 The user interface is in English or Finnish: *Set → Suomeksi / Säädöt → In English*.
