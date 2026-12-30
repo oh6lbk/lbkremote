@@ -75,6 +75,7 @@ Ohjelma ei päivity itsestään. Päivitys: `cd ~/lbkremote-lataus && git pull &
 Kutsumerkin, sarjaportin, äänikortin ja CI-V-osoitteen voi vaihtaa tiedostossa `~/.config/lbkremote/asetukset.ini`.
 
 - *Radio ei vastaa*: tarkista kaapeli ja CI-V-asetukset. Muu radio-ohjelma ei saa käyttää samaa porttia.
+- *Ääni on hiljainen*: nosta **Säädöt → RX-ääni** yli sadan tai suurenna radion asetusta ACC/USB AF Output Level.
 - *Ääni ei kuulu*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` näyttää äänikortit.
 - *Loki*: `journalctl -u lbkremote -n 50`
 

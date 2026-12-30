@@ -23,6 +23,7 @@ FADE_S = 0.1
 START_MUTE_S = 0.4                 # lähetyksen alku hiljaa: kaiuttimen loppuääni ei ehdi mikrofoniin
 MIC_GAIN, MIC_TOP = 0.6, 0.3        # sama taso, joka on todettu sopivaksi radion MIC GAIN -arvolla 56
 SILENCE = np.zeros(BLOCK, np.int16)
+MAX_BOOST = 32.0                    # +30 dB: radion USB-ääni voi olla hyvin hiljainen
 
 
 def record_cmd():

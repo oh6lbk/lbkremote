@@ -77,6 +77,7 @@ The program does not update itself. To update: `cd ~/lbkremote-lataus && git pul
 Callsign, serial port, sound card and CI-V address can be changed in `~/.config/lbkremote/asetukset.ini`.
 
 - *Radio ei vastaa* (no answer from the radio): check the cable and the CI-V settings. No other program may use the same port.
+- *Sound is weak*: raise **Säädöt → RX-ääni** above 100, or increase ACC/USB AF Output Level on the radio.
 - *No sound*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` lists the sound cards.
 - *Log*: `journalctl -u lbkremote -n 50`
 

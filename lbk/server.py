@@ -287,7 +287,7 @@ class Station:
             await self.rtc(c, m)
             return
         if a == 'boost' and isinstance(v, (int, float)):
-            c.boost = max(1.0, min(4.0, v))
+            c.boost = max(1.0, min(audio.MAX_BOOST, v))
             if c.track:
                 c.track.boost = c.boost
             return

@@ -204,6 +204,8 @@ class Sound(unittest.TestCase):
             clean = 1 - np.sqrt((s[k - 5:k + 6] ** 2).sum() / (s ** 2).sum()); return np.abs(y).max() / 32768, clean
         quiet, bad = asyncio.run(run(.1, 4)); self.assertAlmostEqual(quiet, .4, delta=.02); self.assertLess(bad, .001)
         loud, bad = asyncio.run(run(.8, 4)); self.assertLessEqual(loud, .901); self.assertGreater(loud, .8); self.assertLess(bad, .01)
+        faint, bad = asyncio.run(run(.02, 32)); self.assertAlmostEqual(faint, .64, delta=.03); self.assertLess(bad, .01)
+        loud, bad = asyncio.run(run(.5, 32)); self.assertLessEqual(loud, .901); self.assertGreater(loud, .8); self.assertLess(bad, .01)
         same, _ = asyncio.run(run(.5, 1)); self.assertAlmostEqual(same, .5, delta=.01)
 
     def test_tone(self):

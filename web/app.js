@@ -60,7 +60,8 @@ async function call(){drop();const c=pc=new RTCPeerConnection();
 // kuuntelun ja CW-sivuäänen voimakkuus tässä laitteessa; neliö tekee säätimestä korvalle tasaisen
 // yli 100: palvelin vahvistaa äänen tälle laitteelle, koska selain osaa vain hiljentää
 let boostT;
-function setVol(){const v=(P.vol/100)**2;$("rx").volume=Math.min(1,v);clearTimeout(boostT);boostT=setTimeout(()=>send("boost",Math.max(1,v)),60);if(out)out.gain.value=v;$("vol").value=P.vol;$("volTxt").textContent=P.vol}
+function setVol(){const v=P.vol<=100?(P.vol/100)**2:10**((P.vol-100)*.015);   // 100…200 = 0…+30 dB
+  $("rx").volume=Math.min(1,v);clearTimeout(boostT);boostT=setTimeout(()=>send("boost",Math.max(1,v)),60);if(out)out.gain.value=Math.min(2,v);$("vol").value=P.vol;$("volTxt").textContent=P.vol}
 $("vol").oninput=e=>{P.vol=+e.target.value;keep();setVol()};
 function drop(){if(pc){const c=pc;pc=null;c.close()}}
 async function listen(){if(listening)return;
