@@ -1,11 +1,11 @@
 "use strict";
 // Mikrofonin valinta ja sen oma vahvistus. Vahvistus muistetaan mikrofonikohtaisesti, joten puhelimen oman
 // mikrofonin taso ei muutu, kun hiljaista Bluetooth-mikrofonia nostetaan.
-let micBusy=false,micTry="",gainT;
+let micBusy=false,micTry=0,gainT;
 const micName=()=>mic?mic.getAudioTracks()[0].label:"";
 const micList=async()=>(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput"&&d.label&&d.deviceId!=="default"&&d.deviceId!=="communications");
-// valittu mikrofoni; ellei ole valittu ja mikrofonin PTT-painike on käytössä, sama Bluetooth-mikrofoni
-const micWant=l=>l.find(d=>d.label===P.mic)||(!P.mic&&P.bt&&l.find(d=>/bluetooth/i.test(d.label)))||null;
+// valittu mikrofoni; ellei sitä ole saatavilla ja mikrofonin PTT-painike on käytössä, sama Bluetooth-mikrofoni
+const micWant=l=>l.find(d=>d.label===P.mic)||(P.bt&&l.find(d=>/bluetooth/i.test(d.label)))||null;
 // puhelutapa: puhelin avaa mikrofonin kuten puhelussa; Bluetooth-mikrofoneille oletus, puhelimen omalle ei
 const micVoice=n=>P.mv&&n in P.mv?P.mv[n]:/bluetooth/i.test(n);
 async function openMic(){
@@ -22,11 +22,13 @@ $("mgain").oninput=e=>{const n=micName();if(!n)return;P.mg={...P.mg,[n]:+e.targe
 async function swapMic(){if(micBusy||tx||!listening)return;micBusy=true;
   try{if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;const s=await openMic();if(!listening){s.getTracks().forEach(t=>t.stop());return}mic=s;await call()}
   catch(_){toast(T("Mikrofoni ei auennut"))}finally{micBusy=false;showMic()}}
-$("voiceBtn").onclick=async()=>{const n=micName();if(tx||micBusy||!n)return;P.mv={...P.mv,[n]:!micVoice(n)};if(!P.mic)P.mic=n;keep();await swapMic()};
+$("voiceBtn").onclick=async()=>{const n=micName();if(tx||micBusy||!n)return;P.mv={...P.mv,[n]:!micVoice(n)};keep();await swapMic()};
 $("micBtn").onclick=async()=>{if(tx||micBusy)return;if(!listening||!mic){toast(T("Paina ensin Kuuntele"));return}
   const l=await micList();if(l.length<2){toast(T("Vain yksi mikrofoni on käytettävissä"));return}
   P.mic=l[(l.findIndex(d=>d.label===micName())+1)%l.length].label;keep();await swapMic()};
-// Bluetooth-mikrofoni voi yhdistyä tai kadota kesken kuuntelun; samaa ei yritetä heti uudelleen
-if(navigator.mediaDevices)navigator.mediaDevices.addEventListener("devicechange",()=>setTimeout(async()=>{if(!listening||tx||micBusy)return;
-  const w=micWant(await micList()),gone=mic&&mic.getAudioTracks()[0].readyState==="ended",key=w?w.label:"";if(!gone&&(!w||w.label===micName()||micTry===key))return;
-  micTry=key;setTimeout(()=>{micTry=""},15000);swapMic()},800));
+// Bluetooth-mikrofoni voi yhdistyä tai kadota kesken kuuntelun. Puhelimen Chrome ei aina kerro siitä, joten
+// tilanne katsotaan myös muutaman sekunnin välein; epäonnistunutta vaihtoa ei toisteta heti.
+async function checkMic(){if(!listening||tx||micBusy||!mic)return;
+  const w=micWant(await micList()),gone=mic&&mic.getAudioTracks()[0].readyState==="ended",now=Date.now();
+  if(!listening||tx||micBusy||!mic||(!gone&&(!w||w.label===micName()))||now<micTry)return;micTry=now+8000;await swapMic()}
+if(navigator.mediaDevices){navigator.mediaDevices.addEventListener("devicechange",()=>setTimeout(checkMic,800));setInterval(()=>{if(P.bt||P.mic)checkMic().catch(()=>{})},3000)}

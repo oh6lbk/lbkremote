@@ -5,7 +5,7 @@ let still=null;
 function keepAlive(on){const s="mediaSession" in navigator?navigator.mediaSession:null;
   if(!on){if(still)still.pause();if(s)s.playbackState="paused";return}
   if(!still){still=new Audio("/silence.wav");still.loop=true;
-    if(s)for(const [k,f] of [["play",()=>listen()],["pause",()=>hangup()],["stop",()=>hangup()]])try{s.setActionHandler(k,()=>{mediaNote(k);f()})}catch(_){}}
+    if(s)for(const [k,f] of [["play",()=>listen()],["pause",()=>hangup()],["stop",()=>hangup()]])try{s.setActionHandler(k,()=>mediaKey(k,f))}catch(_){}}
   if(s){if(window.MediaMetadata)s.metadata=new MediaMetadata({title:"LBKREMOTE",artist:T("Radion kuuntelu"),artwork:[{src:"/icon.svg",sizes:"any",type:"image/svg+xml"}]});s.playbackState="playing"}
   still.play().catch(()=>{})}
 // puhelu tai toinen ohjelma on voinut pysäyttää soittimen: jatketaan, kun sivulle palataan

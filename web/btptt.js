@@ -12,18 +12,19 @@ class PttHold{
   step(down,now){const again=this.on&&now-this.at<1500;this.at=now;if(!down){this.on=false;return"up"}this.on=true;return again?"":"down"}}
 if(typeof module!=="undefined")module.exports={PttText,PttHold};
 else{
-  const SPP="00001101-0000-1000-8000-00805f9b34fb",btn={spp:$("btSpp"),ble:$("btBle")};let kind=null,stop=null,mine=false,unknown=0,retryT,turn=0,linked=false;
+  const SPP="00001101-0000-1000-8000-00805f9b34fb",btn={spp:$("btSpp"),ble:$("btBle")};let kind=null,stop=null,mine=false,unknown=0,retryT,turn=0,linked=false,brokeAt=-1e9;
   const note=s=>send("cwlog","painike: "+s);
   const text=(s)=>{txt($("btTxt"),s?T(s):"");for(const k in btn)btn[k].classList.toggle("on",kind===k)};
   const up=()=>{if(mine){mine=false;unkey()}};
   // painikkeen tuntemattomatkin viestit lokiin, jotta uudelle mikrofonille voi lisätä tuen
   let heap=[],heapT;const raw=b=>{if(unknown>=30)return;heap.push(...b);clearTimeout(heapT);heapT=setTimeout(()=>{unknown++;note("viesti "+heap.slice(0,60).map(x=>x.toString(16).padStart(2,"0")).join(" "));heap=[]},150)};
   addEventListener("keydown",e=>{if(kind&&e.key.length>1&&unknown++<30)note("nappain "+e.key+" "+e.code)});
-  globalThis.mediaNote=k=>{if(kind)note("soitin "+k)};
+  // mikrofonin sammuminen lähettää puhelimelle myös taukokäskyn: se ei saa lopettaa kuuntelua
+  globalThis.mediaKey=(k,f)=>{if(!kind||k==="play"){f();return}note("soitin "+k);if(performance.now()-brokeAt<4000)return;const was=linked;setTimeout(()=>{if(!was||linked)f()},2500)};
   const reader=()=>{const p=new PttText(),h=new PttHold();return b=>{const all=p.feed(b);
     raw(b);
     for(const d of all){const a=h.step(d,performance.now());if(a==="up"){up();text("Mikrofonin painike on yhdistetty")}else if(a==="down"){if(!document.hidden&&!tx){key();mine=tx}text("Mikrofonin painike: painettu")}}}};
-  const lost=(n,why)=>{if(n!==turn)return;if(linked||why)note(linked?"katkesi":String(why).slice(0,120));linked=false;stop=null;up();text("Mikrofonin painike katosi, yritetään uudelleen");clearTimeout(retryT);retryT=setTimeout(async()=>{if(kind==="spp"){const l=await navigator.serial.getPorts().catch(()=>[]);if(l.length>1)port=l[(l.indexOf(port)+1)%l.length]}if(n===turn)again()},3000)};   // toinen sallittu mikrofoni voi olla se, joka on nyt päällä
+  const lost=(n,why)=>{if(n!==turn)return;if(linked||why)note(linked?"katkesi":String(why).slice(0,120));if(linked)brokeAt=performance.now();linked=false;stop=null;up();text("Mikrofonin painike katosi, yritetään uudelleen");clearTimeout(retryT);retryT=setTimeout(async()=>{if(kind==="spp"){const l=await navigator.serial.getPorts().catch(()=>[]);if(l.length>1)port=l[(l.indexOf(port)+1)%l.length]}if(n===turn)again()},3000)};   // toinen sallittu mikrofoni voi olla se, joka on nyt päällä
   async function serial(port,n){await port.open({baudRate:9600});if(n!==turn){port.close().catch(()=>{});return}
     const r=port.readable.getReader(),got=reader();linked=true;note("yhdistetty spp");if(port.setSignals)port.setSignals({dataTerminalReady:true,requestToSend:true}).catch(()=>{});stop=()=>r.cancel().catch(()=>{});text("Mikrofonin painike on yhdistetty");
     try{for(;;){const {value,done}=await r.read();if(done)break;if(n===turn)got(value)}}catch(_){}
@@ -40,6 +41,7 @@ else{
     try{if(k==="spp")port=await api.requestPort({filters:[{bluetoothServiceClassId:SPP}]});
       else dev=await api.requestDevice({filters:["B0","PTT","Inrico"].map(namePrefix=>({namePrefix})),optionalServices:[0xffe0]})}
     catch(e){note(e.name);if(e.name!=="NotFoundError")toast(T("Yhdistäminen ei onnistunut: ")+e.message);else toast(T("Mikrofonia ei valittu"));return}
+    if(P.mic&&!/bluetooth/i.test(P.mic))delete P.mic;   // painikkeen valinta tuo myös sen mikrofonin käyttöön
     turn++;kind=k;P.bt=k;keep();unknown=0;text("Yhdistetään mikrofonin painikkeeseen");again()}
   btn.spp.onclick=()=>pick("spp");btn.ble.onclick=()=>pick("ble");
   // kerran sallittu mikrofoni yhdistyy itsestään, kun sivu avataan
