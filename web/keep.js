@@ -3,6 +3,7 @@
 // Radion ääni kulkee omaa reittiään, eikä tämä koske siihen eikä mikrofoniin.
 let still=null;
 function keepAlive(on){const s="mediaSession" in navigator?navigator.mediaSession:null;
+  if(window.LbkApp)LbkApp.listening(on);
   if(!on){if(still)still.pause();if(s)s.playbackState="paused";return}
   if(!still){still=new Audio("/silence.wav");still.loop=true;
     if(s)for(const [k,f] of [["play",()=>listen()],["pause",()=>hangup()],["stop",()=>hangup()]])try{s.setActionHandler(k,()=>mediaKey(k,f))}catch(_){}}
