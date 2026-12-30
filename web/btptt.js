@@ -16,12 +16,16 @@ else{
   const note=s=>send("cwlog","painike: "+s);
   const text=(s)=>{txt($("btTxt"),s?T(s):"");for(const k in btn)btn[k].classList.toggle("on",kind===k)};
   const up=()=>{if(mine){mine=false;unkey()}};
+  // painikkeen tuntemattomatkin viestit lokiin, jotta uudelle mikrofonille voi lisätä tuen
+  let heap=[],heapT;const raw=b=>{if(unknown>=30)return;heap.push(...b);clearTimeout(heapT);heapT=setTimeout(()=>{unknown++;note("viesti "+heap.slice(0,60).map(x=>x.toString(16).padStart(2,"0")).join(" "));heap=[]},150)};
+  addEventListener("keydown",e=>{if(kind&&e.key.length>1&&unknown++<30)note("nappain "+e.key+" "+e.code)});
+  globalThis.mediaNote=k=>{if(kind)note("soitin "+k)};
   const reader=()=>{const p=new PttText(),h=new PttHold();return b=>{const all=p.feed(b);
-    if(!all.length&&b.length>1&&unknown++<5)send("cwlog","bt "+Array.from(b.slice(0,40),x=>x.toString(16)).join(" "));
+    raw(b);
     for(const d of all){const a=h.step(d,performance.now());if(a==="up"){up();text("Mikrofonin painike on yhdistetty")}else if(a==="down"){if(!document.hidden&&!tx){key();mine=tx}text("Mikrofonin painike: painettu")}}}};
   const lost=(n,why)=>{if(n!==turn)return;if(linked||why)note(linked?"katkesi":String(why).slice(0,120));linked=false;stop=null;up();text("Mikrofonin painike katosi, yritetään uudelleen");clearTimeout(retryT);retryT=setTimeout(async()=>{if(kind==="spp"){const l=await navigator.serial.getPorts().catch(()=>[]);if(l.length>1)port=l[(l.indexOf(port)+1)%l.length]}if(n===turn)again()},3000)};   // toinen sallittu mikrofoni voi olla se, joka on nyt päällä
   async function serial(port,n){await port.open({baudRate:9600});if(n!==turn){port.close().catch(()=>{});return}
-    const r=port.readable.getReader(),got=reader();linked=true;note("yhdistetty spp");stop=()=>r.cancel().catch(()=>{});text("Mikrofonin painike on yhdistetty");
+    const r=port.readable.getReader(),got=reader();linked=true;note("yhdistetty spp");if(port.setSignals)port.setSignals({dataTerminalReady:true,requestToSend:true}).catch(()=>{});stop=()=>r.cancel().catch(()=>{});text("Mikrofonin painike on yhdistetty");
     try{for(;;){const {value,done}=await r.read();if(done)break;if(n===turn)got(value)}}catch(_){}
     try{r.releaseLock()}catch(_){}await port.close().catch(()=>{});lost(n)}
   let port=null,dev=null;
