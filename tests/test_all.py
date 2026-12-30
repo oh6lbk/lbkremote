@@ -323,6 +323,9 @@ class EndToEnd(unittest.IsolatedAsyncioTestCase):
         await ws.close(); self.assertTrue(await self.until(lambda: not self.f.tx, 1)); self.assertTrue(await self.until(lambda: self.f.stopped > 1, 1))
         self.assertTrue(await self.until(lambda: not self.st._quiet(), 2))
 
+    async def test_page_hears_server_without_radio(self):
+        await self.join(); self.seen.clear(); self.assertTrue(await self.until(lambda: {'k': 'up'} in self.seen, 4))
+
     async def test_idle_gives_back(self):
         self.st.idle = 1; await self.st.take(); self.assertTrue(await self.until(lambda: self.sv.calls == ['stop', 'start'], 8))
 

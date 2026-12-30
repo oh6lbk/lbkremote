@@ -219,8 +219,12 @@ class Station:
                 log.warning('valvonta: %s', e)
 
     async def meters(self):
+        n = 0
         while True:
             await asyncio.sleep(0.1)
+            n += 1
+            if n % 20 == 0:                 # sivu huomaa tästä hiljaa kuolleen yhteyden
+                self.broadcast({'k': 'up'})
             if self.clients and self.radio:
                 self.broadcast({'k': 'lvl', 'rx': self.capture.level, 'tx': self.playback.level})
 
@@ -280,6 +284,10 @@ class Station:
             return
         if a == 'rtc':
             await self.rtc(c, m)
+            return
+        if a == 'back':
+            log.info('sivu %s palasi: tauko %s s, %s', c.id, int(v) if isinstance(v, (int, float)) else '?',
+                     ', '.join(k for k in ('hidden', 'listening', 'loaded', 'discarded') if m.get(k)) or 'näkyvissä')
             return
         r = self.radio
         if not r:
@@ -529,6 +537,7 @@ def make_app(station, pin):
         await ws.prepare(req)
         c = Client(ws)
         station.clients[c.id] = c
+        log.info('sivu %s auki', c.id)
         pump = asyncio.create_task(c.pump())
         r = station.radio
         c.send({'k': 'hi', 'id': c.id, 'own': bool(r), 'call': S['callsign'], 'd': dict(r.state) if r else {},
@@ -551,6 +560,7 @@ def make_app(station, pin):
                 else:
                     await safe(c, m)
         finally:
+            log.info('sivu %s kiinni, koodi %s', c.id, ws.close_code)
             pump.cancel()
             await station.leave(c)
         return ws
@@ -594,7 +604,8 @@ def main():
     p.add_argument('--config', default=os.path.expanduser('~/.config/lbkremote/config.json'))
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')
-    logging.getLogger('aiohttp.access').setLevel(logging.WARNING)
+    for name in ('aiohttp.access', 'aioice'):
+        logging.getLogger(name).setLevel(logging.WARNING)
     serve(Station(), Pin(a.config), a.port)
 
 

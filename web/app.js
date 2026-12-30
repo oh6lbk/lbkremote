@@ -6,7 +6,9 @@ const send=(a,v,x)=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify({a,v,...x}
 let toastT;function toast(t){$("toast").textContent=t;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.remove("on"),3500)}
 
 // ---------- kirjautuminen ----------
-async function begin(){let m;try{m=await(await fetch("/me",{cache:"no-store"})).json()}catch(e){setTimeout(begin,2000);return}
+let beginT;const again=ms=>{clearTimeout(beginT);beginT=setTimeout(begin,ms)};
+async function begin(){if(ws&&ws.readyState<2)return;let m;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);m=await(await fetch("/me",{cache:"no-store",signal:c.signal})).json();clearTimeout(t)}catch(e){again(2000);return}
+  if(ws&&ws.readyState<2)return;
   $("gate").hidden=m.in;$("app").hidden=!m.in;
   if(m.in){connect();return}
   $("pinHelp").textContent=m.set?"Anna PIN":"Valitse oma PIN: 6–12 numeroa. Sitä kysytään jokaiselta uudelta laitteelta.";$("pin").focus()}
@@ -18,10 +20,13 @@ $("pinForm").onsubmit=async e=>{e.preventDefault();$("pinErr").textContent="";
 $("logout").onclick=async()=>{hangup();await fetch("/logout",{method:"POST"});location.reload()};
 
 // ---------- yhteys ----------
-function connect(){ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws`);ws.binaryType="arraybuffer";
-  ws.onmessage=e=>{if(typeof e.data!=="string"){const d=new DataView(e.data);if(d.getUint8(0)===1&&!document.hidden){view.push(d.getUint32(1,true),d.getUint32(5,true),new Uint8Array(e.data,9));paint()}return}
+let heard=0,lostAt=0;
+function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws`);ws.binaryType="arraybuffer";
+  ws.onmessage=e=>{heard=Date.now();if(typeof e.data!=="string"){const d=new DataView(e.data);if(d.getUint8(0)===1&&!document.hidden){view.push(d.getUint32(1,true),d.getUint32(5,true),new Uint8Array(e.data,9));paint()}return}
     const m=JSON.parse(e.data);
-    if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));send("hush",P.hush);showOwn();show();showMem();if(listening)call()}
+    if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));send("hush",P.hush);showOwn();show();showMem();
+      if(lostAt){send("back",Math.round((Date.now()-lostAt)/1000),{hidden:document.hidden,listening});lostAt=0}
+      if(listening)call();else if(sessionStorage.lbkListen){send("back",0,{loaded:true,discarded:!!document.wasDiscarded});listen()}}
     else if(m.k==="st"){Object.assign(st,m.d);show()}
     else if(m.k==="lvl"){lvl=m;$("mic").style.width=tx?Math.min(100,m.tx/9830*100)+"%":"0"}
     else if(m.k==="own"){own=m.on;send("hush",P.hush);busy=false;if(!own){for(const k in st)delete st[k];view.clear();unkey()}showOwn();show()}
@@ -32,17 +37,22 @@ function connect(){ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}:
     else if(m.k==="err"){unkey();cwCut();toast(m.t);showOwn()}
     else if(m.k==="cw")cwShow(m.t)
     else if(m.k==="rtc"&&pc)pc.setRemoteDescription({type:"answer",sdp:m.sdp}).catch(e=>toast("Ääni: "+e.message))};
-  ws.onclose=()=>{unkey(true);cw.stop();$("net").textContent="yhteys poikki, yritetään uudelleen";$("net").className="state";drop();if(!away)setTimeout(begin,Math.min(8000,500*2**retry++))}}
+  ws.onclose=()=>lost(w)}
+function lost(w){if(w!==ws)return;ws=null;w.onmessage=w.onclose=null;w.close();if(!lostAt)lostAt=heard;
+  unkey(true);cw.stop();$("net").textContent="yhteys poikki, yritetään uudelleen";$("net").className="state";drop();if(!away)again(Math.min(8000,500*2**retry++))}
+// yhteys voi kuolla hiljaa (puhelin nukkui, verkko vaihtui): palvelimelta kuuluu aina jotain 2 sekunnin välein
+const alive=()=>{if(ws&&Date.now()-heard>7000)lost(ws)};setInterval(alive,1000);
+addEventListener("online",alive);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(alive,300)});
 
 // taustalle unohtunut sivu ei pidä radiota varattuna, ellei sillä kuunnella
 let away=false,awayT;
-document.addEventListener("visibilitychange",()=>{clearTimeout(awayT);if(document.hidden){awayT=setTimeout(()=>{if(!listening&&document.hidden&&ws){away=true;ws.close()}},60000)}else if(away){away=false;begin()}});
+document.addEventListener("visibilitychange",()=>{clearTimeout(awayT);if(document.hidden){awayT=setTimeout(()=>{if(!listening&&document.hidden&&ws){away=true;lost(ws)}},60000)}else if(away){away=false;lostAt=0;begin()}});
 
 // ---------- ääni ----------
 let listening=false;
 async function call(){drop();const c=pc=new RTCPeerConnection();
   c.ontrack=e=>{$("rx").srcObject=e.streams[0]||new MediaStream([e.track]);try{e.receiver.jitterBufferTarget=80}catch(_){}$("rx").play().catch(()=>toast("Napauta Kuuntele uudelleen"))};
-  c.onconnectionstatechange=()=>{if(c===pc&&c.connectionState==="failed"&&listening)setTimeout(()=>c===pc&&call(),1000);show()};
+  c.onconnectionstatechange=()=>{if(c===pc&&listening&&(c.connectionState==="failed"||c.connectionState==="disconnected"))setTimeout(()=>c===pc&&ws&&c.connectionState!=="connected"&&call(),c.connectionState==="failed"?1000:4000);show()};
   if(mic){mic.getAudioTracks()[0].enabled=false;c.addTransceiver(mic.getAudioTracks()[0],{direction:"sendrecv",streams:[mic]})}else c.addTransceiver("audio",{direction:"recvonly"});
   await c.setLocalDescription(await c.createOffer());
   if(c.iceGatheringState!=="complete")await new Promise(r=>{const t=setTimeout(r,1500);c.onicegatheringstatechange=()=>{if(c.iceGatheringState==="complete"){clearTimeout(t);r()}}});
@@ -53,8 +63,8 @@ async function listen(){if(listening)return;
     mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
   catch(e){mic=null;toast("Mikrofonia ei saatu: voit vain kuunnella")}
   else toast("Mikrofoni vaatii https-osoitteen: voit vain kuunnella");
-  listening=true;$("hear").classList.add("on");await call()}
-function hangup(){unkey();listening=false;drop();if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;$("hear").classList.remove("on")}
+  listening=true;sessionStorage.lbkListen=1;$("hear").classList.add("on");await call()}
+function hangup(){unkey();listening=false;delete sessionStorage.lbkListen;drop();if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;$("hear").classList.remove("on")}
 $("hear").onclick=()=>listening?hangup():listen();
 
 // ---------- lähetys ----------
