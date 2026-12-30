@@ -2,7 +2,7 @@
 
 *[In English](README.en.md)*
 
-> **Testiversio 0.9.3.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
+> **Testiversio 0.9.4.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
 > Raspberryllä. Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -18,6 +18,7 @@ ja puhelin avaa siltä sivun. Puhelimeen ei asenneta mitään.
 - CW- ja puheviestit yhdellä painalluksella
 - DX-lista ja kutsut spektrissä, yhteysloki ja ADIF-tiedosto
 - Säästötila hitaaseen verkkoon; suomi ja englanti; kaksi ulkoasua
+- Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin
 - Taustamelun ja tuulen vaimennus puheesta
 
 ## Vastuu
