@@ -1,0 +1,43 @@
+"use strict";
+// Bluetooth-mikrofonin PTT-painike (esim. Inrico B01). Ääni kulkee puhelimen tavallista reittiä; painike lähettää
+// omalla yhteydellään tekstin +PTT=P (painettu) ja +PTT=R (vapautettu), BLE-painike joko saman tekstin tai tavun 1/0.
+class PttText{
+  constructor(){this.s=""}
+  feed(b){const out=[];if(b.length===1&&b[0]<2){this.s="";return[b[0]===1]}
+    for(const x of b){this.s=(this.s+String.fromCharCode(x)).slice(-16);if(this.s.endsWith("+PTT=P"))out.push(true);else if(this.s.endsWith("+PTT=R"))out.push(false);else continue;this.s=""}
+    return out}}
+// sama painallus voi toistua: uusi lähetys alkaa vain uudesta painalluksesta, ei katkaistun lähetyksen toistosta
+class PttHold{
+  constructor(){this.on=false;this.at=-1e9}
+  step(down,now){const again=this.on&&now-this.at<1500;this.at=now;if(!down){this.on=false;return"up"}this.on=true;return again?"":"down"}}
+if(typeof module!=="undefined")module.exports={PttText,PttHold};
+else{
+  const SPP="00001101-0000-1000-8000-00805f9b34fb",btn={spp:$("btSpp"),ble:$("btBle")};let kind=null,stop=null,mine=false,unknown=0,retryT,turn=0;
+  const text=(s)=>{txt($("btTxt"),s?T(s):"");for(const k in btn)btn[k].classList.toggle("on",kind===k)};
+  const up=()=>{if(mine){mine=false;unkey()}};
+  const reader=()=>{const p=new PttText(),h=new PttHold();return b=>{const all=p.feed(b);
+    if(!all.length&&b.length>1&&unknown++<5)send("cwlog","bt "+Array.from(b.slice(0,40),x=>x.toString(16)).join(" "));
+    for(const d of all){const a=h.step(d,performance.now());if(a==="up"){up();text("Mikrofonin painike on yhdistetty")}else if(a==="down"){if(!document.hidden&&!tx){key();mine=tx}text("Mikrofonin painike: painettu")}}}};
+  const lost=n=>{if(n!==turn)return;stop=null;up();text("Mikrofonin painike katosi, yritetään uudelleen");clearTimeout(retryT);retryT=setTimeout(()=>{if(n===turn)again()},3000)};
+  async function serial(port,n){await port.open({baudRate:9600});if(n!==turn){port.close().catch(()=>{});return}
+    const r=port.readable.getReader(),got=reader();stop=()=>r.cancel().catch(()=>{});text("Mikrofonin painike on yhdistetty");
+    try{for(;;){const {value,done}=await r.read();if(done)break;if(n===turn)got(value)}}catch(_){}
+    try{r.releaseLock()}catch(_){}await port.close().catch(()=>{});lost(n)}
+  let port=null,dev=null;
+  async function ble(d,n){const srv=await d.gatt.connect();if(n!==turn){srv.disconnect();return}
+    const c=await(await srv.getPrimaryService(0xffe0)).getCharacteristic(0xffe1),got=reader();
+    const on=()=>{if(n===turn)got(new Uint8Array(c.value.buffer,c.value.byteOffset,c.value.byteLength))},gone=()=>{c.removeEventListener("characteristicvaluechanged",on);d.removeEventListener("gattserverdisconnected",gone);lost(n)};
+    c.addEventListener("characteristicvaluechanged",on);d.addEventListener("gattserverdisconnected",gone);await c.startNotifications();if(n!==turn){srv.disconnect();return}stop=()=>srv.disconnect();text("Mikrofonin painike on yhdistetty")}
+  async function again(){const n=turn;try{if(kind==="spp"&&port)await serial(port,n);else if(kind==="ble"&&dev)await ble(dev,n)}catch(e){lost(n)}}
+  function off(){turn++;clearTimeout(retryT);up();if(stop)stop();stop=null;kind=null;delete P.bt;keep();text("")}
+  async function pick(k){if(kind){const same=kind===k;off();if(same)return}
+    const api=k==="spp"?navigator.serial:navigator.bluetooth;if(!api){toast(T("Tämä selain ei tue painiketta. Päivitä Chrome."));return}
+    try{if(k==="spp")port=await api.requestPort({filters:[{bluetoothServiceClassId:SPP}]});
+      else dev=await api.requestDevice({filters:["B0","PTT","Inrico"].map(namePrefix=>({namePrefix})),optionalServices:[0xffe0]})}
+    catch(e){if(e.name!=="NotFoundError")toast(T("Yhdistäminen ei onnistunut: ")+e.message);else toast(T("Mikrofonia ei valittu"));return}
+    turn++;kind=k;P.bt=k;keep();unknown=0;text("Yhdistetään mikrofonin painikkeeseen");again()}
+  btn.spp.onclick=()=>pick("spp");btn.ble.onclick=()=>pick("ble");
+  // kerran sallittu mikrofoni yhdistyy itsestään, kun sivu avataan
+  if(P.bt==="spp"&&navigator.serial)navigator.serial.getPorts().then(l=>{if(!kind&&l.length){port=l[0];turn++;kind="spp";text("Yhdistetään mikrofonin painikkeeseen");again()}}).catch(()=>{});
+  addEventListener("pagehide",()=>{if(stop)stop()});
+}

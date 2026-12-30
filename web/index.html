@@ -53,6 +53,7 @@
   </section>
   <section class="panel" id="p-set"><div class="lv"><span>RX-ääni</span><input id="vol" type="range" min="0" max="200" step="5" aria-label="Kuuntelun äänenvoimakkuus"><b id="volTxt"></b></div><div id="rxset"><button id="filBtn"><small>Suodatin</small><b></b></button><button id="frontBtn"><small>Etuaste</small><b></b></button><button id="notchBtn"><small>Notch</small><b></b></button><button id="agcBtn"><small>AGC</small><b></b></button></div><div class="chips wrap"><button id="cleanBtn">Kohinanpoisto</button><button id="saveBtn">Säästötila</button></div><div id="levels"></div><div class="chips wrap"><button id="hush"></button></div>
     <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="style"></button><button id="lang"></button><button id="logout">Kirjaudu ulos</button></div>
+    <div class="chips wrap"><button id="btSpp">Bluetooth-PTT</button><button id="btBle">Bluetooth-PTT (BLE)</button></div><div id="btTxt"></div>
     <div id="ver"><span id="verTxt"></span><div id="verNew" hidden><b id="verHead"></b><p>Aja Raspberryn komentorivillä. Asetukset ja PIN säilyvät.</p><code>cd ~/lbkremote-lataus &amp;&amp; git pull &amp;&amp; sh asennus/asenna.sh</code><p><a href="https://github.com/oh6lbk/lbkremote/releases" target="_blank" rel="noopener noreferrer">Mitä uutta</a></p></div></div>
   </section>
   <section class="panel" id="p-mem"><div class="head"><b>Lähetettävät viestit</b><button id="msgEdit" class="chip"></button></div><div id="msgs"></div><p id="msgHelp" class="none"></p><div class="chips wrap"><button id="memLoad">Hae muistit</button><button id="memSave">Tallenna muistiin…</button></div><div id="mems"></div></section>
@@ -77,6 +78,7 @@
 <script src="/app.js"></script>
 <script src="/extra.js"></script>
 <script src="/keep.js"></script>
+<script src="/btptt.js"></script>
 <script src="/scroll.js"></script>
 <script src="/start.js"></script>
 </body>
