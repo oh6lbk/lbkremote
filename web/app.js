@@ -31,7 +31,7 @@ function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protoco
     const m=JSON.parse(e.data);
     if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));prefs();setVol();showOwn();show();showMem();
       if(lostAt){send("back",Math.round((Date.now()-lostAt)/1000),{hidden:document.hidden,listening});lostAt=0}
-      if(listening)call();else if(sessionStorage.lbkListen){send("back",0,{loaded:true,discarded:!!document.wasDiscarded});listen()}}
+      if(listening)call();else if(sessionStorage.lbkListen){send("back",0,{loaded:true,discarded:!!document.wasDiscarded||killed});listen()}}
     else if(m.k==="st"){Object.assign(st,m.d);show()}
     else if(m.k==="lvl"){lvl=m;$("mic").style.width=tx?Math.min(100,m.tx/9830*100)+"%":"0"}
     else if(m.k==="own"){own=m.on;send("hush",P.hush);busy=false;if(!own){msgDone();for(const k in st)delete st[k];view.clear();unkey()}showOwn();show()}
@@ -78,8 +78,8 @@ async function listen(){if(listening)return;
     mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
   catch(e){mic=null;toast(T("Mikrofonia ei saatu: voit vain kuunnella"))}
   else toast(T("Mikrofoni vaatii https-osoitteen: voit vain kuunnella"));
-  listening=true;sessionStorage.lbkListen=1;$("hear").classList.add("on");await call()}
-function hangup(){unkey();recStop(false);listening=false;delete sessionStorage.lbkListen;drop();if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;$("hear").classList.remove("on")}
+  listening=true;sessionStorage.lbkListen=1;$("hear").classList.add("on");keepAlive(true);await call()}
+function hangup(){unkey();recStop(false);listening=false;delete sessionStorage.lbkListen;keepAlive(false);drop();if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;$("hear").classList.remove("on")}
 $("hear").onclick=()=>listening?hangup():listen();
 
 // ---------- lähetys ----------
