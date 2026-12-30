@@ -18,10 +18,10 @@ header{display:flex;align-items:center;gap:8px}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.side b{color:var(--mint);font-size:17px}
 .side div{display:flex;gap:4px}.side .chip{padding:0 9px}#splitBtn.on{background:var(--tx);color:#fff}#splitBar{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) repeat(4,46px);gap:5px;align-items:center;background:var(--card);border-radius:14px;padding:4px 4px 4px 12px;color:var(--tx)}#splitBar button{min-height:38px;padding:0;font-size:14px;color:var(--ink)}#txIn{font-variant-numeric:tabular-nums;font-size:16px!important}
 .meter{grid-column:1/-1;display:flex;gap:10px;align-items:center}.meter canvas{flex:1;min-width:0;height:30px}.meter b{width:62px;text-align:right;font-variant-numeric:tabular-nums}
-.scope{position:relative;flex:1 1 120px;min-height:110px;border-radius:14px;overflow:hidden;background:#06141a}
-.scope canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.over{position:absolute;right:8px;top:8px;display:flex;align-items:center;gap:4px;color:#e8f3f0;font-size:13px;font-weight:600}
-.over button{min-height:36px;min-width:38px;padding:0 9px;background:rgba(23,52,61,.85);color:#e8f3f0}.over button.on{background:#4fe0b0;color:#0a1a20}.over span{background:rgba(6,20,26,.7);padding:3px 6px;border-radius:7px}
+.scope{position:relative;flex:1 1 180px;min-height:166px;border-radius:14px;overflow:hidden;background:#06141a}
+.scope canvas{position:absolute;inset:0;width:100%;height:calc(100% - 42px);touch-action:none}
+.over{position:absolute;left:0;right:0;bottom:0;height:42px;background:var(--card);display:grid;grid-template-columns:1fr minmax(90px,auto) 1fr 1fr;padding:3px;align-items:center;text-align:center;gap:4px;color:#e8f3f0;font-size:13px;font-weight:600}
+.over button{min-height:36px;min-width:38px;padding:0 9px;background:#17343d;color:#e8f3f0;border-radius:10px}.over button.on{background:#4fe0b0;color:#0a1a20}.over span{background:rgba(6,20,26,.7);padding:3px 6px;border-radius:7px}
 .idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(6,20,26,.88);color:#e8f3f0;text-align:center;padding:16px}.idle p{margin:0;max-width:34ch}
 nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border-radius:14px;padding:4px}
 nav button{background:none;color:var(--soft);padding:0;min-height:38px;font-size:14px}nav button.on{background:var(--raise);color:var(--ink)}
