@@ -67,8 +67,8 @@ sh asennus/asenna.sh
 The first time, Tailscale may show a link for allowing the https address. Open it and run the last command again.
 
 At the end it shows the address, like `https://raspberry-name.your-net.ts.net:8443`. Open it on the phone and
-**choose a PIN at once** (6–12 digits): the first visitor chooses it. Then press *Ota radio käyttöön* (take the radio)
-and *Kuuntele* (listen), and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
+**choose a PIN at once** (6–12 digits): the first visitor chooses it. Then press *Take the radio*
+and *Listen*, and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
 
 The program does not update itself. To update: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Settings and PIN are kept.
 
@@ -83,7 +83,7 @@ The program does not update itself. To update: `cd ~/lbkremote-lataus && git pul
 Callsign, serial port, sound card and CI-V address can be changed in `~/.config/lbkremote/asetukset.ini`.
 
 - *Radio ei vastaa* (no answer from the radio): check the cable and the CI-V settings. No other program may use the same port.
-- *Sound is weak*: raise **Säädöt → RX-ääni** above 100, or increase ACC/USB AF Output Level on the radio.
+- *Sound is weak*: raise **Set → RX audio** above 100, or increase ACC/USB AF Output Level on the radio.
 - *No sound*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` lists the sound cards.
 - *Log*: `journalctl -u lbkremote -n 50`
 
