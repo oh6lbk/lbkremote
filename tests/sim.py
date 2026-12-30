@@ -140,8 +140,8 @@ while 1:
     n+=960;time.sleep(max(0,t+n/48000-time.monotonic()))''']
 
 
-def morse(text, wpm=20, snr=20, hz=600, pause=1.0):
-    """Sähkötystä kohinassa; snr on dB puhekaistalla."""
+def morse(text, wpm=20, snr=20, hz=600, pause=1.0, fade=0, hand=0):
+    """Sähkötystä kohinassa; snr on dB puhekaistalla, fade häipymisen syvyys, hand käden epätasaisuus."""
     import numpy as np
     codes, dot = {v: k for k, v in civ.MORSE.items()}, 48000 * 1.2 / wpm
     keys = [(0, 48000 * pause)]
@@ -151,8 +151,10 @@ def morse(text, wpm=20, snr=20, hz=600, pause=1.0):
                 keys += [(1, dot if x == '.' else 3 * dot), (0, dot)]
             keys.append((0, 2 * dot))
         keys.append((0, 4 * dot))
-    e = np.concatenate([np.full(int(n), float(on)) for on, n in [*keys, (0, 48000)]])
+    rng = np.random.default_rng(7)
+    e = np.concatenate([np.full(int(n * (1 + hand * rng.normal())), float(on)) for on, n in [*keys, (0, 120000)]])
     e = np.convolve(e, np.hanning(240) / np.hanning(240).sum(), 'same')
+    e *= 1 - fade / 2 + fade / 2 * np.sin(np.arange(len(e)) * 2 * np.pi / 4 / 48000)      # 4 s:n jakso
     f = np.fft.rfft(np.random.default_rng(1).normal(size=len(e)))
     hzs = np.fft.rfftfreq(len(e), 1 / 48000)
     f[(hzs < 200) | (hzs > 2700)] = 0

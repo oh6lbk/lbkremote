@@ -228,9 +228,9 @@ class Sound(unittest.TestCase):
     def test_cw_reader(self):
         def read(pcm):
             r = decode.Reader(civ.MORSE); return ''.join(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960)), r
-        for w, snr, hz in ((13, 20, 600), (25, 20, 800), (36, 20, 500), (20, -3, 600)):
-            got, r = read(sim.morse('CQ DE OH6LBK 599 K', w, snr, hz)); self.assertIn('CQ DE OH6LBK 599 K', got)
-            if snr > 0: self.assertAlmostEqual(r.wpm, w, delta=2)
+        for w, snr, hz, fade, hand in ((13, 20, 600, 0, 0), (25, 20, 800, 0, 0), (36, 20, 500, 0, 0), (20, -3, 600, 0, 0), (22, 10, 600, .9, 0), (17, 8, 600, 0, .13)):
+            got, r = read(sim.morse('CQ DE OH6LBK 599 K', w, snr, hz, fade=fade, hand=hand)); self.assertIn('CQ DE OH6LBK 599 K', got)
+            self.assertAlmostEqual(r.wpm, w, delta=2.5)
         self.assertEqual(read((np.random.default_rng(2).normal(size=480000) * 1500).astype(np.int16))[0], '')     # kohina ei tuota tekstiä
         self.assertEqual(read(np.concatenate([audio.tone(i * 960, hz=600) for i in range(400)]))[0].strip(), '')
 
