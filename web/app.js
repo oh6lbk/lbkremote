@@ -70,7 +70,7 @@ function setVol(){const v=P.vol<=100?(P.vol/100)**2:10**((P.vol-100)*.015);   //
   $("rx").volume=Math.min(1,v);clearTimeout(boostT);boostT=setTimeout(()=>send("boost",Math.max(1,v)),60);if(out)out.gain.value=Math.min(2,v);$("vol").value=P.vol;$("volTxt").textContent=P.vol}
 $("vol").oninput=e=>{P.vol=+e.target.value;keep();setVol()};
 // valinnat palvelimelle aina uuden yhteyden alussa, ennen ääniyhteyttä
-function prefs(){send("hush",P.hush);sendGain();send("clean",!!P.clean);send("save",!!P.save);if(P.dx)send("dx",true)}
+function prefs(){send("hush",P.hush);sendGain();send("clean",!!P.clean);send("save",!!P.save);send("read",P.read!==false);if(P.dx)send("dx",true)}
 function thin(){if(P.save&&pc)for(const s of pc.getSenders())if(s.track){const p=s.getParameters();if(p.encodings&&p.encodings[0]){p.encodings[0].maxBitrate=24000;s.setParameters(p).catch(()=>{})}}}
 function drop(){if(pc){const c=pc;pc=null;c.close()}}
 async function listen(){if(listening)return;
@@ -131,7 +131,7 @@ function cwEnd(){cw.stop();for(const id of ["kDit","kDah","kOne"])$(id).classLis
 $("kNum").onclick=()=>{cwEnd();P.keys=P.keys===1?2:1;keep();showCw()};
 function wpm(d){const w=Math.max(6,Math.min(48,(st.wpm||20)+d));if(send("wpm",w)){st.wpm=w;showCw()}}
 $("wDn").onclick=()=>wpm(-1);$("wUp").onclick=()=>wpm(1);
-function showCw(){const c=isCw(),one=P.keys===1;if(!c&&keyed)cwEnd();keyed=c;document.querySelector("footer").classList.toggle("cw",c);$("cwbar").hidden=$("keys").hidden=$("kNum").hidden=!c;$("ptt").hidden=$("tone").hidden=c;
+function showCw(){const c=isCw(),one=P.keys===1;if(!c&&keyed)cwEnd();keyed=c;document.querySelector("footer").classList.toggle("cw",c);$("cwRead").hidden=$("cwbar").hidden=$("keys").hidden=$("kNum").hidden=!c;$("ptt").hidden=$("tone").hidden=c;
   $("kDit").hidden=$("kDah").hidden=one;$("kOne").hidden=!one;$("kNumTxt").textContent=one?"1":"2";$("kNum").lastChild.textContent=T(one?"nappi":"nappia");$("wTxt").textContent=(st.wpm||"–")+" WPM"}
 $("tone").onclick=()=>{if(st.mode!=="FM"){toast(T("1750 Hz toimii vain FM:llä"));return}send("tone")};
 

@@ -11,6 +11,7 @@ ja puhelin avaa siltä sivun. Puhelimeen ei asenneta mitään.
 
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW yhdellä tai kahdella napilla; merkit lähettää radion oma avain
+- CW-lukija kirjoittaa kuullun sähkötyksen tekstinä
 - SPLIT: kuuntelu ja lähetys eri taajuuksilla
 - Spektri ja vesiputous, myös 3D
 - Taajuus, lähetelajit, bandit, muistit, teho, MIC GAIN, NR, NB, COMP, SQL, viritin, radio päälle ja pois

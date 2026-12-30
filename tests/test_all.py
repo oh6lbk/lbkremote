@@ -11,7 +11,7 @@ from aiohttp import ClientSession, WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from lbk import VERSION, audio, civ, clean, extras, radio, server, settings
+from lbk import VERSION, audio, civ, clean, decode, extras, radio, server, settings
 from tests import sim
 
 
@@ -225,6 +225,15 @@ class Sound(unittest.TestCase):
         y = run(s + noise)[late]; s = s[:n - 1440][late]; g = (y @ s) / (s @ s); self.assertGreater(g, .55); self.assertLess((y - g * s).std() / g, .75 * 300)
         self.assertEqual(np.abs(clean.Clean()(np.zeros(960, np.int16))).max(), 0)
 
+    def test_cw_reader(self):
+        def read(pcm):
+            r = decode.Reader(civ.MORSE); return ''.join(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960)), r
+        for w, snr, hz in ((13, 20, 600), (25, 20, 800), (36, 20, 500), (20, -3, 600)):
+            got, r = read(sim.morse('CQ DE OH6LBK 599 K', w, snr, hz)); self.assertIn('CQ DE OH6LBK 599 K', got)
+            if snr > 0: self.assertAlmostEqual(r.wpm, w, delta=2)
+        self.assertEqual(read((np.random.default_rng(2).normal(size=480000) * 1500).astype(np.int16))[0], '')     # kohina ei tuota tekstiä
+        self.assertEqual(read(np.concatenate([audio.tone(i * 960, hz=600) for i in range(400)]))[0].strip(), '')
+
     def test_tone(self):
         x = np.concatenate([audio.tone(i * 960) for i in range(50)]); f = np.abs(np.fft.rfft(x)); self.assertEqual(int(f.argmax()), 1750)
 
@@ -396,6 +405,13 @@ class Extras(Page):
         self.assertTrue(await self.until(lambda: (self.f.fil, self.f.mode, self.f.att, self.f.amp, self.f.agc, self.f.switches[0x41], self.f.rit.hex(), self.f.rit_on) == (3, 0, 0x20, 0, 1, 1, '200101', 1)))
         self.assertTrue(await self.until(lambda: r.state['width'] == 22)); await do('front', 'amp2'); await do('rit', False); await do('rit', 99999)
         self.assertTrue(await self.until(lambda: (self.f.att, self.f.amp, self.f.rit_on) == (0, 2, 0))); await asyncio.sleep(.3); self.assertEqual(r.state['rit'], -120)
+
+    async def test_cw_reader(self):
+        self.f.mode = 3; self.st.capture.cmd = sim.play_from(sim.morse('CQ DE OH6LBK K', 25)); ws = await self.join(); await self.st.take()
+        text = lambda: ''.join(x['t'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'rd')
+        await asyncio.sleep(3); self.assertEqual(text(), ''); self.assertIsNone(self.st.reading.reader)          # kukaan ei ole pyytänyt
+        await ws.send_json({'a': 'read', 'v': True}); self.assertTrue(await self.until(lambda: 'DE OH6LBK K' in text(), 25), text())
+        await ws.send_json({'a': 'mode', 'v': 'USB'}); self.assertTrue(await self.until(lambda: self.st.radio.state.get('mode') != 'CW')); await asyncio.sleep(.1); self.assertIsNone(self.st.reading.reader)
 
     async def test_cw_message(self):
         self.f.mode = 3; ws = await self.join(); await self.st.take(); r = self.st.radio

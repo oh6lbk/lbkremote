@@ -49,3 +49,11 @@ function onSaved(m){toast(T("Tallennettu: {0}",m.call));for(const id of ["qCall"
 // ---------- versio ----------
 function onVer(m){$("verTxt").textContent=T("Versio {0}",m.v);$("verNew").hidden=$("verDot").hidden=!m.new;if(m.new)$("verHead").textContent=T("Uusi versio {0} saatavilla",m.new)}
 const onExtra={ver:onVer,msgs:m=>{msgs=m;showMsgs()},msg:onMsg,dx:onDx,log:onLog,worked:onWorked,saved:onSaved};
+
+// ---------- CW-lukija: Raspberry kirjoittaa kuullun sähkötyksen tekstinä ----------
+let rdText="";
+function showRead(){const on=P.read!==false;$("rdOn").classList.toggle("on",on);$("rdTxt").hidden=$("rdW").hidden=$("rdClr").hidden=!on}
+onExtra.rd=m=>{const b=$("rdTxt");rdText=(rdText+m.t).replace(/ +/g," ").slice(-400);txt(b,rdText);b.scrollTop=b.scrollHeight;txt($("rdW"),m.w+" WPM")};
+$("rdOn").onclick=()=>{P.read=P.read===false;keep();send("read",P.read);showRead()};
+$("rdClr").onclick=()=>{rdText="";txt($("rdTxt"),"");txt($("rdW"),"")};
+showRead();

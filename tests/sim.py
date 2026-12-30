@@ -140,6 +140,41 @@ while 1:
     n+=960;time.sleep(max(0,t+n/48000-time.monotonic()))''']
 
 
+def morse(text, wpm=20, snr=20, hz=600, pause=1.0):
+    """Sähkötystä kohinassa; snr on dB puhekaistalla."""
+    import numpy as np
+    codes, dot = {v: k for k, v in civ.MORSE.items()}, 48000 * 1.2 / wpm
+    keys = [(0, 48000 * pause)]
+    for word in text.split():
+        for c in word:
+            for x in codes[c]:
+                keys += [(1, dot if x == '.' else 3 * dot), (0, dot)]
+            keys.append((0, 2 * dot))
+        keys.append((0, 4 * dot))
+    e = np.concatenate([np.full(int(n), float(on)) for on, n in [*keys, (0, 48000)]])
+    e = np.convolve(e, np.hanning(240) / np.hanning(240).sum(), 'same')
+    f = np.fft.rfft(np.random.default_rng(1).normal(size=len(e)))
+    hzs = np.fft.rfftfreq(len(e), 1 / 48000)
+    f[(hzs < 200) | (hzs > 2700)] = 0
+    noise = np.fft.irfft(f, len(e))
+    noise *= 3000 / 2 ** .5 / 10 ** (snr / 20) / noise.std()
+    return np.clip(3000 * e * np.sin(2 * np.pi * hz * np.arange(len(e)) / 48000) + noise, -32000, 32000).astype(np.int16)
+
+
+def play_from(pcm):
+    """Äänikortti, joka toistaa annettua ääntä oikeassa tahdissa."""
+    import tempfile
+    path = tempfile.mktemp()
+    pcm.tofile(path)
+    return [sys.executable, '-c', '''
+import sys,time
+d=open(sys.argv[1],"rb").read();t=time.monotonic();n=0
+while 1:
+    b=d[n*1920:n*1920+1920] if (n+1)*1920<=len(d) else b""
+    if not b: d,t,n=d,time.monotonic(),0;continue
+    sys.stdout.buffer.write(b);sys.stdout.buffer.flush();n+=1;time.sleep(max(0,t+n*.02-time.monotonic()))''', path]
+
+
 def play_to(path):
     return ['sh', '-c', 'cat > ' + path]
 
@@ -151,4 +186,7 @@ if __name__ == '__main__':      # python3 -m tests.sim : sivun kokeilu osoittees
     logging.getLogger('aiohttp.access').setLevel(logging.WARNING)
     f = FakeRadio()
     home = tempfile.mkdtemp()
-    serve(Station(FakeServices(), f.open, REC, play_to('/dev/null'), home=home), Pin(home + '/c.json'), int(sys.argv[1]) if len(sys.argv) > 1 else 8721)
+    rec = REC
+    if 'cw' in sys.argv:
+        f.mode, rec = 3, play_from(morse('CQ CQ DE OH6LBK OH6LBK PSE K', 20, 5))
+    serve(Station(FakeServices(), f.open, rec, play_to('/dev/null'), home=home), Pin(home + '/c.json'), int(sys.argv[1]) if len(sys.argv) > 1 else 8721)

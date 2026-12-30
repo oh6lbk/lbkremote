@@ -17,7 +17,7 @@ from aiohttp import WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from . import audio, civ, extras
+from . import audio, civ, decode, extras
 from .radio import Radio
 from .settings import S
 
@@ -129,7 +129,7 @@ class Client:
     def __init__(self, ws):
         self.ws, self.id = ws, secrets.token_hex(4)
         self.pc = self.track = None
-        self.boost, self.clean, self.save, self.dx = 1.0, False, False, False
+        self.boost, self.clean, self.save, self.dx, self.read = 1.0, False, False, False, False
         self.cut = self.loud = 0                                     # leikkautuneet ja kaikki kuuluvat näytteet
         self.amp, self.raw = audio.Limiter(1.0, 0.9), 0.0         # tämän laitteen mikrofonin vahvistus ja puheen huippu
         self.rec, self.hold_at, self.last_pic, self.last_lvl = None, 0.0, 0.0, 0.0
@@ -174,6 +174,7 @@ class Station:
         self.tasks, self.tone_task = [], None
         self.cw_heard, self.capture.on_level = [], self._cw_level
         self.quiet_until, self.capture.quiet = 0.0, self._quiet
+        self.reading, self.capture.on_pcm = decode.Listener(civ.MORSE, self._heard), self._read
 
     # --- radion otto ja palautus ---
     async def take(self, force=False):
@@ -264,6 +265,20 @@ class Station:
             self.quiet_until = max(self.quiet_until, now + 0.3)
         return now < self.quiet_until
 
+    def _read(self, pcm):
+        """CW-lukija kuuntelee vain vastaanottoa ja vain, kun joku haluaa tekstin."""
+        r = self.radio
+        if (r and r.state.get('mode') in ('CW', 'CW-R') and not r.state.get('tx') and not self._quiet()
+                and any(c.read for c in self.clients.values())):
+            self.reading.feed(pcm)
+        else:
+            self.reading.stop()
+
+    def _heard(self, text, wpm):
+        for c in self.clients.values():
+            if c.read:
+                c.send({'k': 'rd', 't': text, 'w': wpm})
+
     def _cw_level(self, level):
         """Lokiin radion oma sivuääni CW-lähetyksessä: merkkien (+) ja välien (-) pituudet, ms."""
         r = self.radio
@@ -319,6 +334,9 @@ class Station:
             return
         if a == 'save' and isinstance(v, bool):         # äänen tiivistys vaihtuu, kun sivu avaa ääniyhteyden uudelleen
             c.save = v
+            return
+        if a == 'read' and isinstance(v, bool):
+            c.read = v
             return
         if a == 'dx' and isinstance(v, bool):
             c.dx = v

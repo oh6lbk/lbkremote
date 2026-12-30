@@ -187,6 +187,7 @@ class Capture:
         self.tracks, self.task, self.level = set(), None, 0
         self.cleaner = None
         self.on_level = lambda level: None
+        self.on_pcm = lambda pcm: None
         self.quiet = lambda: False      # CW:n aikana kuuntelijalle hiljaisuutta
 
     def start(self):
@@ -208,6 +209,7 @@ class Capture:
                     pcm = np.frombuffer(data, np.int16)
                     self.level = int(np.max(np.abs(pcm.astype(np.int32))))
                     self.on_level(self.level)
+                    self.on_pcm(pcm)
                     if self.quiet():
                         pcm = SILENCE
                     if any(t.clean for t in self.tracks):       # lasketaan kerran, vaikka kuuntelijoita olisi monta
