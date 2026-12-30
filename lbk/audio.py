@@ -154,8 +154,12 @@ class RadioTrack(MediaStreamTrack):
         super().__init__()
         self.q = asyncio.Queue(maxsize=5)
         self.pts = 0
+        self.boost, self.limit = 1.0, Limiter(1.0, 0.9)      # kuuntelijan pyytämä vahvistus; huiput eivät säröydy
 
     def push(self, pcm):
+        if self.boost > 1:
+            self.limit.gain = self.boost
+            pcm = self.limit(pcm)
         if self.q.full():
             self.q.get_nowait()
         self.q.put_nowait(pcm)

@@ -195,6 +195,17 @@ class Sound(unittest.TestCase):
         self.assertLess(level(40), .02); self.assertLess(level(75), .08); self.assertAlmostEqual(level(150), .707, delta=.02)
         for hz in (300, 1000, 2700): self.assertAlmostEqual(level(hz), 1, delta=.02)
 
+    def test_listener_boost(self):
+        async def run(level, boost):
+            t = audio.RadioTrack(); t.boost = boost; out = []
+            for n in range(60):
+                t.push(audio.tone(n * 960, hz=700, level=level)); out.append(audio.to_mono(await t.recv()))
+            y = np.concatenate(out[30:]).astype(float); s = np.abs(np.fft.rfft(y * np.hanning(len(y)))); k = s.argmax()
+            clean = 1 - np.sqrt((s[k - 5:k + 6] ** 2).sum() / (s ** 2).sum()); return np.abs(y).max() / 32768, clean
+        quiet, bad = asyncio.run(run(.1, 4)); self.assertAlmostEqual(quiet, .4, delta=.02); self.assertLess(bad, .001)
+        loud, bad = asyncio.run(run(.8, 4)); self.assertLessEqual(loud, .901); self.assertGreater(loud, .8); self.assertLess(bad, .01)
+        same, _ = asyncio.run(run(.5, 1)); self.assertAlmostEqual(same, .5, delta=.01)
+
     def test_tone(self):
         x = np.concatenate([audio.tone(i * 960) for i in range(50)]); f = np.abs(np.fft.rfft(x)); self.assertEqual(int(f.argmax()), 1750)
 

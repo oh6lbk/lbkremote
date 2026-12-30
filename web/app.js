@@ -24,7 +24,7 @@ let heard=0,lostAt=0;
 function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws`);ws.binaryType="arraybuffer";
   ws.onmessage=e=>{heard=Date.now();if(typeof e.data!=="string"){const d=new DataView(e.data);if(d.getUint8(0)===1&&!document.hidden){view.push(d.getUint32(1,true),d.getUint32(5,true),new Uint8Array(e.data,9));paint()}return}
     const m=JSON.parse(e.data);
-    if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));send("hush",P.hush);showOwn();show();showMem();
+    if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));send("hush",P.hush);setVol();showOwn();show();showMem();
       if(lostAt){send("back",Math.round((Date.now()-lostAt)/1000),{hidden:document.hidden,listening});lostAt=0}
       if(listening)call();else if(sessionStorage.lbkListen){send("back",0,{loaded:true,discarded:!!document.wasDiscarded});listen()}}
     else if(m.k==="st"){Object.assign(st,m.d);show()}
@@ -58,7 +58,9 @@ async function call(){drop();const c=pc=new RTCPeerConnection();
   if(c.iceGatheringState!=="complete")await new Promise(r=>{const t=setTimeout(r,1500);c.onicegatheringstatechange=()=>{if(c.iceGatheringState==="complete"){clearTimeout(t);r()}}});
   if(c===pc)send("rtc",0,{sdp:c.localDescription.sdp})}
 // kuuntelun ja CW-sivuäänen voimakkuus tässä laitteessa; neliö tekee säätimestä korvalle tasaisen
-function setVol(){const v=(P.vol/100)**2;$("rx").volume=v;if(out)out.gain.value=v;$("vol").value=P.vol;$("volTxt").textContent=P.vol}
+// yli 100: palvelin vahvistaa äänen tälle laitteelle, koska selain osaa vain hiljentää
+let boostT;
+function setVol(){const v=(P.vol/100)**2;$("rx").volume=Math.min(1,v);clearTimeout(boostT);boostT=setTimeout(()=>send("boost",Math.max(1,v)),60);if(out)out.gain.value=v;$("vol").value=P.vol;$("volTxt").textContent=P.vol}
 $("vol").oninput=e=>{P.vol=+e.target.value;keep();setVol()};
 function drop(){if(pc){const c=pc;pc=null;c.close()}}
 async function listen(){if(listening)return;

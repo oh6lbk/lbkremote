@@ -128,6 +128,7 @@ class Client:
     def __init__(self, ws):
         self.ws, self.id = ws, secrets.token_hex(4)
         self.pc = self.track = None
+        self.boost = 1.0
         self.out = collections.deque(maxlen=200)
         self.scope = None
         self.wake = asyncio.Event()
@@ -285,6 +286,11 @@ class Station:
         if a == 'rtc':
             await self.rtc(c, m)
             return
+        if a == 'boost' and isinstance(v, (int, float)):
+            c.boost = max(1.0, min(4.0, v))
+            if c.track:
+                c.track.boost = c.boost
+            return
         if a == 'back':
             log.info('sivu %s palasi: tauko %s s, %s', c.id, int(v) if isinstance(v, (int, float)) else '?',
                      ', '.join(k for k in ('hidden', 'listening', 'loaded', 'discarded') if m.get(k)) or 'näkyvissä')
@@ -436,6 +442,7 @@ class Station:
             await self.close_rtc(c)
         pc = c.pc = RTCPeerConnection()
         c.track = audio.RadioTrack()
+        c.track.boost = c.boost
         pc.addTrack(c.track)
         self.capture.tracks.add(c.track)
 
