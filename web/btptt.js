@@ -13,7 +13,9 @@ class PttHold{
 if(typeof module!=="undefined")module.exports={PttText,PttHold};
 else{
   const SPP="00001101-0000-1000-8000-00805f9b34fb",btn={spp:$("btSpp"),ble:$("btBle")};let kind=null,stop=null,mine=false,unknown=0,retryT,turn=0,linked=false,brokeAt=-1e9;
-  const note=s=>send("cwlog","painike: "+s);
+  // palvelin kirjaa vasta, kun radio on otettu käyttöön: sitä ennen tulleet odottavat kellonaikoineen
+  const notes=[],flush=()=>{while(own&&notes.length&&send("cwlog",notes[0]))notes.shift()};setInterval(flush,1000);
+  const note=s=>{if(notes.length<60)notes.push("painike "+new Date().toTimeString().slice(0,8)+": "+s);flush()};
   const text=(s)=>{txt($("btTxt"),s?T(s):"");for(const k in btn)btn[k].classList.toggle("on",kind===k)};
   const up=()=>{if(mine){mine=false;unkey()}};
   // painikkeen tuntemattomatkin viestit lokiin, jotta uudelle mikrofonille voi lisätä tuen
