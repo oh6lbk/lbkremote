@@ -21,7 +21,7 @@ $("logout").onclick=async()=>{hangup();await fetch("/logout",{method:"POST"});lo
 function connect(){ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws`);ws.binaryType="arraybuffer";
   ws.onmessage=e=>{if(typeof e.data!=="string"){const d=new DataView(e.data);if(d.getUint8(0)===1&&!document.hidden){view.push(d.getUint32(1,true),d.getUint32(5,true),new Uint8Array(e.data,9));paint()}return}
     const m=JSON.parse(e.data);
-    if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"lbkremote";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));send("hush",P.hush);showOwn();show();showMem();if(listening)call()}
+    if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));send("hush",P.hush);showOwn();show();showMem();if(listening)call()}
     else if(m.k==="st"){Object.assign(st,m.d);show()}
     else if(m.k==="lvl"){lvl=m;$("mic").style.width=tx?Math.min(100,m.tx/9830*100)+"%":"0"}
     else if(m.k==="own"){own=m.on;send("hush",P.hush);busy=false;if(!own){for(const k in st)delete st[k];view.clear();unkey()}showOwn();show()}

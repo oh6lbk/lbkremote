@@ -1,4 +1,4 @@
-# lbkremote
+# LBKREMOTE
 
 *[Suomeksi](README.md)*
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=lbkremote - IC-7300 remote control
+Description=LBKREMOTE - IC-7300 remote control
 After=user@@UID@.service network.target sound.target
 StartLimitIntervalSec=0
 

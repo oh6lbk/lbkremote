@@ -1,4 +1,4 @@
-# lbkremote
+# LBKREMOTE
 
 *[In English](README.en.md)*
 
