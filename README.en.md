@@ -2,9 +2,9 @@
 
 *[Suomeksi](README.md)*
 
-### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.7/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
+### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.8/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
 
-> **Test version 0.9.7.** The program has been tried with only one IC-7300, and the installation has not yet been tried
+> **Test version 0.9.8.** The program has been tried with only one IC-7300, and the installation has not yet been tried
 > on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -21,7 +21,7 @@ optional [Android app](#android-app).
 - Filter, preamp and attenuator, notch, AGC, RIT and noise reduction for listening
 - CW and voice messages with one tap
 - DX list with calls on the spectrum, contact log and ADIF file
-- Scanning: the radio steps through the band or the memories and stops when something is heard (*Tune* → *Scan the band*)
+- Scanning: the radio goes through the band or the memories, finds speech in the spectrum and stays to listen (*Tune* → *Scan the band*)
 - Keeping the last 30 seconds of what you heard (*● 30 s* below the spectrum; play it on the *Log* tab)
 - CW practice: the key and sidetone work, but nothing is transmitted
 - Data saver for slow networks; Finnish and English; two looks
@@ -100,7 +100,7 @@ Optional. It shows the same page as the browser, and in addition:
 
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi.
 
-1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.7/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
+1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.8/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
 2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 
