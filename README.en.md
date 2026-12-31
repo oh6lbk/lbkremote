@@ -24,13 +24,13 @@ optional [Android app](#android-app).
 - DX list with calls on the spectrum, contact log and ADIF file
 - Scanning: the radio goes through the band or the memories, finds speech in the spectrum and stays to listen (*Tune* → *Scan the band*)
 - Keeping the last 30 seconds of what you heard (*● 30 s* below the spectrum; play it on the *Log* tab)
-- Shutting down and restarting the Raspberry Pi from the page (*Set*)
+- Shutting down and restarting the Raspberry Pi from the page (*Set* → *Program*)
 - CW practice: the key and sidetone work, but nothing is transmitted
 - Data saver for slow networks; Finnish and English; two looks
-- PTT button of a Bluetooth microphone: *Set* → *Bluetooth PTT* (Android, recent Chrome). Tried with the Inrico B01; close Zello first
+- PTT button of a Bluetooth microphone: *Set* → *Microphone* → *Bluetooth PTT* (Android, recent Chrome). Tried with the Inrico B01; close Zello first
 - Background noise and wind reduction for speech
 
-The user interface is in English or Finnish: *Set → Suomeksi / Säädöt → In English*.
+The user interface is in English or Finnish: *Set → Program → Suomeksi / Säädöt → Ohjelma → In English*.
 
 A tap on a message **transmits at once**; tap again, press PTT or the key to stop it. The DX list comes from [HamQTH.com](https://www.hamqth.com) and is loaded only while *Show DX* is on. The log, messages and recordings stay on your own Raspberry Pi in `~/.config/lbkremote`. Download the log as an ADIF file to keep a copy: the page tells how many contacts are only on the memory card.
 
@@ -123,13 +123,13 @@ If the page does not open, first check that Tailscale is on in the phone and use
 
 **To update**, run the command in part C again. Settings and PIN are kept. The *Set* tab tells when there is a new version (off: `update_check = no`).
 
-The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, press *Set* → *Shut down the Raspberry Pi* and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
+The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, press *Set* → *Program* → *Shut down the Raspberry Pi* and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
 
 The installation has been tried with an empty card (Raspberry Pi 4, 64 GB). Please tell in [Issues](https://github.com/oh6lbk/lbkremote/issues) if something does not match.
 
 ## Radio settings
 
-The program checks these when you take the radio (or *Set* → *Check the radio settings*) and corrects them when you press *Correct the radio settings*.
+The program checks these when you take the radio (or *Set* → *Radio* → *Check the radio settings*) and corrects them when you press *Correct the radio settings*.
 
 | Setting (MENU → SET → Connectors) | Value | Changed by |
 |---|---|---|
@@ -149,7 +149,7 @@ With MIC,USB both work, but then the radio's own microphone is also open during 
 Optional. It shows the same page as the browser, and in addition:
 
 - listening continues with the screen off
-- a volume button of the phone can be the PTT: *Set* → *Volume button*
+- a volume button of the phone can be the PTT: *Set* → *Program* → *Volume button*
 - the PTT button of a Bluetooth microphone works without Chrome. Works with the Inrico B01; the button of a Dellking microphone has not been made to work
 
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi.
@@ -169,10 +169,10 @@ The app has been tried on only one phone (OnePlus). Try transmitting with low po
 
 ## Settings and problems
 
-Change the callsign on the page: *Set* → *Callsign*. The serial port, sound card and CI-V address can be changed in `~/.config/lbkremote/asetukset.ini`, but this is seldom needed.
+Change the callsign on the page: *Set* → *Program* → *Callsign*. The serial port, sound card and CI-V address can be changed in `~/.config/lbkremote/asetukset.ini`, but this is seldom needed.
 
 - *Radio ei vastaa* (no answer from the radio): the page tells whether the cable or its speed is wrong. No other program may use the same port.
-- *Sound is weak*: raise **Set → RX audio** above 100, or increase ACC/USB AF Output Level on the radio.
+- *Sound is weak*: raise **Set → Receive → RX audio** above 100, or increase ACC/USB AF Output Level on the radio.
 - *No sound*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` lists the sound cards.
 - *Log*: `journalctl -u lbkremote -n 50`
 

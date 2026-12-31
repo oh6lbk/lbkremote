@@ -23,10 +23,10 @@ ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille o
 - DX-lista ja kutsut spektrissä, yhteysloki ja ADIF-tiedosto
 - Selaus: radio käy bandin tai muistit läpi, etsii puheen spektristä ja jää kuuntelemaan (*Viritys* → *Selaa bandia*)
 - Kuuntelun viimeisten 30 sekunnin tallennus (*● 30 s* spektrin alla; kuuntelu välilehdellä *Loki*)
-- Raspberryn sammutus ja uudelleenkäynnistys sivulta (*Säädöt*)
+- Raspberryn sammutus ja uudelleenkäynnistys sivulta (*Säädöt* → *Ohjelma*)
 - CW-harjoittelu: avain ja sivuääni toimivat, mutta mitään ei lähetetä
 - Säästötila hitaaseen verkkoon; suomi ja englanti; kaksi ulkoasua
-- Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin
+- Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Mikrofoni* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin
 - Taustamelun ja tuulen vaimennus puheesta
 
 ## Vastuu
@@ -118,13 +118,13 @@ Jos sivu ei aukea, tarkista ensin, että puhelimessa on Tailscale päällä ja s
 
 **Päivitys** on kohdan C komento uudelleen. Asetukset ja PIN säilyvät. Ohjelma kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`).
 
-Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista paina *Säädöt* → *Sammuta Raspberry* ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
+Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista paina *Säädöt* → *Ohjelma* → *Sammuta Raspberry* ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
 
 Asennus on kokeiltu tyhjällä kortilla (Raspberry Pi 4, 64 Gt). Kerro kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues), jos jokin kohta ei täsmää.
 
 ## Radion asetukset
 
-Ohjelma tarkistaa nämä, kun otat radion käyttöön (tai *Säädöt* → *Tarkista radion asetukset*), ja korjaa ne, kun painat *Korjaa radion asetukset*.
+Ohjelma tarkistaa nämä, kun otat radion käyttöön (tai *Säädöt* → *Radio* → *Tarkista radion asetukset*), ja korjaa ne, kun painat *Korjaa radion asetukset*.
 
 | Asetus (MENU → SET → Connectors) | Arvo | Kuka vaihtaa |
 |---|---|---|
@@ -144,7 +144,7 @@ Arvolla MIC,USB molemmat toimivat, mutta silloin radion oma mikrofoni on auki my
 Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 
 - kuuntelu jatkuu, kun näyttö on kiinni
-- puhelimen äänenvoimakkuuspainike voi olla PTT: *Säädöt* → *Äänenvoimakkuuspainike*
+- puhelimen äänenvoimakkuuspainike voi olla PTT: *Säädöt* → *Ohjelma* → *Äänenvoimakkuuspainike*
 - Bluetooth-mikrofonin PTT-painike toimii ilman Chromea. Toimii Inrico B01:llä; Dellkingin painiketta ei ole saatu toimimaan
 
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman.
@@ -164,11 +164,11 @@ Sovellusta on kokeiltu vasta yhdellä puhelimella (OnePlus). Kokeile lähetystä
 
 ## Asetukset ja viat
 
-Kutsumerkin voi vaihtaa sivulla: *Säädöt* → *Kutsumerkki*. Sarjaportin, äänikortin ja CI-V-osoitteen voi vaihtaa tiedostossa `~/.config/lbkremote/asetukset.ini`, mutta yleensä niihin ei tarvitse koskea.
+Kutsumerkin voi vaihtaa sivulla: *Säädöt* → *Ohjelma* → *Kutsumerkki*. Sarjaportin, äänikortin ja CI-V-osoitteen voi vaihtaa tiedostossa `~/.config/lbkremote/asetukset.ini`, mutta yleensä niihin ei tarvitse koskea.
 
 - *Radio ei vastaa*: sivu kertoo, onko vika kaapelissa vai nopeudessa. Muu radio-ohjelma ei saa käyttää samaa porttia.
-- *Ääni on hiljainen*: nosta **Säädöt → RX-ääni** yli sadan tai suurenna radion asetusta ACC/USB AF Output Level.
-- *Lähetysääni särkyy FM:llä*: laske **Säädöt → FM-puhe** (näkyy FM:llä). FM:llä radio ei hillitse liian voimakasta ääntä.
+- *Ääni on hiljainen*: nosta **Säädöt → Kuuntelu → RX-ääni** yli sadan tai suurenna radion asetusta ACC/USB AF Output Level.
+- *Lähetysääni särkyy FM:llä*: laske **Säädöt → Mikrofoni → FM-puhe** (näkyy FM:llä). FM:llä radio ei hillitse liian voimakasta ääntä.
 - *Ääni ei kuulu*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` näyttää äänikortit.
 - *Loki*: `journalctl -u lbkremote -n 50`
 

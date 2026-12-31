@@ -214,9 +214,9 @@ const BANDS=[["160",1840e3,"LSB",1810e3,2000e3],["80",3699e3,"LSB",3500e3,3800e3
 P.last=P.last||{};
 const band=f=>BANDS.find(b=>f>=b[3]&&f<=b[4]);
 function goBand(b){const m=P.last[b[0]]||[b[1],b[2]];tune(m[0]);if(m[1]!==st.mode)send("mode",m[1],{data:false})}
-const LV=[["power","Teho"],["mic","MIC GAIN"],["comp_level","COMP","comp"],["nr_level","NR","nr"],["nb_level","NB","nb"],["sql","SQL"],["rf","RF GAIN"]];
-{const box=$("levels");for(const [k,t0,sw] of LV){const t=T(t0);const d=document.createElement("div");d.className="lv";d.innerHTML=(sw?`<button>${t}</button>`:`<span>${t}</span>`)+`<input type="range" min="0" max="100" aria-label="${t}"><b></b>`;
-  const r=d.querySelector("input");r.oninput=()=>{d.querySelector("b").textContent=r.value;clearTimeout(r._t);r._t=setTimeout(()=>send(k,+r.value),70);r._at=Date.now()};if(sw)d.firstChild.onclick=()=>send(sw,!st[sw]);d._k=k;d._s=sw;box.append(d)}}
+const LV=[["power","Teho","","lvRadio"],["mic","MIC GAIN","","lvMic"],["comp_level","COMP","comp","lvMic"],["nr_level","NR","nr","lvRx"],["nb_level","NB","nb","lvRx"],["sql","SQL","","lvRx"],["rf","RF GAIN","","lvRx"]],levels=[];
+{for(const [k,t0,sw,box] of LV){const t=T(t0);const d=document.createElement("div");d.className="lv";d.innerHTML=(sw?`<button>${t}</button>`:`<span>${t}</span>`)+`<input type="range" min="0" max="100" aria-label="${t}"><b></b>`;
+  const r=d.querySelector("input");r.oninput=()=>{d.querySelector("b").textContent=r.value;clearTimeout(r._t);r._t=setTimeout(()=>send(k,+r.value),70);r._at=Date.now()};if(sw)d.firstChild.onclick=()=>send(sw,!st[sw]);d._k=k;d._s=sw;levels.push(d);$(box).append(d)}}
 {const box=$("meters");for(const [k,t] of [["po","Teho"],["swr","SWR"],["alc","ALC"],["rx","Ääni"],["mc","Puhe"]]){const d=document.createElement("div");d.className="mm";d._k=k;d.innerHTML=`<span>${T(t)}</span><div><i></i></div><b></b>`;box.append(d)}}
 function showMeters(){if(P.tab!=="met"&&innerWidth<900)return;for(const d of $("meters").children){const k=d._k,on=st.tx;let u=0,t="–";
   if(k==="po"&&on){u=(st.po||0)/213;t=watts(st.po||0)+" W"}else if(k==="swr"&&on){const v=swr(st.swr||0);u=(v-1)/4;t=v.toFixed(1)}else if(k==="alc"&&on){u=(st.alc||0)/120;t=Math.round(u*100)+" %"}else if(k==="rx"){u=lvl.rx/32767;t=Math.round(u*100)+" %"}else if(k==="mc"&&tx){u=lvl.tx/9830;t=Math.round(u*100)+" %"}
@@ -227,7 +227,7 @@ function show(){if(st.freq&&!tx&&!scan.on){const b=band(st.freq);if(b&&st.mode){
   chips("steps",[[ "10 Hz",10],["100 Hz",100],["1 kHz",1000],["5 kHz",5000],["12,5",12500]],v=>v===P.step,v=>{P.step=v;keep();show()});
   chips("modes",["LSB","USB","CW","AM","FM","DATA"].map(x=>[x,x]),v=>v==="DATA"?st.data:v===st.mode&&!st.data,v=>v==="DATA"?send("mode",st.freq<1e7&&(st.freq<5e6||st.freq>6e6)?"LSB":"USB",{data:true}):send("mode",v,{data:false}));
   chips("bands",BANDS.map(b=>[b[0],b]),b=>band(now())===b,goBand);
-  for(const d of $("levels").children){const r=d.querySelector("input"),v=st[d._k];if(v!==undefined&&Date.now()-(r._at||0)>900){r.value=v;txt(d.querySelector("b"),String(v))}if(d._s)d.firstChild.classList.toggle("on",!!st[d._s])}
+  for(const d of levels){const r=d.querySelector("input"),v=st[d._k];if(v!==undefined&&Date.now()-(r._at||0)>900){r.value=v;txt(d.querySelector("b"),String(v))}if(d._s)d.firstChild.classList.toggle("on",!!st[d._s])}
   showCw();showSplit();showRit();showRx();showMsgs();showDx();rst();txt($("hush"),T(["Mikrofonin taustamelu: ei vaimennusta","Mikrofonin taustamelu: vaimennus","Mikrofonin taustamelu: vahva vaimennus"][P.hush]));
   $("tunerBtn").classList.toggle("on",st.tuner>0);
   const n=$("net");if(ws&&ws.readyState===1){const ok=own&&st.link;txt(n,T(!own?"radio on vapaana":!st.link?"radio ei vastaa":st.tx?"lähettää":listening&&pc&&pc.connectionState==="connected"?"kuuntelee":"yhdistetty"));n.className="state"+(ok?" ok":"")}paint()}
@@ -247,6 +247,9 @@ let memT;function showMem(){clearTimeout(memT);memT=setTimeout(()=>{const l=[...
   if(!l.length){const p=document.createElement("p");p.className="none";p.textContent=T(mems.size?"Muistit ovat tyhjiä.":"Paina Hae muistit.");b.append(p)}
   for(const m of l){const x=document.createElement("button");x.className="mem";for(const [n,t] of [["i",m.ch],["span",m.name||m.mode],["b",(m.freq/1e6).toFixed(3)]]){const e=document.createElement(n);e.textContent=t;x.append(e)}x.onclick=()=>send("recall",m.ch);b.append(x)}},120)}
 function tab(t){P.tab=t;keep();for(const b of $("tabs").children)b.classList.toggle("on",b.dataset.t===t);for(const p of document.querySelectorAll(".panel"))p.classList.toggle("on",p.id==="p-"+t);showDx();paint()}
+// Säädöt on jaettu ryhmiin; viimeksi avattu pysyy auki
+function group(g){P.grp=g;keep();for(const x of document.querySelectorAll("#p-set [data-g]"))x.tagName==="BUTTON"?x.classList.toggle("on",x.dataset.g===g):x.hidden=x.dataset.g!==g;$("p-set").scrollTop=0}
+$("sets").onclick=e=>{const b=e.target.closest("button");if(b)group(b.dataset.g)};group(["mic","radio","app"].includes(P.grp)?P.grp:"rx");
 $("tabs").onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
 // ulkoasu: vihreä tai sininen, kumpikin tummana ja vaaleana. Sinisessä tärkeimmät säädöt ovat pikarivillä taajuuden alla
 function look(){const c=document.documentElement.classList,q=$("quick");c.toggle("light",P.light);c.toggle("blue",!!P.blue);q.hidden=!P.blue;view.bg=P.blue?"#0c0d10":"#06141a";
