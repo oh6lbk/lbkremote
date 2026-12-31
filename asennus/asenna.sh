@@ -19,6 +19,11 @@ for d in lbk web LICENSE; do
   mv "$D/uusi/$d" "$D/"
 done
 sed "s|@USER@|$(id -un)|; s|@UID@|$(id -u)|g; s|@HOME@|$HOME|" asennus/lbkremote.service | sudo tee /etc/systemd/system/lbkremote.service >/dev/null
+# lupa vain kahteen komentoon: sivun painikkeet sammutus ja uudelleenkäynnistys / two commands only: shutdown and restart buttons
+t=$(mktemp)
+echo "$(id -un) ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot" > "$t"
+if sudo visudo -cqf "$t"; then sudo install -m 440 -o root -g root "$t" /etc/sudoers.d/lbkremote; fi
+rm -f "$t"
 sudo systemctl daemon-reload
 sudo systemctl enable -q lbkremote
 sudo systemctl restart lbkremote

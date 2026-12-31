@@ -125,6 +125,14 @@ class Services:
     async def start_other(self):
         return not OTHER or (await self._run('sudo', '-n', 'systemctl', 'start', OTHER))[0] == 0
 
+    HALT = {'off': ('/usr/bin/systemctl', 'poweroff'), 'boot': ('/usr/bin/systemctl', 'reboot')}    # samat rivit ovat asennuksen tekemässä sudo-luvassa
+
+    async def may_halt(self, how):
+        return (await self._run('sudo', '-n', '-l', *self.HALT[how]))[0] == 0
+
+    async def halt(self, how):
+        return (await self._run('sudo', '-n', *self.HALT[how]))[0] == 0
+
 
 class Client:
     def __init__(self, ws):
@@ -210,6 +218,23 @@ class Station:
             if start_other:
                 await self.sv.start_other()
         self.tell_owner()
+
+    async def halt(self, c, how):
+        """Sammuttaa koko Raspberryn tai käynnistää sen uudelleen. Radio vapautetaan ensin."""
+        if self.radio and self.radio.keyer.on:
+            why = 'Lähetys on päällä. Lopeta se ensin.'
+        elif not await self.sv.may_halt(how):
+            why = 'Tähän ei ole lupaa. Päivitä ohjelma Raspberryssä asennuskomennolla.'
+        else:
+            log.info('sivu %s: Raspberry %s', c.id, how)
+            await self.give(start_other=False)
+            self.broadcast({'k': 'halt', 'how': how})
+            await asyncio.sleep(0.5)                # ilmoitus ehtii sivuille ennen kuin palvelin pysähtyy
+            if await self.sv.halt(how):
+                return
+            self.broadcast({'k': 'halt', 'how': None})
+            why = 'Raspberry ei totellut'
+        c.send({'k': 'err', 't': why})
 
     def tell_owner(self):
         self.broadcast({'k': 'own', 'on': bool(self.radio)})
@@ -335,6 +360,9 @@ class Station:
             return
         if a == 'rtc':
             await self.rtc(c, m)
+            return
+        if a == 'halt' and v in ('off', 'boot'):
+            await self.halt(c, v)
             return
         if a == 'mboost' and isinstance(v, (int, float)):
             c.amp.gain = float(max(1.0, min(audio.MAX_BOOST, v)))
@@ -847,7 +875,7 @@ def make_app(station, pin):
                         continue
                 except ValueError:
                     continue
-                if m.get('a') in ('rtc', 'take', 'give'):   # hitaat: PTT ei saa jäädä niiden taakse
+                if m.get('a') in ('rtc', 'take', 'give', 'halt'):   # hitaat: PTT ei saa jäädä niiden taakse
                     t = asyncio.create_task(safe(c, m))
                     jobs.add(t)
                     t.add_done_callback(jobs.discard)

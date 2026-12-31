@@ -157,6 +157,9 @@ class FakeServices:
     async def other_in_use(self): return self.used
     async def stop_other(self): self.other = False; self.calls.append('stop'); return True
     async def start_other(self): self.other = True; self.calls.append('start'); return True
+    allowed = works = True
+    async def may_halt(self, how): return self.allowed
+    async def halt(self, how): self.calls.append(how); return self.works
 
 
 # 440 Hz oikeassa tahdissa / kaikki vastaan

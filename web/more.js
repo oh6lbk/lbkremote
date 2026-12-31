@@ -39,3 +39,8 @@ showKeeps();
 function showTrain(){$("train").classList.toggle("on",!!P.train);document.querySelector("footer").classList.toggle("train",!!P.train);$("cwOut").dataset.empty=T(P.train?"Ei lähetä":"")}
 $("train").onclick=()=>{cwEnd();msgStop();P.train=!P.train;keep();cwText="";txt($("cwOut"),"");showTrain();toast(T(P.train?"Harjoittelu: avain ei lähetä mitään":"Harjoittelu loppui: avain lähettää taas"))};
 showTrain();
+
+// ---------- Raspberryn sammutus ja uudelleenkäynnistys ----------
+onExtra.halt=m=>{halted=m.how;boots=halted==="boot";if(halted)hangup();showOwn()};
+$("haltBtn").onclick=()=>{if(confirm(T("Sammutetaanko Raspberry? Kaikkien yhteys katkeaa. Et saa sitä päälle etänä: jonkun pitää käydä kytkemässä virta uudelleen. Radio jää päälle.")))send("halt","off")};
+$("bootBtn").onclick=()=>{if(confirm(T("Käynnistetäänkö Raspberry uudelleen? Kaikkien yhteys katkeaa pariksi minuutiksi.")))send("halt","boot")};

@@ -390,6 +390,15 @@ class EndToEnd(Page):
     async def test_page_hears_server_without_radio(self):
         await self.join(); self.seen.clear(); self.assertTrue(await self.until(lambda: {'k': 'up'} in self.seen, 4))
 
+    async def test_halt(self):
+        ws = await self.join(); await self.st.take(); self.assertTrue(await self.until(lambda: self.st.radio.state['link'])); errs = lambda: [x['t'][:12] for x in self.seen if isinstance(x, dict) and x['k'] == 'err']
+        self.st.radio.press('muu'); await ws.send_json({'a': 'halt', 'v': 'off'}); self.assertTrue(await self.until(lambda: errs() == ['Lähetys on p'])); self.st.radio.release('muu')     # ei kesken lähetyksen
+        self.sv.allowed = False; await ws.send_json({'a': 'halt', 'v': 'off'}); self.assertTrue(await self.until(lambda: len(errs()) == 2)); self.assertIsNotNone(self.st.radio); self.assertEqual(self.sv.calls, ['stop'])
+        self.sv.allowed = True; await ws.send_json({'a': 'halt', 'v': True}); await asyncio.sleep(.2); self.assertIsNotNone(self.st.radio)
+        await ws.send_json({'a': 'halt', 'v': 'off'}); self.assertTrue(await self.until(lambda: 'off' in self.sv.calls)); self.assertIsNone(self.st.radio); self.assertFalse(self.f.tx)
+        self.assertEqual(self.sv.calls, ['stop', 'off']); self.assertIn({'k': 'halt', 'how': 'off'}, self.seen); self.assertEqual(len(errs()), 2)
+        self.sv.works = False; await ws.send_json({'a': 'halt', 'v': 'boot'}); self.assertTrue(await self.until(lambda: len(errs()) == 3)); self.assertEqual(self.sv.calls[-1], 'boot'); self.assertIn({'k': 'halt', 'how': None}, self.seen)
+
     async def test_idle_gives_back(self):
         self.st.idle = 1; await self.st.take(); self.assertTrue(await self.until(lambda: self.sv.calls == ['stop', 'start'], 8))
 

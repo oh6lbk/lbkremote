@@ -29,7 +29,7 @@ let heard=0,lostAt=0;
 function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws`);ws.binaryType="arraybuffer";
   ws.onmessage=e=>{heard=Date.now();if(typeof e.data!=="string"){const d=new DataView(e.data);if(d.getUint8(0)===1&&!document.hidden){view.push(d.getUint32(1,true),d.getUint32(5,true),new Uint8Array(e.data,9));paint()}return}
     const m=JSON.parse(e.data);
-    if(m.k==="hi"){my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));prefs();setVol();showOwn();show();showMem();
+    if(m.k==="hi"){halted=null;boots=false;my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));prefs();setVol();showOwn();show();showMem();
       if(lostAt){send("back",Math.round((Date.now()-lostAt)/1000),{hidden:document.hidden,listening});lostAt=0}
       if(listening)call();else if(sessionStorage.lbkListen){send("back",0,{loaded:true,discarded:!!document.wasDiscarded||killed});listen()}}
     else if(m.k==="st"){Object.assign(st,m.d);show()}
@@ -231,8 +231,9 @@ function show(){if(st.freq&&!tx&&!scan.on){const b=band(st.freq);if(b&&st.mode){
   showCw();showSplit();showRit();showRx();showMsgs();showDx();rst();txt($("hush"),T(["Mikrofonin taustamelu: ei vaimennusta","Mikrofonin taustamelu: vaimennus","Mikrofonin taustamelu: vahva vaimennus"][P.hush]));
   $("tunerBtn").classList.toggle("on",st.tuner>0);
   const n=$("net");if(ws&&ws.readyState===1){const ok=own&&st.link;txt(n,T(!own?"radio on vapaana":!st.link?"radio ei vastaa":st.tx?"lähettää":listening&&pc&&pc.connectionState==="connected"?"kuuntelee":"yhdistetty"));n.className="state"+(ok?" ok":"")}paint()}
-function showOwn(){$("idle").hidden=own;$("ownBtn").textContent=own?T("Vapauta radio"):"";$("ownBtn").hidden=!own;$("takeBtn").disabled=false;$("takeBtn").textContent=T(busy?"Ota silti":"Ota radio käyttöön");
-  $("idleTxt").textContent=T(busy?"Toinen radio-ohjelma on käynnissä. Jos otat radion, sen yhteys katkeaa.":"Radio on vapaana. Ota se käyttöön, niin voit kuunnella ja lähettää.")}
+let halted=null,boots=false;
+function showOwn(){$("idle").hidden=own;$("takeBtn").hidden=!!halted;$("ownBtn").textContent=own?T("Vapauta radio"):"";$("ownBtn").hidden=!own;$("takeBtn").disabled=false;$("takeBtn").textContent=T(busy?"Ota silti":"Ota radio käyttöön");
+  $("idleTxt").textContent=T(boots?"Raspberry käynnistyy uudelleen. Sivu palaa itsestään parissa minuutissa.":halted?"Raspberry sammuu. Kun sen vihreä valo ei enää vilku, voit ottaa virtajohdon irti. Takaisin päälle: kytke virta uudelleen.":busy?"Toinen radio-ohjelma on käynnissä. Jos otat radion, sen yhteys katkeaa.":"Radio on vapaana. Ota se käyttöön, niin voit kuunnella ja lähettää.")}
 $("takeBtn").onclick=()=>{$("takeBtn").disabled=true;$("takeBtn").textContent=T("Otetaan…");send("take",0,{force:busy})};
 $("ownBtn").onclick=()=>{if(!tx)send("give")};
 $("hush").onclick=()=>{P.hush=(P.hush+1)%3;keep();send("hush",P.hush);show()};
