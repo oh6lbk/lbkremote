@@ -10,7 +10,7 @@ from . import civ
 
 log = logging.getLogger('selaus')
 
-STOPS = {'freq', 'mode', 'recall', 'store', 'mems', 'split', 'swap', 'msg', 'cw', 'cwkey', 'tone', 'tuner', 'radio', 'setfix', 'give'}
+STOPS = {'freq', 'mode', 'recall', 'store', 'mems', 'split', 'swap', 'msg', 'type', 'cw', 'cwkey', 'tone', 'tuner', 'radio', 'setfix', 'give'}
 SETTLE_S = 0.2          # vastaanotin ja S-mittari asettuvat uudelle taajuudelle
 LISTEN_S = 0.2
 OVER = 26               # näin paljon pohjakohinan yli (noin kaksi S-yksikköä) on asema

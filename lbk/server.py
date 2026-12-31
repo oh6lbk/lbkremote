@@ -143,6 +143,7 @@ class Client:
         self.amp, self.raw = audio.Limiter(1.0, 0.9), 0.0         # tämän laitteen mikrofonin vahvistus ja puheen huippu
         self.bright, self.tint = audio.Bright(), np.zeros(2)         # tämän laitteen mikrofonin kirkkaus ja puheen sävy lokiin
         self.rec, self.hold_at, self.last_pic, self.last_lvl = None, 0.0, 0.0, 0.0
+        self.typed, self.typed_n, self.typed_at = '', 0, 0.0         # kirjoitettu CW: lähettämättä, lähetettyjen määrä
         self.out = collections.deque(maxlen=200)
         self.scope = None
         self.wake = asyncio.Event()
@@ -167,6 +168,7 @@ class Client:
 
 
 LIMITS = {'freq': (30000, 74800000)}
+TYPE_WAIT_S = 2.0               # kirjoitettu CW odottaa näin kauan seuraavaa kirjainta ennen kuin lähetys loppuu
 SPLIT_MAX = 1000000             # SPLIT pois, jos vastaanotto viedään näin kauas: lähetys ei jää vahingossa toiselle bandille
 
 
@@ -431,6 +433,8 @@ class Station:
                 return
         if a == 'msg':
             self.msg_start(c, r, v)
+        elif a == 'type' and isinstance(v, str):
+            self.typing(c, r, v, m.get('n'), m.get('go') is True)
         elif a == 'ptt':
             if v:
                 await self.key(c, r)
@@ -580,11 +584,28 @@ class Station:
         c.hold_at, self.msg_owner = time.monotonic(), c.id
         self.msg_task = asyncio.create_task(self.msg_run(c, r, n, cw))
 
+    def typing(self, c, r, text, n, go):
+        """Kirjoitettu CW. text on sivun vielä lähettämätön teksti ja n sivulle ehtineiden kuittausten määrä:
+        niiden jälkeen lähteneet merkit ovat vielä tekstin alussa."""
+        text = extras.Messages.signs(text[:extras.Messages.TYPED])
+        if go:
+            if self.msg_task or r.keyer.on or r.state.get('mode') not in ('CW', 'CW-R') or not text.strip():
+                return
+            c.typed, c.typed_n = text.lstrip(), 0
+            c.hold_at, self.msg_owner = time.monotonic(), c.id
+            self.msg_task = asyncio.create_task(self.msg_run(c, r, 'type', True))
+        elif self.msg_owner == c.id and type(n) is int and 0 <= n <= c.typed_n:
+            c.typed = text[c.typed_n - n:]
+        c.typed_at = time.monotonic()
+
     async def msg_run(self, c, r, n, cw):
         """Viesti lähtee vain, kun sivu vahvistaa sen koko ajan: verkkokatko katkaisee sen sekunnissa."""
         try:
             self.broadcast({'k': 'msg', 'id': c.id, 'n': n})
-            await (self.msg_cw if cw else self.msg_voice)(c, r, n)
+            if n == 'type':
+                await self.msg_typed(c, r)
+            else:
+                await (self.msg_cw if cw else self.msg_voice)(c, r, n)
         except Exception:
             log.exception('viesti')
         finally:
@@ -599,19 +620,42 @@ class Station:
         return c.id in self.clients and time.monotonic() - c.hold_at < 1
 
     async def msg_cw(self, c, r, n):
+        for i, ch in enumerate(self.msgs.cw[n]):
+            if not await self.msg_room(c, r, i > 0) or not self.msg_char(c, r, ch):
+                return
+        await self.msg_end(c, r)
+
+    async def msg_typed(self, c, r):
+        """Lähettää tekstiä sitä mukaa kuin sitä kirjoitetaan. Loppuu, kun teksti on lähetetty eikä uutta kirjoiteta."""
         started = False
-        for ch in self.msgs.cw[n]:
-            while started and r.keyer.owner == c.id and self.msg_alive(c) and r.cw_end and r.cw_end - time.monotonic() > 0.5:
+        while await self.msg_room(c, r, started):
+            if c.typed:
+                ch, c.typed = c.typed[0], c.typed[1:]
+                if not self.msg_char(c, r, ch):
+                    return
+                c.typed_n += 1
+                started = True
+            elif started and time.monotonic() - c.typed_at < TYPE_WAIT_S:
+                r.cw_keying(c.id, 0.3)
                 await asyncio.sleep(0.03)
-            if not self.msg_alive(c) or started and r.keyer.owner != c.id:
-                return
-            why = r.cw(c.id, ch, 4 if ch == ' ' else civ.cw_dots(extras.Messages.CODES[ch]))
-            if why:
-                c.send({'k': 'err', 't': why})
-                return
-            started = True
-            c.send({'k': 'cw', 't': ch})
-        while started and r.keyer.owner == c.id and self.msg_alive(c):
+            else:
+                break
+        await self.msg_end(c, r)
+
+    async def msg_room(self, c, r, started):
+        """Odottaa, että radiolla on enää puoli sekuntia lähetettävää. False: lähetys on katkennut."""
+        while started and r.keyer.owner == c.id and self.msg_alive(c) and r.cw_end and r.cw_end - time.monotonic() > 0.5:
+            await asyncio.sleep(0.03)
+        return self.msg_alive(c) and (not started or r.keyer.owner == c.id)
+
+    @staticmethod
+    def msg_char(c, r, ch):
+        why = r.cw(c.id, ch, 4 if ch == ' ' else civ.cw_dots(extras.Messages.CODES[ch]))
+        c.send({'k': 'err', 't': why} if why else {'k': 'cw', 't': ch})
+        return not why
+
+    async def msg_end(self, c, r):
+        while r.keyer.owner == c.id and self.msg_alive(c):
             await asyncio.sleep(0.03)
 
     async def msg_voice(self, c, r, n):

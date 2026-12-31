@@ -37,7 +37,7 @@ def write(path, data):
 
 class Messages:
     """Neljä CW-tekstiä ja kolme nauhoitettua puheviestiä."""
-    CW, VOICE, MAX_S = 4, 3, 20
+    CW, VOICE, MAX_S, TYPED = 4, 3, 20, 500
     CODES = {sign: code for code, sign in civ.MORSE.items() if len(sign) == 1}
 
     def __init__(self, home):
@@ -52,8 +52,12 @@ class Messages:
             pass
 
     @classmethod
+    def signs(cls, text):
+        return ''.join(ch for ch in str(text).upper() if ch in cls.CODES or ch == ' ')
+
+    @classmethod
     def clean(cls, text):
-        return ' '.join(''.join(ch for ch in str(text).upper() if ch in cls.CODES or ch == ' ').split())[:80]
+        return ' '.join(cls.signs(text).split())[:80]
 
     def set_cw(self, n, text):
         self.cw[n] = self.clean(text)

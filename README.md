@@ -13,7 +13,8 @@ ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille o
 
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
-- CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu)
+- CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu); lukuikkunan saa suureksi
+- CW:tä voi lähettää myös kirjoittamalla: iso näppäimistö ruudulla, tai tietokoneen näppäimistö
 - SPLIT: kuuntelu ja lähetys eri taajuuksilla
 - Spektri ja vesiputous, myös 3D
 - Taajuus, lähetelajit, bandit, muistit, teho, MIC GAIN, NR, NB, COMP, SQL, viritin, radio päälle ja pois

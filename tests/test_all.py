@@ -489,6 +489,24 @@ class Extras(Page):
         await do('msg', 3); self.assertTrue(await self.until(lambda: self.f.tx)); h.cancel()              # vahvistus loppuu
         self.assertTrue(await self.until(lambda: not self.f.tx, 1.8)); await asyncio.sleep(.5); self.assertFalse(self.f.tx)
 
+    async def test_cw_typed(self):
+        self.f.mode = 3; ws = await self.join(); await self.st.take(); r = self.st.radio
+        self.assertTrue(await self.until(lambda: r.state.get('mode') == 'CW' and r.state.get('wpm'), 6))
+        async def do(a, v=0, **x): await ws.send_json({'a': a, 'v': v, **x})
+        async def holds():
+            while True: await do('mhold'); await asyncio.sleep(.2)
+        acks = lambda: ''.join(x['t'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'cw')
+        await do('type', 'TU', n=0); await asyncio.sleep(.3); self.assertFalse(self.f.tx); self.assertIsNone(self.st.msg_task)     # pelkkä kirjoittaminen ei lähetä
+        h = asyncio.create_task(holds()); await do('type', 'tu ä!', n=0, go=True); self.assertTrue(await self.until(lambda: acks() == 'TU Ä', 6), acks())
+        await asyncio.sleep(1); self.assertTrue(self.f.tx); await do('type', 'KX', n=4); await do('type', 'K', n=4)          # jatkoa kesken lähetyksen ja yksi pois
+        self.assertTrue(await self.until(lambda: self.f.text.startswith('TU ^AAK'), 4), self.f.text)
+        self.assertTrue(await self.until(lambda: not self.f.tx and not self.st.msg_task, 5)); self.assertEqual(acks().replace('X', ''), 'TU ÄK'); self.f.text = ''
+        c = next(iter(self.st.clients.values())); await do('type', 'CQ ' * 20, n=0, go=True); self.assertTrue(await self.until(lambda: c.typed_n > 3 and self.f.tx))
+        k = c.typed_n; await do('type', ('CQ ' * 20)[k - 2:20], n=k - 2); await asyncio.sleep(.15); self.assertEqual('CQ ' * 6 + 'CQ', (acks()[5 + ('X' in acks()):] + c.typed)[:20])      # myöhässä ollut sivu ei kahdenna merkkejä
+        await do('msgstop'); self.assertTrue(await self.until(lambda: not self.f.tx, .6)); await asyncio.sleep(.6); self.assertFalse(self.f.tx); self.assertIsNone(self.st.msg_task)
+        await do('type', 'CQ ' * 20, n=0, go=True); self.assertTrue(await self.until(lambda: self.f.tx)); h.cancel()      # vahvistus loppuu
+        self.assertTrue(await self.until(lambda: not self.f.tx, 1.8)); await asyncio.sleep(.5); self.assertFalse(self.f.tx)
+
     async def test_voice_message(self):
         ws = await self.join(); await self.st.take(); r = self.st.radio; self.assertTrue(await self.until(lambda: r.state.get('mode') == 'LSB'))
         t = audio.tone(0, 48000 * 3, hz=900, level=.5); self.assertFalse(self.st.msgs.set_voice(0, [t[:9600]])); self.assertTrue(self.st.msgs.set_voice(0, [t]))

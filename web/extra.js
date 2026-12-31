@@ -9,7 +9,7 @@ function msgStart(n){if(isCw()&&P.train){toast(T("Harjoittelu on päällä: vies
 let onAir=false;
 function msgStop(){if(playing===null)return false;send("msgstop");msgDone();return true}
 function msgDone(){clearInterval(msgT);playing=null;onAir=false;showMsgs();showTx()}
-function onMsg(m){if(m.id!==my)return;if(m.n===null)msgDone();else onAir=true}
+function onMsg(m){if(m.id!==my)return;if(m.n===null){typeEnd();msgDone()}else onAir=true}
 function recStop(ok){if(recording===null)return;clearTimeout(recT);const n=recording;recording=null;send("recend",ok);if(mic&&!tx)mic.getAudioTracks()[0].enabled=false;$("rx").muted=tx;showMsgs();if(ok)setTimeout(()=>{const a=new Audio("/puhe/"+(n+1)+".wav?"+Date.now());a.volume=Math.min(1,$("rx").volume);a.play().catch(()=>{})},700)}
 function msgEdit(n){if(isCw()){const v=prompt(T("Kirjoita CW-viesti. Tyhjä teksti poistaa sen."),msgs.cw[n]);if(v!==null)send("cwset",n,{t:v});return}
   if(recording!==null){recStop(true);return}
@@ -59,7 +59,7 @@ const onExtra={ver:onVer,msgs:m=>{msgs=m;showMsgs()},msg:onMsg,dx:onDx,log:onLog
 // ---------- CW-lukija: Raspberry kirjoittaa kuullun sähkötyksen tekstinä ----------
 let rdText="";
 function showRead(){const on=P.read!==false;$("rdOn").classList.toggle("on",on);$("rdTxt").hidden=$("rdW").hidden=$("rdClr").hidden=!on}
-onExtra.rd=m=>{const b=$("rdTxt");rdText=(rdText+m.t).replace(/ +/g," ").slice(-400);txt(b,rdText);b.scrollTop=b.scrollHeight;txt($("rdW"),m.w+" WPM")};
+onExtra.rd=m=>{const b=$("rdTxt");rdText=(rdText+m.t).replace(/ +/g," ").slice(-2000);txt(b,rdText);b.scrollTop=b.scrollHeight;txt($("rdW"),m.w+" WPM")};
 $("rdOn").onclick=()=>{P.read=P.read===false;keep();send("read",P.read);showRead()};
 $("rdClr").onclick=()=>{rdText="";txt($("rdTxt"),"");txt($("rdW"),"")};
 showRead();

@@ -41,11 +41,11 @@ function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protoco
     else if(m.k==="cut"){unkey();cwCut();toast(T({swr:"Lähetys lopetettiin: SWR on yli 3. Tarkista antenni.",aika:"Lähetys lopetettiin: 3 minuuttia tuli täyteen.",yhteys:"Lähetys lopetettiin: yhteys katkesi hetkeksi."}[m.why]))}
     else if(m.k==="err"){unkey();cwCut();toast(T(m.t));showOwn()}
     else if(onExtra[m.k])onExtra[m.k](m)
-    else if(m.k==="cw")cwShow(m.t)
+    else if(m.k==="cw"){cwShow(m.t);typeSent(m.t)}
     else if(m.k==="rtc"&&pc)pc.setRemoteDescription({type:"answer",sdp:m.sdp}).then(thin).catch(e=>toast(T("Ääni: ")+e.message))};
   ws.onclose=()=>lost(w)}
 function lost(w){if(w!==ws)return;ws=null;w.onmessage=w.onclose=null;w.close();if(!lostAt)lostAt=heard;
-  unkey(true);cw.stop();msgDone();recStop(false);$("net").textContent=T("yhteys poikki, yritetään uudelleen");$("net").className="state";drop();if(!away)again(Math.min(8000,500*2**retry++))}
+  unkey(true);cw.stop();typeEnd();msgDone();recStop(false);$("net").textContent=T("yhteys poikki, yritetään uudelleen");$("net").className="state";drop();if(!away)again(Math.min(8000,500*2**retry++))}
 // yhteys voi kuolla hiljaa (puhelin nukkui, verkko vaihtui): palvelimelta kuuluu aina jotain 2 sekunnin välein
 const alive=()=>{if(ws&&Date.now()-heard>7000)lost(ws)};setInterval(alive,1000);
 addEventListener("online",alive);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(alive,300)});
@@ -126,15 +126,15 @@ const ready=()=>own&&st.link&&isCw();
 function press(k,on,when){if(on&&msgStop())return;if(on&&!ready())return;if(on)sound();if(on&&raf){cancelAnimationFrame(raf);raf=0}if(on&&k==="1"&&navigator.vibrate)navigator.vibrate(8);$({".":"kDit","-":"kDah","1":"kOne"}[k]).classList.toggle("on",on);k==="1"?cw.straight(on,when):cw.paddle(k,on)}
 for(const [id,k] of [["kDit","."],["kDah","-"],["kOne","1"]]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}press(k,true,e.timeStamp)};for(const n of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(n,e=>b.classList.contains("on")&&press(k,false,e.timeStamp));b.oncontextmenu=e=>e.preventDefault()}
 function cwEnd(){cw.stop();for(const id of ["kDit","kDah","kOne"])$(id).classList.remove("on")}
-{const K={Space:"1",KeyZ:".",KeyX:"-"},ok=e=>K[e.code]&&isCw()&&!(e.target.closest&&e.target.closest("input"));
+{const K={Space:"1",KeyZ:".",KeyX:"-"},ok=e=>K[e.code]&&isCw()&&!typing&&!(e.target.closest&&e.target.closest("input"));
   addEventListener("keydown",e=>{if(ok(e)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(!e.repeat)press(K[e.code],true,e.timeStamp)}});
-  addEventListener("keyup",e=>{const k=K[e.code];if(k&&isCw()){e.preventDefault();press(k,false,e.timeStamp)}});
+  addEventListener("keyup",e=>{const k=K[e.code];if(k&&isCw()&&!typing){e.preventDefault();press(k,false,e.timeStamp)}});
   addEventListener("blur",cwEnd);document.addEventListener("visibilitychange",()=>{if(document.hidden)cwEnd()})}
 $("kNum").onclick=()=>{cwEnd();P.keys={2:3,3:1}[P.keys||2]||2;keep();showCw();toast(T(P.keys===1?"Käsiavain: lyhyt painallus on piste, pitkä viiva":P.keys===3?"Bug: pisteet tulevat itsestään, viiva kestää niin kauan kuin painat":"Iambic: pisteet ja viivat tulevat itsestään"))};
 function wpm(d){const w=Math.max(6,Math.min(48,(st.wpm||20)+d));if(send("wpm",w)){st.wpm=w;showCw()}}
 $("wDn").onclick=()=>wpm(-1);$("wUp").onclick=()=>wpm(1);
 function showCw(){const c=isCw(),one=P.keys===1;if(!c&&keyed)cwEnd();keyed=c;document.querySelector("footer").classList.toggle("cw",c);$("cwRead").hidden=$("cwbar").hidden=$("keys").hidden=$("kNum").hidden=!c;$("ptt").hidden=$("tone").hidden=c;
-  $("kDit").hidden=$("kDah").hidden=one;$("kOne").hidden=!one;$("kNumTxt").textContent=one?"1":"2";$("kNum").lastChild.textContent=T(one?"nappi":P.keys===3?"bug":"nappia");$("wTxt").textContent=(st.wpm||"–")+" WPM"}
+  $("kDit").hidden=$("kDah").hidden=one;$("kOne").hidden=!one;$("kNumTxt").textContent=one?"1":"2";$("kNum").lastChild.textContent=T(one?"nappi":P.keys===3?"bug":"nappia");$("wTxt").textContent=(st.wpm||"–")+" WPM";showType()}
 $("tone").onclick=()=>{if(st.mode!=="FM"){toast(T("1750 Hz toimii vain FM:llä"));return}send("tone")};
 
 // ---------- taajuus ----------

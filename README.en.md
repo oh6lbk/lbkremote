@@ -14,7 +14,8 @@ optional [Android app](#android-app).
 
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW in three ways: iambic (mode A), bug or straight key; the radio's own keyer sends the characters
-- CW reader shows received Morse code as text (experimental)
+- CW reader shows received Morse code as text (experimental), in a small or large window
+- CW can also be sent by typing: large on-screen keyboard, or a computer keyboard
 - SPLIT: listen and transmit on different frequencies
 - Spectrum and waterfall, also in 3D
 - Frequency, modes, bands, memories, power, MIC GAIN, NR, NB, COMP, SQL, tuner, radio on and off
