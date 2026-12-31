@@ -13,15 +13,16 @@ function setupNow(){
     wrong.includes("c_mod")?T("Korjauksen jälkeen radio ottaa puheen puhelimesta. Radion oma mikrofoni toimii taas, kun vaihdat DATA OFF MODin takaisin."):""]};
   return null}
 const MENU=()=>T("Radiosta: MENU → SET → Connectors → CI-V")+"\nCI-V USB Port: Unlink from [REMOTE]\nCI-V USB Baud Rate: 115200";
+const setupLog=s=>send("cwlog","asetukset: "+s+", radio "+[own,st.link,tx].join());
 function showSetup(){let s=setupNow();
-  if(checking&&Date.now()>checking){checking=0;if(!s)told=T(own&&st.link?"Radion asetukset ovat kunnossa":"Ota ensin radio käyttöön")}
+  if(checking&&Date.now()>checking){checking=0;told=s?"":T(own&&st.link?"Radion asetukset ovat kunnossa":"Ota ensin radio käyttöön");setupLog("tulos "+(s?s.id:told))}
   if(s)told="";else if(told)s={id:"told",t:[told]};
   const on=!!s&&s.id!==laterFor&&!tx;$("fix").hidden=!on;if(!s&&own&&st.link)laterFor="";
   txt($("fixNo"),T(told?"Selvä":"Ei nyt"));
   if(on){txt($("fixTxt"),s.t.filter(Boolean).join("\n"));$("fixBtn").hidden=!s.fix}}
 $("fixBtn").onclick=()=>{if(!tx)send("setfix")};
 $("fixNo").onclick=()=>{if(told){told="";showSetup();return}const s=setupNow();laterFor=s?s.id:"";showSetup()};
-$("setupBtn").onclick=()=>{laterFor=told="";send("setup");checking=Date.now()+1500};
+$("setupBtn").onclick=()=>{laterFor="";told=T("Tarkistetaan…");send("setup");checking=Date.now()+1500;showSetup();setupLog("painettu")};
 $("callBtn").onclick=()=>{const v=prompt(T("Kutsumerkki"),$("call").textContent==="LBKREMOTE"?"":$("call").textContent);if(v!==null)send("call",v)};
 onExtra.call=m=>{$("call").textContent=m.call||"LBKREMOTE"};
 setInterval(showSetup,500);
