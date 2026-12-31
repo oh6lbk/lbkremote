@@ -27,7 +27,11 @@ ok=0; for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf -o /dev/null http://127.0.0.1:8
 [ $ok = 1 ] || { echo "Ohjelma ei käynnistynyt / did not start:  journalctl -u lbkremote -n 30"; exit 1; }
 echo "Ohjelma on käynnissä / the program is running."
 if command -v tailscale >/dev/null && tailscale status >/dev/null 2>&1; then
+  echo "Jos alle tulee linkki, avaa se ja salli https. / If a link appears below, open it and allow https."
   sudo tailscale serve --bg --https=8443 http://127.0.0.1:8720
+  a=$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
+  printf '\n%s\n\n    https://%s:8443\n\n' "VALMIS. Avaa puhelimella, jossa Tailscale on päällä / DONE. Open on a phone with Tailscale on:" "$a"
+  if command -v qrencode >/dev/null; then qrencode -t ANSIUTF8 "https://$a:8443"; fi
 else
   echo "Asenna vielä Tailscale ja aja tämä uudelleen / install Tailscale, then run this again: https://tailscale.com/download"
 fi

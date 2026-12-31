@@ -2,7 +2,7 @@
 
 *[In English](README.en.md)*
 
-> **Testiversio 0.9.5.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
+> **Testiversio 0.9.6.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
 > Raspberryllä. Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -33,66 +33,51 @@ varmista silti, että saat radion sammutettua muullakin tavalla.
 
 - Icom IC-7300 (muita malleja ei ole kokeiltu) ja USB-kaapelin
 - Raspberry Pi 4 tai uudemman ja siihen Raspberry Pi OS:n (Debian 13)
-- [Tailscale](https://tailscale.com/download)-tunnuksen: Tailscale Raspberryyn ja puhelimeen samalla tunnuksella
-
-## Radion asetukset
-
-Radiossa MENU → SET → Connectors:
-
-| Asetus | Arvo |
-|---|---|
-| CI-V USB Port | Unlink from [REMOTE] |
-| CI-V USB Baud Rate | 115200 |
-| CI-V Address | 94h |
-| USB SEND ja USB Keying (CW, RTTY) | OFF |
-| ACC/USB Output Select | AF |
-| DATA OFF MOD | USB |
-
-**USB SEND ja USB Keying pitää olla OFF**, muuten radio voi alkaa lähettää, kun kaapeli kytketään tai Raspberry käynnistyy.
+- [Tailscale](https://tailscale.com)-tunnuksen. Sen voi tehdä asennuksen aikana
 
 ## Asennus
 
-Jos et ole ennen käyttänyt Raspberryä, tee ensin kohta [Aloittelijalle](#aloittelijalle).
+Komennot kirjoitetaan Raspberryn komentoriville. Jos et ole ennen käyttänyt Raspberryä, tee ensin [muistikortti ja yhteys](#muistikortti-ja-yhteys-raspberryyn).
 
-1. Asenna [Tailscale](https://tailscale.com/download) Raspberryyn ja puhelimeen ja kirjaudu molemmissa samalla tunnuksella.
-2. Aja Raspberryn komentorivillä tavallisena käyttäjänä:
-
-```sh
-sudo apt install -y git
-git clone https://github.com/oh6lbk/lbkremote.git ~/lbkremote-lataus
-cd ~/lbkremote-lataus
-sh asennus/asenna.sh
-```
-
-Ensimmäisellä kerralla Tailscale voi näyttää linkin, josta https-osoite pitää sallia. Avaa se ja aja viimeinen komento uudelleen.
-
-Asennus näyttää lopuksi osoitteen, joka on muotoa `https://raspberryn-nimi.verkkosi.ts.net:8443`.
-Avaa se puhelimella ja **valitse PIN heti**: ensimmäinen avaaja valitsee sen. Paina sitten *Ota radio käyttöön*
-ja *Kuuntele* ja salli mikrofoni. Sopiva MIC GAIN on noin 50–60; ALC ei saa mennä yli.
-
-Ohjelma ei päivity itsestään, mutta kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`). Päivitys: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Asetukset ja PIN säilyvät.
-
-## Aloittelijalle
-
-Varaa rauhallinen hetki ja pyydä tarvittaessa avuksi joku, joka on käyttänyt Raspberryä. Näitä vaiheita ei ole vielä kokeiltu alusta loppuun
-tyhjällä kortilla, joten kerro, jos jokin kohta ei täsmää. **Älä kytke radiota vielä.**
-
-1. **Muistikortti.** Kortilta häviää kaikki vanha. Asenna tietokoneeseen [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Valitse siinä Raspberryn malli,
-   Raspberry Pi OS (64-bit, Debian 13) ja muistikortti. Anna mukautuskohdassa laitteen nimi (esim. `radio`), käyttäjätunnus, salasana
-   ja Wi-Fi ja ota SSH käyttöön. Kirjoita tunnus ja salasana muistiin.
-2. **Käynnistys.** Laita kortti Raspberryyn, kytke virta ja odota muutama minuutti.
-3. **Komentorivi.** Avaa Windowsissa *PowerShell* (Macissa *Pääte*) ja kirjoita `ssh tunnus@radio.local`, omalla tunnuksellasi ja laitteen nimellä.
-   Vastaa kysymykseen `yes` ja anna salasana. Salasana ei näy, kun kirjoitat sitä. Seuraavat komennot kirjoitetaan tähän samaan ikkunaan.
-4. **Tailscale Raspberryyn.** Aja komennot yksi kerrallaan. Jälkimmäinen näyttää linkin: avaa se ja kirjaudu.
+1. **Aja tämä yksi komento.** Se asentaa kaiken, myös Tailscalen. Kun ruutuun tulee koodi tai linkki, avaa se puhelimella ja kirjaudu.
 
    ```sh
-   curl -fsSL https://tailscale.com/install.sh | sh
-   sudo tailscale up
+   curl -fsSL https://raw.githubusercontent.com/oh6lbk/lbkremote/main/asennus/aloita.sh | sh
    ```
 
-5. **Tailscale puhelimeen.** Asenna se sovelluskaupasta, kirjaudu samalla tunnuksella ja kytke päälle.
-6. **Radio.** Tee ensin [radion asetukset](#radion-asetukset) ja kytke vasta sitten USB-kaapeli.
-7. **Ohjelma.** Aja kohdan [Asennus](#asennus) komennot yksi rivi kerrallaan. Lopuksi näkyy osoite, jonka avaat puhelimella.
+2. **Puhelin:** asenna Tailscale sovelluskaupasta, kirjaudu **samalla tunnuksella** ja kytke se päälle.
+3. **Lue asennuksen lopuksi näkyvä koodi** puhelimen kameralla tai kirjoita osoite selaimeen. **Valitse PIN heti**: ensimmäinen avaaja valitsee sen.
+4. **Kytke radion USB-kaapeli** ja virta ja paina sivulla *Ota radio käyttöön*. Sivu kertoo, jos jotain puuttuu, ja [korjaa radion asetukset](#radion-asetukset) luvallasi.
+5. Paina *Kuuntele* ja salli mikrofoni. Sopiva MIC GAIN on noin 50–60; ALC ei saa mennä yli.
+
+**Päivitys** on sama komento uudelleen. Asetukset ja PIN säilyvät. Ohjelma kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`).
+
+Asennuskomentoa ei ole vielä kokeiltu tyhjällä kortilla. Kerro, jos jokin kohta ei täsmää.
+
+## Muistikortti ja yhteys Raspberryyn
+
+1. Kortilta häviää kaikki vanha. Asenna tietokoneeseen [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Valitse siinä Raspberryn malli,
+   Raspberry Pi OS (64-bit, Debian 13) ja muistikortti. Anna mukautuskohdassa laitteen nimi (esim. `radio`), käyttäjätunnus, salasana
+   ja Wi-Fi ja ota SSH käyttöön. Kirjoita tunnus ja salasana muistiin.
+2. Laita kortti Raspberryyn, kytke virta ja odota muutama minuutti.
+3. Avaa Windowsissa *PowerShell* (Macissa *Pääte*) ja kirjoita `ssh tunnus@radio.local`, omalla tunnuksellasi ja laitteen nimellä.
+   Vastaa kysymykseen `yes` ja anna salasana. Se ei näy, kun kirjoitat sitä. Tähän ikkunaan kirjoitetaan myös asennuskomento.
+
+## Radion asetukset
+
+Ohjelma tarkistaa nämä, kun otat radion käyttöön (tai *Säädöt* → *Tarkista radion asetukset*), ja korjaa ne, kun painat *Korjaa radion asetukset*.
+
+| Asetus (MENU → SET → Connectors) | Arvo | Kuka vaihtaa |
+|---|---|---|
+| CI-V USB Port | Unlink from [REMOTE] | **sinä, radiosta** |
+| CI-V USB Baud Rate | 115200 | **sinä, radiosta** |
+| CI-V Address | 94h (tehdasasetus) | sinä, jos olet muuttanut sitä |
+| USB SEND ja USB Keying (CW, RTTY) | OFF | ohjelma |
+| ACC/USB Output Select | AF | ohjelma |
+| DATA OFF MOD | USB | ohjelma |
+
+Kun DATA OFF MOD on USB, radion oma mikrofoni ei toimi. Palauta se radion valikosta (MIC,ACC), kun käytät radiota paikan päällä.
+**USB SEND ja USB Keying pitää olla OFF**, muuten radio voi alkaa lähettää, kun kaapeli kytketään tai Raspberry käynnistyy.
 
 ## Android-sovellus
 
@@ -119,9 +104,9 @@ Sovellusta on kokeiltu vasta yhdellä puhelimella (OnePlus). Kokeile lähetystä
 
 ## Asetukset ja viat
 
-Kutsumerkin, sarjaportin, äänikortin ja CI-V-osoitteen voi vaihtaa tiedostossa `~/.config/lbkremote/asetukset.ini`.
+Kutsumerkin voi vaihtaa sivulla: *Säädöt* → *Kutsumerkki*. Sarjaportin, äänikortin ja CI-V-osoitteen voi vaihtaa tiedostossa `~/.config/lbkremote/asetukset.ini`, mutta yleensä niihin ei tarvitse koskea.
 
-- *Radio ei vastaa*: tarkista kaapeli ja CI-V-asetukset. Muu radio-ohjelma ei saa käyttää samaa porttia.
+- *Radio ei vastaa*: sivu kertoo, onko vika kaapelissa vai nopeudessa. Muu radio-ohjelma ei saa käyttää samaa porttia.
 - *Ääni on hiljainen*: nosta **Säädöt → RX-ääni** yli sadan tai suurenna radion asetusta ACC/USB AF Output Level.
 - *Ääni ei kuulu*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` näyttää äänikortit.
 - *Loki*: `journalctl -u lbkremote -n 50`

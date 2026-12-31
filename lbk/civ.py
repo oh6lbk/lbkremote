@@ -164,6 +164,19 @@ def set_wpm(w):
     return frame(0x14, 0x0C, *bcd(round((max(6, min(48, w)) - 6) * 255 / 42)))
 
 
+# Radion Connectors-valikon asetukset, joita etäkäyttö tarvitsee: nimi -> (numero valikkokomennossa 1A 05, oikea arvo).
+# CI-V USB Portin voi vain lukea, ja kaapelin nopeuden voi vaihtaa vain radiosta.
+SETUP = {'c_out': (59, 0), 'c_mod': (66, 3), 'c_port': (74, 1), 'c_use': (76, 0), 'c_send': (78, 0), 'c_cw': (79, 0),
+         'c_rtty': (80, 0)}
+_SETUP_NAME = {v[0]: k for k, v in SETUP.items()}
+SETUP_READ = [frame(0x1A, 0x05, *bcd(n)) for n, _ in SETUP.values()]
+
+
+def setup_fix(state):
+    """Komennot, jotka korjaavat väärät asetukset. Vain radion ilmoittama väärä arvo korjataan."""
+    return [frame(0x1A, 0x05, *bcd(n), v) for k, (n, v) in SETUP.items() if k != 'c_port' and state.get(k, v) != v]
+
+
 class Splitter:
     """Kokoaa tavuvirrasta radion lähettämät kehykset."""
 
@@ -211,6 +224,8 @@ def decode(msg):
             return {_SWITCH_NAME[d[0]]: d[1] == 1}
         if cmd == 0x1A and len(d) >= 2 and d[0] == 0x06:
             return {'data': d[1] == 1}
+        if cmd == 0x1A and len(d) == 4 and d[0] == 0x05 and from_bcd(d[1:3]) in _SETUP_NAME:
+            return {_SETUP_NAME[from_bcd(d[1:3])]: from_bcd(d[3:])}
         if cmd == 0x11 and len(d) == 1:
             return {'att': d[0] == 0x20}
         if cmd == 0x16 and len(d) == 2 and d[0] == 0x02 and d[1] <= 2:

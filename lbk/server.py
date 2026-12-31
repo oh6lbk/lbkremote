@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import secrets
 import struct
 import time
@@ -19,7 +20,7 @@ from aiortc.mediastreams import MediaStreamError
 
 from . import audio, civ, decode, extras
 from .radio import Radio
-from .settings import S
+from .settings import S, save
 
 log = logging.getLogger('palvelin')
 WEB = pathlib.Path(__file__).parent.parent / 'web'
@@ -257,6 +258,8 @@ class Station:
         else:
             if 'link' in d and not d['link']:
                 asyncio.ensure_future(self.playback.stop())
+            if any(k in d for k in civ.SETUP) or d.get('why'):
+                log.info('radion asetukset: %s', d)
             self.broadcast({'k': 'st', 'd': d})
 
     def _quiet(self):
@@ -355,6 +358,14 @@ class Station:
             log.info('sivu %s palasi: tauko %s s, %s', c.id, int(v) if isinstance(v, (int, float)) else '?',
                      ', '.join(k for k in ('hidden', 'listening', 'loaded', 'discarded') if m.get(k)) or 'näkyvissä')
             return
+        if a == 'call' and isinstance(v, str):
+            v = v.strip().upper()
+            if not re.fullmatch('[A-Z0-9/]{0,12}', v):
+                c.send({'k': 'err', 't': 'Kutsumerkki ei kelpaa'})
+                return
+            await asyncio.to_thread(save, 'callsign', v)
+            self.broadcast({'k': 'call', 'call': v})
+            return
         r = self.radio
         if not r:
             return
@@ -440,6 +451,8 @@ class Station:
             else:
                 r.off = True
                 r.send(civ.POWER_OFF)
+        elif a in ('setup', 'setfix') and not r.keyer.on:
+            r.send(*(civ.setup_fix(r.state) if a == 'setfix' else ()), *civ.SETUP_READ)
         elif a == 'mems':
             r.send(*(civ.frame(0x1A, 0x00, *civ.bcd(ch)) for ch in range(1, 100)))
         elif a == 'recall' and isinstance(v, int) and 1 <= v <= 99 and not r.keyer.on:

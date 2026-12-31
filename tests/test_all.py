@@ -3,8 +3,10 @@ import json
 import os
 import sys
 import tempfile
+import termios
 import time
 import unittest
+from unittest import mock
 
 import numpy as np
 from aiohttp import ClientSession, WSMsgType, web
@@ -67,6 +69,14 @@ class Settings(unittest.TestCase):
         d = settings.load(path); self.assertEqual((d['callsign'], d['civ_address']), ('OH0XYZ', 0x7A)); self.assertTrue(d['audio_card'].startswith('usb-Burr'))
         with open(path, 'w') as f: f.write('[lbkremote]\nciv_address = kissa\n')
         with self.assertRaises(SystemExit): settings.load(path)
+
+    def test_save_keeps_the_rest(self):
+        path, old = tempfile.mktemp(), settings.S['callsign']
+        with open(os.path.join(os.path.dirname(__file__), '../asennus/asetukset.ini')) as f: text = f.read()
+        with open(path, 'w') as f: f.write(text)
+        settings.save('callsign', 'OH0XYZ', path); self.assertEqual((settings.load(path)['callsign'], settings.S['callsign']), ('OH0XYZ', 'OH0XYZ'))
+        with open(path) as f: self.assertEqual(f.read(), text.replace('callsign =', 'callsign = OH0XYZ'))
+        settings.save('callsign', old, path); os.remove(path); settings.save('callsign', old, path); self.assertEqual(settings.load(path)['callsign'], old)
 
     def test_who_uses_other_program(self):
         own = '0 0 127.0.0.1:8712 127.0.0.1:40000 users:(("ohjelma",pid=1,fd=9))'
@@ -162,6 +172,17 @@ class RadioThread(unittest.TestCase):
         self.r.send(*(civ.frame(0x1A, 0, *civ.bcd(c)) for c in range(1, 100)))
         self.assertTrue(wait(lambda: len(self.r.mem) == 99, 6))
         self.r.press('a'); self.assertTrue(wait(lambda: self.f.tx, 0.2))
+
+    def test_tells_why_radio_is_silent(self):
+        self.r.stop(); self.f.speed = termios.B19200; seen = []
+        with mock.patch.object(radio, 'SILENT_S', 2):
+            r = radio.Radio(lambda d: seen.append(d.get('why')), lambda *a: None, self.ev.append, self.f.open); r.start()
+            self.assertTrue(wait(lambda: r.state['why'] == 'speed', 6)); self.assertEqual(r.press('a'), 'Radio ei vastaa'); self.assertFalse(self.f.tx)
+            self.f.speed = termios.B115200; self.assertTrue(wait(lambda: r.state['link'] and r.state['why'] == '', 6)); r.stop()
+            self.f.mute = True; r = radio.Radio(lambda d: None, lambda *a: None, self.ev.append, self.f.open); r.start()
+            self.assertTrue(wait(lambda: r.state['why'] == 'silent', 8)); r.stop()
+        def gone(): raise FileNotFoundError
+        r = radio.Radio(lambda d: None, lambda *a: None, self.ev.append, gone); r.start(); self.assertTrue(wait(lambda: r.state['why'] == 'cable')); r.stop()
 
     def test_link_lost_refuses_ptt(self):
         self.f.mute = True; self.assertTrue(wait(lambda: not self.r.state['link'], 4)); self.assertEqual(self.r.press('a'), 'Radio ei vastaa')
@@ -405,6 +426,19 @@ class Extras(Page):
         self.assertTrue(await self.until(lambda: (self.f.fil, self.f.mode, self.f.att, self.f.amp, self.f.agc, self.f.switches[0x41], self.f.rit.hex(), self.f.rit_on) == (3, 0, 0x20, 0, 1, 1, '200101', 1)))
         self.assertTrue(await self.until(lambda: r.state['width'] == 22)); await do('front', 'amp2'); await do('rit', False); await do('rit', 99999)
         self.assertTrue(await self.until(lambda: (self.f.att, self.f.amp, self.f.rit_on) == (0, 2, 0))); await asyncio.sleep(.3); self.assertEqual(r.state['rit'], -120)
+
+    async def test_radio_settings_are_checked_and_fixed(self):
+        self.f.cfg.update({66: 2, 78: 2, 74: 0}); ws = await self.join(); await self.st.take(); r = self.st.radio
+        self.assertTrue(await self.until(lambda: [r.state.get(k) for k in civ.SETUP] == [0, 2, 0, 0, 2, 0, 0], 8))
+        self.assertEqual((self.f.cfg[66], self.f.cfg[78]), (2, 2)); await ws.send_json({'a': 'setfix'})            # vasta käyttäjän luvalla
+        self.assertTrue(await self.until(lambda: (self.f.cfg[66], self.f.cfg[78], r.state['c_mod'], r.state['c_send']) == (3, 0, 3, 0)))
+        writes = [m for _, m in self.f.log if m[:2] == b'\x1a\x05' and len(m) == 5]; self.assertEqual([m.hex() for m in writes], ['1a05006603', '1a05007800'])
+
+    async def test_callsign_from_page(self):
+        ws = await self.join(); calls = lambda: [x['call'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'call']
+        with mock.patch.object(settings, 'PATH', tempfile.mktemp()), mock.patch.dict(settings.S):
+            await ws.send_json({'a': 'call', 'v': 'oh0xyz'}); self.assertTrue(await self.until(lambda: calls() == ['OH0XYZ'])); self.assertEqual(settings.load(settings.PATH)['callsign'], 'OH0XYZ')
+            await ws.send_json({'a': 'call', 'v': 'x\nserial_port = /x'}); await asyncio.sleep(.2); self.assertEqual((len(calls()), settings.S['callsign']), (1, 'OH0XYZ'))
 
     async def test_cw_reader(self):
         self.f.mode = 3; self.st.capture.cmd = sim.play_from(sim.morse('CQ DE OH6LBK K', 25)); ws = await self.join(); await self.st.take()

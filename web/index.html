@@ -52,7 +52,7 @@
     <div class="chips wrap" id="bands"></div>
   </section>
   <section class="panel" id="p-set"><div class="lv"><span>RX-ääni</span><input id="vol" type="range" min="0" max="200" step="5" aria-label="Kuuntelun äänenvoimakkuus"><b id="volTxt"></b></div><div class="lv"><button id="micBtn">Mikrofoni</button><input id="mgain" type="range" min="0" max="30" step="3" aria-label="Puheen vahvistus"><b id="mgainTxt"></b></div><div class="chips wrap"><button id="voiceBtn">Mikrofoni kuten puhelussa</button></div><div id="micTxt"></div><div id="rxset"><button id="filBtn"><small>Suodatin</small><b></b></button><button id="frontBtn"><small>Etuaste</small><b></b></button><button id="notchBtn"><small>Notch</small><b></b></button><button id="agcBtn"><small>AGC</small><b></b></button></div><div class="chips wrap"><button id="cleanBtn">Kohinanpoisto</button><button id="saveBtn">Säästötila</button></div><div id="levels"></div><div class="chips wrap"><button id="hush"></button></div>
-    <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="style"></button><button id="lang"></button><button id="logout">Kirjaudu ulos</button></div>
+    <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="style"></button><button id="lang"></button><button id="setupBtn">Tarkista radion asetukset</button><button id="callBtn">Kutsumerkki</button><button id="logout">Kirjaudu ulos</button></div>
     <div class="chips wrap" id="appSet" hidden><button id="volPtt"></button><button id="appAddr">Vaihda osoite</button></div>
     <div class="chips wrap"><button id="btSpp">Bluetooth-PTT</button><button id="btBle">Bluetooth-PTT (BLE)</button></div><button id="btHunt" class="chip" hidden>Etsi painike</button><p id="btWay" class="none"></p><div id="btTxt"></div>
     <div id="ver"><span id="verTxt"></span><div id="verNew" hidden><b id="verHead"></b><p>Aja Raspberryn komentorivillä. Asetukset ja PIN säilyvät.</p><code>cd ~/lbkremote-lataus &amp;&amp; git pull &amp;&amp; sh asennus/asenna.sh</code><p><a href="https://github.com/oh6lbk/lbkremote/releases" target="_blank" rel="noopener noreferrer">Mitä uutta</a></p></div></div>
@@ -62,6 +62,7 @@
   <section class="panel" id="p-log"><form id="qForm" autocomplete="off"><label class="wide"><span>Kutsu</span><input id="qCall" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" required></label><label><span>Annettu</span><input id="qSent" maxlength="8" inputmode="numeric"></label><label><span>Saatu</span><input id="qGot" maxlength="8" inputmode="numeric"></label><label class="wide"><span>Huomautus</span><input id="qNote" maxlength="80"></label><button class="main">Tallenna</button></form><p id="qInfo" class="none" role="status"></p><div class="head"><span id="logN"></span><a id="adif" class="chip" href="/loki.adi" download>Lataa ADIF</a></div><div id="logs"></div></section>
   <section class="panel" id="p-met"><div id="meters"></div></section>
 
+  <div id="fix" hidden><p id="fixTxt"></p><div class="chips"><button id="fixBtn" class="main">Korjaa radion asetukset</button><button id="fixNo">Ei nyt</button></div></div>
   <footer>
     <div id="cwRead" hidden><button id="rdOn">CW-lukija</button><output id="rdTxt" class="notranslate" translate="no" aria-label="Luettu sähkötys"></output><b id="rdW"></b><button id="rdClr" aria-label="Tyhjennä teksti">×</button></div>
     <div id="cwbar" hidden><output id="cwOut" aria-label="Lähetetyt merkit"></output><button id="wDn" aria-label="Hitaammin">−</button><b id="wTxt">–</b><button id="wUp" aria-label="Nopeammin">+</button></div>
@@ -79,6 +80,7 @@
 <script src="/en.js"></script>
 <script src="/app.js"></script>
 <script src="/extra.js"></script>
+<script src="/setup.js"></script>
 <script src="/mic.js"></script>
 <script src="/appkit.js"></script>
 <script src="/keep.js"></script>

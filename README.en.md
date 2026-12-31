@@ -2,7 +2,7 @@
 
 *[Suomeksi](README.md)*
 
-> **Test version 0.9.5.** The program has been tried with only one IC-7300, and the installation has not yet been tried
+> **Test version 0.9.6.** The program has been tried with only one IC-7300, and the installation has not yet been tried
 > on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -38,66 +38,51 @@ There is no warranty. Transmission ends by itself if the connection is lost (1 s
 
 - Icom IC-7300 (other models have not been tried) and a USB cable
 - Raspberry Pi 4 or newer with Raspberry Pi OS (Debian 13)
-- A [Tailscale](https://tailscale.com/download) account, with Tailscale on the Raspberry Pi and the phone
-
-## Radio settings
-
-On the radio, MENU → SET → Connectors:
-
-| Setting | Value |
-|---|---|
-| CI-V USB Port | Unlink from [REMOTE] |
-| CI-V USB Baud Rate | 115200 |
-| CI-V Address | 94h |
-| USB SEND and USB Keying (CW, RTTY) | OFF |
-| ACC/USB Output Select | AF |
-| DATA OFF MOD | USB |
-
-**USB SEND and USB Keying must be OFF**, otherwise the radio may start transmitting when the cable is connected or the Raspberry Pi starts.
+- A [Tailscale](https://tailscale.com) account. You can make it during the installation
 
 ## Installing
 
-If you have never used a Raspberry Pi, do the steps [For beginners](#for-beginners) first.
+The commands are typed on the command line of the Raspberry Pi. If you have never used one, first make the [memory card and connection](#memory-card-and-connection).
 
-1. Install [Tailscale](https://tailscale.com/download) on the Raspberry Pi and the phone, and log in to the same account on both.
-2. On the command line of the Raspberry Pi, as a normal user:
-
-```sh
-sudo apt install -y git
-git clone https://github.com/oh6lbk/lbkremote.git ~/lbkremote-lataus
-cd ~/lbkremote-lataus
-sh asennus/asenna.sh
-```
-
-The first time, Tailscale may show a link for allowing the https address. Open it and run the last command again.
-
-At the end it shows the address, like `https://raspberry-name.your-net.ts.net:8443`. Open it on the phone and
-**choose a PIN at once** (6–12 digits): the first visitor chooses it. Then press *Take the radio*
-and *Listen*, and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
-
-The program does not update itself, but the *Set* tab tells when there is a new version (off: `update_check = no`). To update: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Settings and PIN are kept.
-
-## For beginners
-
-Take your time, and ask someone who has used a Raspberry Pi for help if needed. These steps have not yet been tried from start to finish
-with an empty card, so please tell if something does not match. **Do not connect the radio yet.**
-
-1. **Memory card.** Everything on the card is erased. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on a computer. Choose the Raspberry Pi model,
-   Raspberry Pi OS (64-bit, Debian 13) and the memory card. In the customisation, set the device name (such as `radio`), a user name, a password
-   and the Wi-Fi, and turn SSH on. Write down the user name and password.
-2. **Start.** Put the card in the Raspberry Pi, connect the power and wait a few minutes.
-3. **Command line.** Open *PowerShell* on Windows (*Terminal* on a Mac) and type `ssh user@radio.local`, with your own user name and device name.
-   Answer `yes` and give the password. It does not show while you type. The next commands go in this same window.
-4. **Tailscale on the Raspberry Pi.** Run the commands one at a time. The second one shows a link: open it and log in.
+1. **Run this one command.** It installs everything, including Tailscale. When a code or link appears, open it with the phone and log in.
 
    ```sh
-   curl -fsSL https://tailscale.com/install.sh | sh
-   sudo tailscale up
+   curl -fsSL https://raw.githubusercontent.com/oh6lbk/lbkremote/main/asennus/aloita.sh | sh
    ```
 
-5. **Tailscale on the phone.** Install it from the app store, log in to the same account and turn it on.
-6. **Radio.** Make the [radio settings](#radio-settings) first, and only then connect the USB cable.
-7. **The program.** Run the commands under [Installing](#installing) one line at a time. At the end you see the address to open on the phone.
+2. **Phone:** install Tailscale from the app store, log in to the **same account** and turn it on.
+3. **Scan the code shown at the end** with the phone's camera, or type the address in the browser. **Choose a PIN at once** (6–12 digits): the first visitor chooses it.
+4. **Connect the USB cable of the radio**, switch the radio on and press *Take the radio*. The page tells if something is missing, and [corrects the radio settings](#radio-settings) with your permission.
+5. Press *Listen* and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
+
+**To update**, run the same command again. Settings and PIN are kept. The *Set* tab tells when there is a new version (off: `update_check = no`).
+
+The command has not yet been tried with an empty card. Please tell if something does not match.
+
+## Memory card and connection
+
+1. Everything on the card is erased. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on a computer. Choose the Raspberry Pi model,
+   Raspberry Pi OS (64-bit, Debian 13) and the memory card. In the customisation, set the device name (such as `radio`), a user name, a password
+   and the Wi-Fi, and turn SSH on. Write down the user name and password.
+2. Put the card in the Raspberry Pi, connect the power and wait a few minutes.
+3. Open *PowerShell* on Windows (*Terminal* on a Mac) and type `ssh user@radio.local`, with your own user name and device name.
+   Answer `yes` and give the password. It does not show while you type. The installing command goes in this same window.
+
+## Radio settings
+
+The program checks these when you take the radio (or *Set* → *Check the radio settings*) and corrects them when you press *Correct the radio settings*.
+
+| Setting (MENU → SET → Connectors) | Value | Changed by |
+|---|---|---|
+| CI-V USB Port | Unlink from [REMOTE] | **you, on the radio** |
+| CI-V USB Baud Rate | 115200 | **you, on the radio** |
+| CI-V Address | 94h (factory setting) | you, if you have changed it |
+| USB SEND and USB Keying (CW, RTTY) | OFF | the program |
+| ACC/USB Output Select | AF | the program |
+| DATA OFF MOD | USB | the program |
+
+While DATA OFF MOD is USB, the radio's own microphone does not work. Change it back on the radio (MIC,ACC) when you operate at the radio.
+**USB SEND and USB Keying must be OFF**, otherwise the radio may start transmitting when the cable is connected or the Raspberry Pi starts.
 
 ## Android app
 
@@ -124,9 +109,9 @@ The app has been tried on only one phone (OnePlus). Try transmitting with low po
 
 ## Settings and problems
 
-Callsign, serial port, sound card and CI-V address can be changed in `~/.config/lbkremote/asetukset.ini`.
+Change the callsign on the page: *Set* → *Callsign*. The serial port, sound card and CI-V address can be changed in `~/.config/lbkremote/asetukset.ini`, but this is seldom needed.
 
-- *Radio ei vastaa* (no answer from the radio): check the cable and the CI-V settings. No other program may use the same port.
+- *Radio ei vastaa* (no answer from the radio): the page tells whether the cable or its speed is wrong. No other program may use the same port.
 - *Sound is weak*: raise **Set → RX audio** above 100, or increase ACC/USB AF Output Level on the radio.
 - *No sound*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` lists the sound cards.
 - *Log*: `journalctl -u lbkremote -n 50`

@@ -3,8 +3,8 @@
 cd "$(dirname "$0")/.." || exit 1
 d=$(mktemp -d); bad=0
 for c in Civ Settings Keyer RadioThread Sound Flow Pins Closing EndToEnd Extras; do
-  # EndToEnd mittaa ääntä oikeassa ajassa: se odottaa, että raskas laskenta (Sound) on ohi
-  (if [ $c = EndToEnd ]; then until [ -e "$d/Sound.rc" ]; do sleep .2; done; fi
+  # EndToEnd ja Flow mittaavat ääntä oikeassa ajassa: ne odottavat, että raskas laskenta (Sound) on ohi
+  (if [ $c = EndToEnd ] || [ $c = Flow ]; then until [ -e "$d/Sound.rc" ]; do sleep .2; done; fi
    timeout 100 python3 -m unittest tests.test_all.$c > "$d/$c" 2>&1; echo $? > "$d/$c.rc") &
 done
 wait

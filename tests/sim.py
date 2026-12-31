@@ -4,11 +4,12 @@ import os
 import random
 import struct
 import sys
+import termios
 import threading
 import time
 import tty
 
-from lbk import civ
+from lbk import civ, settings
 
 
 class FakeRadio(threading.Thread):
@@ -27,13 +28,18 @@ class FakeRadio(threading.Thread):
         self.split, self.other, self.sent_on = False, (7100000, 0), None
         self.wpm, self.text, self.stopped = 85, '', 0
         self.log, self.mem, self.memch = [], {1: (145500000, 5, b'OH6 TOISTIN'[:10])}, 1
+        self.cfg = {n: v for n, v in civ.SETUP.values()}; self.speed = None      # speed: radion oma nopeus, None = mikä tahansa
         self.start()
 
     def open(self):
-        return os.open(self.slave_name, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        fd = os.open(self.slave_name, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        a = termios.tcgetattr(fd); a[4] = a[5] = termios.B115200; termios.tcsetattr(fd, termios.TCSANOW, a); termios.tcflush(fd, termios.TCIOFLUSH)      # kuten open_serial
+        return fd
+
+    def wrong_speed(self): return self.speed is not None and termios.tcgetattr(self.keep)[4] != self.speed
 
     def say(self, *d):
-        if not self.mute:
+        if not self.mute and not self.wrong_speed():
             os.write(self.master, bytes((0xFE, 0xFE, civ.PC, civ.RADIO, *d, 0xFD)))
 
     def run(self):
@@ -50,6 +56,7 @@ class FakeRadio(threading.Thread):
                 self.picture()
 
     def got(self, m):
+        if self.wrong_speed() or not m: return
         c, d = m[0], m[1:]
         if len(self.log) < 5000:
             self.log.append((time.monotonic(), m))
@@ -97,6 +104,10 @@ class FakeRadio(threading.Thread):
         elif c == 0x1A and d[:1] == b'\x06':
             if len(d) == 1: self.say(0x1A, 6, self.data, 1)
             else: self.data = d[1]; self.say(0xFB)
+        elif c == 0x1A and d[:1] == b'\x05':
+            n = civ.from_bcd(d[1:3])
+            if len(d) == 3: self.say(0x1A, 5, *d[1:3], self.cfg[n])
+            else: self.cfg[n] = d[3]; self.say(0xFB)
         elif c == 0x1A and d[:1] == b'\x00':
             ch = civ.from_bcd(d[1:3]); e = self.mem.get(ch)
             self.say(0x1A, 0, *d[1:3], *([0xFF] if not e else [0, *civ.bcd_le(e[0]), e[1], 1, *([0] * 21), *e[2].ljust(10)]))
@@ -188,7 +199,10 @@ if __name__ == '__main__':      # python3 -m tests.sim : sivun kokeilu osoittees
     logging.getLogger('aiohttp.access').setLevel(logging.WARNING)
     f = FakeRadio()
     home = tempfile.mkdtemp()
+    settings.PATH = home + '/asetukset.ini'
     rec = REC
+    if 'uusi' in sys.argv: f.cfg.update({66: 2, 78: 2})        # radio tehdasasetuksilla
+    if 'hidas' in sys.argv: f.speed = termios.B19200
     if 'cw' in sys.argv:
         f.mode, rec = 3, play_from(morse('CQ CQ DE OH6LBK OH6LBK PSE K', 20, 5))
     serve(Station(FakeServices(), f.open, rec, play_to('/dev/null'), home=home), Pin(home + '/c.json'), int(sys.argv[1]) if len(sys.argv) > 1 else 8721)

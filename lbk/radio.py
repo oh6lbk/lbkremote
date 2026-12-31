@@ -26,6 +26,8 @@ SWR_MIN_PO = 12     # SWR-lukema on luotettava vasta, kun tehoa lähtee
 ANSWER_S = 0.12     # radion vastausta odotetaan enintään näin kauan ennen seuraavaa komentoa
 CW_LEAD_S = 0.2     # radio vaihtuu ensin lähetykselle; muuten ensimmäinen piste venyy pitkäksi
 CW_HANG_S = 0.2     # lähetys jatkuu näin kauan viimeisen CW-merkin jälkeen, ellei avainta paineta
+SILENT_S = 8        # radio on tämän verran hiljaa: portti avataan uudelleen
+SPEEDS = (termios.B19200, termios.B9600, termios.B57600, termios.B38400, termios.B4800)
 LATE_S = 0.6        # käyttäjän juuri muuttamaa arvoa ei korvata vanhalla vastauksella
 USB_ASK = os.path.expanduser(S['usb_restart_file'])   # valinnainen: erillinen valvoja käynnistää radion USB:n tästä
 
@@ -124,7 +126,8 @@ class Radio(threading.Thread):
         self.lock = threading.Lock()
         self.queue = collections.deque()
         self.keyer = Keyer()
-        self.state = {'link': False, 'tx': False}
+        self.state = {'link': False, 'tx': False, 'why': ''}   # why: miksi radio ei ole vielä kertaakaan vastannut
+        self.known = False
         self.fresh = {}
         self.mem = {}
         self.run_flag = True
@@ -273,6 +276,8 @@ class Radio(threading.Thread):
                 self.fd = self.opener()
             except OSError as e:
                 log.info('portti ei aukea: %s', e)
+                if not self.known:
+                    self._merge({'why': 'cable' if isinstance(e, FileNotFoundError) else 'silent'})
                 self._guard(time.monotonic())
                 time.sleep(0.5)
                 continue
@@ -284,6 +289,8 @@ class Radio(threading.Thread):
             except Exception:       # ohjelmavirhe ei saa pysäyttää ohjausta; lähetys on jo lopetettu
                 log.exception('ohjaus')
                 heard = self.heard
+            if not heard and not self.known and self.run_flag:
+                self._merge({'why': 'speed' if self._slower() else 'silent'})
             self._close()
             if heard:
                 silent_since, asks = heard, 0
@@ -298,6 +305,23 @@ class Radio(threading.Thread):
                 time.sleep(3)
             elif self.run_flag:
                 time.sleep(0.2)
+
+    def _slower(self):
+        """Vastaako radio jollakin muulla nopeudella? Kysyy vain taajuutta, joten mikään ei muutu radiossa."""
+        try:
+            a = termios.tcgetattr(self.fd)
+            for speed in SPEEDS:
+                a[4] = a[5] = speed
+                termios.tcsetattr(self.fd, termios.TCSAFLUSH, a)
+                split = civ.Splitter()
+                self._write(civ.frame(0x03))
+                end = time.monotonic() + 0.4
+                while self.run_flag and time.monotonic() < end:
+                    if select.select([self.fd], [], [], 0.05)[0] and split.feed(os.read(self.fd, 4096)):
+                        return True
+        except (OSError, termios.error) as e:
+            log.info('nopeuden haku: %s', e)
+        return False
 
     def _session(self, silent_since):
         """Yksi portin aukiolo. Palauttaa ajan, jolloin radio viimeksi vastasi."""
@@ -353,12 +377,14 @@ class Radio(threading.Thread):
                                 wait_until = 0.0
                             self._message(msg)
                     if self.heard and not self.state['link']:
-                        self.off = False
-                        self._merge({'link': True})
+                        self.off, self.known = False, True
+                        with self.lock:
+                            self.queue.extend(civ.SETUP_READ)
+                        self._merge({'link': True, 'why': ''})
                 if now - (self.heard or opened) > 2.5:
                     if self.state['link']:
                         self._merge({'link': False})
-                    if now - (self.heard or opened) > 8 and not self.off:
+                    if now - (self.heard or opened) > SILENT_S and not self.off:
                         return self.heard   # avataan portti uudelleen
             return self.heard
         finally:
