@@ -2,16 +2,17 @@
 
 *[Suomeksi](README.md)*
 
-> **Test version 0.9.4.** The program has been tried with only one IC-7300, and the installation has not yet been tried
+> **Test version 0.9.5.** The program has been tried with only one IC-7300, and the installation has not yet been tried
 > on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
 Remote control of the Icom IC-7300 with the web browser of a phone or computer. The radio is connected by USB to a
-Raspberry Pi, and the phone opens a page from it. Nothing is installed on the phone.
+Raspberry Pi, and the phone opens a page from it. Nothing needs to be installed on the phone; there is also an
+optional [Android app](#android-app).
 
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW with one or two keys; the radio's own keyer sends the characters
-- CW reader shows received Morse code as text
+- CW reader shows received Morse code as text (experimental)
 - SPLIT: listen and transmit on different frequencies
 - Spectrum and waterfall, also in 3D
 - Frequency, modes, bands, memories, power, MIC GAIN, NR, NB, COMP, SQL, tuner, radio on and off
@@ -56,6 +57,8 @@ On the radio, MENU → SET → Connectors:
 
 ## Installing
 
+If you have never used a Raspberry Pi, do the steps [For beginners](#for-beginners) first.
+
 1. Install [Tailscale](https://tailscale.com/download) on the Raspberry Pi and the phone, and log in to the same account on both.
 2. On the command line of the Raspberry Pi, as a normal user:
 
@@ -73,6 +76,45 @@ At the end it shows the address, like `https://raspberry-name.your-net.ts.net:84
 and *Listen*, and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
 
 The program does not update itself, but the *Set* tab tells when there is a new version (off: `update_check = no`). To update: `cd ~/lbkremote-lataus && git pull && sh asennus/asenna.sh`. Settings and PIN are kept.
+
+## For beginners
+
+Take your time, and ask someone who has used a Raspberry Pi for help if needed. These steps have not yet been tried from start to finish
+with an empty card, so please tell if something does not match. **Do not connect the radio yet.**
+
+1. **Memory card.** Everything on the card is erased. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on a computer. Choose the Raspberry Pi model,
+   Raspberry Pi OS (64-bit, Debian 13) and the memory card. In the customisation, set the device name (such as `radio`), a user name, a password
+   and the Wi-Fi, and turn SSH on. Write down the user name and password.
+2. **Start.** Put the card in the Raspberry Pi, connect the power and wait a few minutes.
+3. **Command line.** Open *PowerShell* on Windows (*Terminal* on a Mac) and type `ssh user@radio.local`, with your own user name and device name.
+   Answer `yes` and give the password. It does not show while you type. The next commands go in this same window.
+4. **Tailscale on the Raspberry Pi.** Run the commands one at a time. The second one shows a link: open it and log in.
+
+   ```sh
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
+   ```
+
+5. **Tailscale on the phone.** Install it from the app store, log in to the same account and turn it on.
+6. **Radio.** Make the [radio settings](#radio-settings) first, and only then connect the USB cable.
+7. **The program.** Run the commands under [Installing](#installing) one line at a time. At the end you see the address to open on the phone.
+
+## Android app
+
+Optional. It shows the same page as the browser, and in addition:
+
+- listening continues with the screen off
+- a volume button of the phone can be the PTT: *Set* → *Volume button*
+- the PTT button of a Bluetooth microphone works without Chrome. Works with the Inrico B01; the button of a Dellking microphone has not been made to work
+
+You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi.
+
+1. On the phone, download `lbkremote-1.2.apk` from [Releases](https://github.com/oh6lbk/lbkremote/releases) (under *Assets*) and open it.
+2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
+3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
+
+The app has been tried on only one phone (OnePlus). Try transmitting with low power first.
+**When a volume button is the PTT, it transmits at once**, so take care not to press it by accident. The app does not update itself or tell about its own new versions.
 
 ## Security
 
