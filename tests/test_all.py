@@ -225,6 +225,20 @@ class Sound(unittest.TestCase):
         self.assertLess(level(40), .02); self.assertLess(level(75), .08); self.assertAlmostEqual(level(150), .707, delta=.02)
         for hz in (300, 1000, 2700): self.assertAlmostEqual(level(hz), 1, delta=.02)
 
+    def test_bright(self):
+        t = np.arange(48000) / 48000
+        def level(hz, db):
+            b = audio.Bright(); b.set(db); x = (np.sin(2 * np.pi * hz * t) * 3000).astype(np.int16); y = np.concatenate([b(x[i:i + 960]) for i in range(0, 48000, 960)]); np.testing.assert_allclose(y[9000:], np.convolve(x, b.h)[9000:48000], atol=.01)    # palojen rajoilla ei naksu
+            return 20 * np.log10(np.abs(y[24000:]).max() / 3000)
+        for db in (6, 12):
+            for hz in (200, 400): self.assertAlmostEqual(level(hz, db), 0, delta=.8)
+            for hz in (2200, 2700): self.assertAlmostEqual(level(hz, db), db, delta=.8)
+        self.assertGreater(level(1200, 12), 3); self.assertLess(level(12000, 12), 2)
+        c = server.Client(None); x = (np.sin(2 * np.pi * 2500 * t[:9600]) * 30000).astype(np.int16); s = lambda: np.concatenate([server.Station.speech(c, x[i:i + 960]) for i in range(0, 9600, 960)])
+        self.assertIs(server.Station.speech(c, x), x)                                  # nolla: ääni kulkee koskematta
+        c.bright.set(15); y = s(); self.assertEqual(y.dtype, np.int16); self.assertLessEqual(np.abs(y.astype(int)).max(), .9 * 32768); self.assertGreater(c.tint[1], c.tint[0])
+        c.bright.set(99); self.assertEqual(c.bright.db, 15)
+
     def test_listener_boost(self):
         async def run(level, boost):
             t = audio.RadioTrack(); t.boost = boost; out = []
@@ -514,7 +528,7 @@ class Extras(Page):
         import types
         x = (np.sin(np.arange(960) * .1) * 300).astype(np.int16)
         for gain, low, high in ((1.0, 290, 301), (20.0, 5500, 6001), (32.0, 9000, 9601)):
-            c = types.SimpleNamespace(raw=0.0, cut=0, loud=0, amp=audio.Limiter(gain, .9)); y = [self.st.speech(c, x) for _ in range(5)][-1]
+            c = types.SimpleNamespace(raw=0.0, cut=0, loud=0, amp=audio.Limiter(gain, .9), bright=audio.Bright(), tint=np.zeros(2)); y = [self.st.speech(c, x) for _ in range(5)][-1]
             self.assertTrue(low <= np.max(np.abs(y)) <= high, np.max(np.abs(y))); self.assertAlmostEqual(c.raw, 300 / 32768, 3)
         c = types.SimpleNamespace(raw=0.0, cut=0, loud=0, amp=audio.Limiter(32.0, .9)); y = [self.st.speech(c, (x * 60).astype(np.int16)) for _ in range(5)][-1]
         self.assertLessEqual(np.max(np.abs(y.astype(int))), .9 * 32768)

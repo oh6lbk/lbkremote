@@ -107,6 +107,34 @@ class Wind:
         return np.clip(y, -32768, 32767).astype(np.int16)
 
 
+class Bright:
+    """Kirkastaa tumman mikrofonin: matalat ennallaan, 700 Hz:stä liukuen täyteen nostoon 2000 Hz:ssä. Viive 2 ms."""
+    MAX = 15
+
+    def __init__(self):
+        self.db, self.h, self.old = 0, None, np.zeros(192)
+
+    def set(self, db):
+        self.db = max(0, min(self.MAX, db))
+        f = np.fft.rfftfreq(4096, 1 / RATE)
+        up = np.clip(np.log2(np.maximum(f, 1) / 700) / np.log2(2000 / 700), 0, 1)
+        up *= np.clip((9000 - f) / 4000, 0, 1)              # radio ei lähetä näin korkeita ääniä: kohinaa ei nosteta
+        h = np.roll(np.fft.irfft(10 ** (self.db * up / 20), 4096), 96)[:193] * np.hanning(195)[1:-1]
+        self.h = h / h.sum()
+
+    def __call__(self, pcm):
+        x = np.concatenate([self.old, pcm.astype(np.float64)])
+        self.old = x[-192:]
+        return np.convolve(x, self.h, 'valid')
+
+
+def balance(pcm):
+    """Puheen matalien (300-900 Hz) ja kirkkaiden (1500-2700 Hz) äänien teho."""
+    p = np.abs(np.fft.rfft(pcm * np.hanning(len(pcm)))) ** 2
+    k = len(pcm) / RATE
+    return np.array([p[int(300 * k):int(900 * k)].sum(), p[int(1500 * k):int(2700 * k)].sum()])
+
+
 class Hush:
     """Vaimentaa puhetaukojen taustamelun. Raja seuraa puhujan omaa voimakkuutta ja tasaista kohinaa.
     Ääni viipyy 10 ms, jotta vahvistus liukuu auki ennen sanan alkua."""

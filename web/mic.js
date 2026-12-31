@@ -16,10 +16,11 @@ async function openMic(){
   if(!w){const n=s.getAudioTracks()[0].label;w=micVoice(n)&&(l0.find(d=>d.label===n)||{label:n})}     // "Oletus" ei ole luettelossa: avataan ilman tunnusta
   if(!w||(w.label===s.getAudioTracks()[0].label&&!micVoice(w.label)))return s;
   s.getTracks().forEach(t=>t.stop());try{return await get(w.deviceId,w.label)}catch(_){return get()}}
-const micGain=()=>(P.mg&&P.mg[micName()])||0;
-function sendGain(){clearTimeout(gainT);gainT=setTimeout(()=>send("mboost",10**(micGain()/20)),60)}
-function showMic(){const n=micName(),g=micGain();$("mgain").value=g;$("mgain").disabled=!n;txt($("mgainTxt"),"+"+g);txt($("micTxt"),n?T("Käytössä: {0}",n):"");sendGain();const v=!!n&&micVoice(n);$("voiceBtn").classList.toggle("on",v);$("voiceBtn").disabled=!n;const id=n+(v?" puhelutapa":" suora");if(n&&id!==showMic.last){showMic.last=id;const q=mic.getAudioTracks()[0].getSettings();send("cwlog","mikrofoni: "+id+" "+(q.sampleRate||"?")+" Hz, kaiunpoisto "+q.echoCancellation)}}
+const micGain=()=>(P.mg&&P.mg[micName()])||0,micTone=()=>(P.mt&&P.mt[micName()])||0;
+function sendGain(){clearTimeout(gainT);gainT=setTimeout(()=>{send("mboost",10**(micGain()/20));send("mbright",micTone())},60)}
+function showMic(){const n=micName(),g=micGain();$("mgain").value=g;$("mgain").disabled=!n;txt($("mgainTxt"),"+"+g);$("mtone").value=micTone();$("mtone").disabled=!n;txt($("mtoneTxt"),"+"+micTone());txt($("micTxt"),n?T("Käytössä: {0}",n):"");sendGain();const v=!!n&&micVoice(n);$("voiceBtn").classList.toggle("on",v);$("voiceBtn").disabled=!n;const id=n+(v?" puhelutapa":" suora");if(n&&id!==showMic.last){showMic.last=id;const q=mic.getAudioTracks()[0].getSettings();send("cwlog","mikrofoni: "+id+" "+(q.sampleRate||"?")+" Hz, kaiunpoisto "+q.echoCancellation)}}
 $("mgain").oninput=e=>{const n=micName();if(!n)return;P.mg={...P.mg,[n]:+e.target.value};keep();showMic()};
+$("mtone").oninput=e=>{const n=micName();if(!n)return;P.mt={...P.mt,[n]:+e.target.value};keep();showMic()};
 async function swapMic(){if(micBusy||tx||!listening)return;micBusy=true;
   try{if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;const s=await openMic();if(!listening){s.getTracks().forEach(t=>t.stop());return}mic=s;await call()}
   catch(_){toast(T("Mikrofoni ei auennut"))}finally{micBusy=false;showMic()}}

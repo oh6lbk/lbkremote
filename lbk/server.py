@@ -141,6 +141,7 @@ class Client:
         self.boost, self.clean, self.save, self.dx, self.read = 1.0, False, False, False, False
         self.cut = self.loud = 0                                     # leikkautuneet ja kaikki kuuluvat näytteet
         self.amp, self.raw = audio.Limiter(1.0, 0.9), 0.0         # tämän laitteen mikrofonin vahvistus ja puheen huippu
+        self.bright, self.tint = audio.Bright(), np.zeros(2)         # tämän laitteen mikrofonin kirkkaus ja puheen sävy lokiin
         self.rec, self.hold_at, self.last_pic, self.last_lvl = None, 0.0, 0.0, 0.0
         self.out = collections.deque(maxlen=200)
         self.scope = None
@@ -366,6 +367,9 @@ class Station:
             return
         if a == 'mboost' and isinstance(v, (int, float)):
             c.amp.gain = float(max(1.0, min(audio.MAX_BOOST, v)))
+            return
+        if a == 'mbright' and type(v) is int:
+            c.bright.set(v)
             return
         if a == 'boost' and isinstance(v, (int, float)):
             c.boost = max(1.0, min(audio.MAX_BOOST, v))
@@ -659,8 +663,8 @@ class Station:
         r.release(c.id)
         if not r.keyer.on:
             if self.playback.p:
-                log.info('puhe: mikrofonista %.3f, leikkautuu %.2f %%, vahvistus %.1f, %s, taso %.2f', c.raw, 100 * c.cut / max(1, c.loud), c.amp.gain, r.state.get('mode'), self._speech_scale())
-                c.raw, c.cut, c.loud = 0.0, 0, 0
+                log.info('puhe: mikrofonista %.3f, leikkautuu %.2f %%, vahvistus %.1f, kirkkaus %d, sävy %.1f dB, %s, taso %.2f', c.raw, 100 * c.cut / max(1, c.loud), c.amp.gain, c.bright.db, 10 * np.log10((c.tint[1] + 1) / (c.tint[0] + 1)), r.state.get('mode'), self._speech_scale())
+                c.raw, c.cut, c.loud, c.tint = 0.0, 0, 0, np.zeros(2)
                 log.info('puhe: huippu %.3f, taustakohina %.4f, vaimennus %d, katkoja %d, varasto %d', self.playback.hush.peak, self.playback.hush.noise, self.playback.hush.kind, self.playback.gaps, self.playback.hold)
             await self.playback.stop()
             self.broadcast({'k': 'who', 'id': None})
@@ -729,7 +733,11 @@ class Station:
         a = np.abs(pcm.astype(np.int32))
         c.raw = max(c.raw, float(np.max(a)) / 32768 if len(a) else 0.0)
         c.cut, c.loud = c.cut + int(np.sum(a > 32400)), c.loud + int(np.sum(a > 1000))
-        return c.amp(pcm) if c.amp.gain > 1 else pcm
+        if len(a) and np.max(a) > 1000:
+            c.tint += audio.balance(pcm)            # mikrofonin oma sävy, ennen kirkastusta
+        if c.bright.db:
+            pcm = c.bright(pcm)
+        return c.amp(pcm) if c.amp.gain > 1 or c.bright.db else pcm
 
     async def listen_mic(self, c, track):
         try:
