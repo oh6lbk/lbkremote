@@ -104,7 +104,7 @@ const dot=()=>1200/(st.wpm||20);
 function keyDown(){if(Date.now()-quietT>40){quietT=Date.now();send("cwkey",Math.round(5*dot()+200))}}   // palvelin hiljentää radion äänen
 function side(on,ms){if(on)keyDown();if(gain){const t=ac.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(on?.25:0,t,.003);if(on&&ms)gain.gain.setTargetAtTime(0,t+ms/1000,.003)}}
 const plain=Cw.make({dot,tone:side,send:c=>send("cw",c)});   // varalla, jos äänisäiettä ei saa
-const cw={paddle(k,on){node?tell({k,on}):plain.paddle(k,on)},straight(on,when){node?tell({k:"1",on,when}):plain.straight(on,when)},
+const cw={paddle(k,on){const bug=P.keys===3;plain.bug(bug);node?tell({k,on,bug}):plain.paddle(k,on)},straight(on,when){node?tell({k:"1",on,when}):plain.straight(on,when)},
   stop(){plain.stop();busyT=0;if(node)node.port.postMessage({stop:1})},active:()=>node?Date.now()<busyT:plain.active()};
 // mittaus lokiin: eteneekö puhelimen äänentoisto tasaisesti painalluksen jälkeen (sivun kello/toistettu ääni, ms)
 let probing=false;
@@ -128,11 +128,11 @@ function cwEnd(){cw.stop();for(const id of ["kDit","kDah","kOne"])$(id).classLis
   addEventListener("keydown",e=>{if(ok(e)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(!e.repeat)press(K[e.code],true,e.timeStamp)}});
   addEventListener("keyup",e=>{const k=K[e.code];if(k&&isCw()){e.preventDefault();press(k,false,e.timeStamp)}});
   addEventListener("blur",cwEnd);document.addEventListener("visibilitychange",()=>{if(document.hidden)cwEnd()})}
-$("kNum").onclick=()=>{cwEnd();P.keys=P.keys===1?2:1;keep();showCw()};
+$("kNum").onclick=()=>{cwEnd();P.keys={2:3,3:1}[P.keys||2]||2;keep();showCw();toast(T(P.keys===1?"Käsiavain: lyhyt painallus on piste, pitkä viiva":P.keys===3?"Bug: pisteet tulevat itsestään, viiva kestää niin kauan kuin painat":"Iambic: pisteet ja viivat tulevat itsestään"))};
 function wpm(d){const w=Math.max(6,Math.min(48,(st.wpm||20)+d));if(send("wpm",w)){st.wpm=w;showCw()}}
 $("wDn").onclick=()=>wpm(-1);$("wUp").onclick=()=>wpm(1);
 function showCw(){const c=isCw(),one=P.keys===1;if(!c&&keyed)cwEnd();keyed=c;document.querySelector("footer").classList.toggle("cw",c);$("cwRead").hidden=$("cwbar").hidden=$("keys").hidden=$("kNum").hidden=!c;$("ptt").hidden=$("tone").hidden=c;
-  $("kDit").hidden=$("kDah").hidden=one;$("kOne").hidden=!one;$("kNumTxt").textContent=one?"1":"2";$("kNum").lastChild.textContent=T(one?"nappi":"nappia");$("wTxt").textContent=(st.wpm||"–")+" WPM"}
+  $("kDit").hidden=$("kDah").hidden=one;$("kOne").hidden=!one;$("kNumTxt").textContent=one?"1":"2";$("kNum").lastChild.textContent=T(one?"nappi":P.keys===3?"bug":"nappia");$("wTxt").textContent=(st.wpm||"–")+" WPM"}
 $("tone").onclick=()=>{if(st.mode!=="FM"){toast(T("1750 Hz toimii vain FM:llä"));return}send("tone")};
 
 // ---------- taajuus ----------

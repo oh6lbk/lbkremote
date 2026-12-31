@@ -13,7 +13,7 @@ Raspberry Pi, and the phone opens a page from it. Nothing needs to be installed 
 optional [Android app](#android-app).
 
 - Listening and voice (PTT), 1750 Hz tone in FM
-- CW with one or two keys; the radio's own keyer sends the characters
+- CW in three ways: iambic (mode A), bug or straight key; the radio's own keyer sends the characters
 - CW reader shows received Morse code as text (experimental)
 - SPLIT: listen and transmit on different frequencies
 - Spectrum and waterfall, also in 3D

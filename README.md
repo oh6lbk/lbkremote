@@ -12,7 +12,7 @@ Icom IC-7300:n etäohjaus puhelimen tai tietokoneen selaimella. Radio on USB-kaa
 ja puhelin avaa siltä sivun. Puhelimeen ei tarvitse asentaa mitään; Androidille on halutessa myös [sovellus](#android-sovellus).
 
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
-- CW yhdellä tai kahdella napilla; merkit lähettää radion oma avain
+- CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
 - CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu)
 - SPLIT: kuuntelu ja lähetys eri taajuuksilla
 - Spektri ja vesiputous, myös 3D

@@ -22,4 +22,16 @@ cq([[0,"-",true],[750,".",true],[830,".",false],[1230,"-",false]],"--.-","Q: vii
 cq([[0,"-",true],[100,"-",false],[150,"-",true],[250,"-",false]],"--","M kahdella napautuksella");
 cq([[0,".",true],[460,".",false]],"...","S pohjassa");cq([[0,".",true],[410,".",false]],"...","S irti heti kolmannen alettua");
 cq([[0,".",true],[60,".",false],[90,"-",true],[400,"-",false]],".-","A");cq([[0,"-",true],[250,"-",false],[290,".",true],[380,".",false]],"-.","N");
+// bug: pisteet itsestään, viiva käsin; viiva ei toistu eikä puristus vuorottele. dot 100
+const bug=(ev,want,why,tones)=>{const[s,m]=play(ev.map(([at,k,on])=>[at,{k,on,bug:true}]),5000,100);a.strictEqual(s.join("").trim(),want,why);if(tones)near(m,tones)};
+bug([[0,"-",true],[1500,"-",false]],"-","pitkä painallus on yksi viiva",["+1500"]);
+bug([[0,".",true],[460,".",false]],"...","pisteet toistuvat",["+100","-100","+100","-100","+100"]);
+bug([[0,"-",true],[320,"-",false],[420,".",true],[480,".",false],[640,"-",true],[930,"-",false],[1030,".",true],[1080,".",false]],"-.-.","C");
+bug([[0,"-",true],[300,"-",false],[420,"-",true],[700,"-",false],[820,"-",true],[1150,"-",false]],"---","O");
+bug([[0,".",true],[250,".",false],[270,"-",true],[700,"-",false]],"..-","viiva painettu pisteen soidessa",["+100","-100","+100","-100","+300"]);
+bug([[0,".",true],[20,".",false],[40,"-",true],[80,"-",false]],".-","nopea viivan napautus ei katoa",["+100","-100","+300"]);
+bug([[0,"-",true],[100,".",true],[500,"-",false],[850,".",false]],"-..","puristus: viiva loppuun, sitten pisteet",["+500","-100","+100","-100","+100"]);
+bug([[0,"-",true],[300,"-",false],[1300,"-",true],[1600,"-",false]],"- -","sanaväli");
+bug([[0,"-",true],[300,"-",false],[560,"-",true],[860,"-",false]],"--","kirjain ei katkea hitaaseen väliin");
+[s]=play([[0,{k:"-",on:true,bug:true}],[200,{stop:1}],[400,{k:"-",on:false,bug:true}],[1000,{k:".",on:true,bug:false}],[1010,{k:"-",on:true,bug:false}],[1380,{k:".",on:false}],[1381,{k:"-",on:false}]],4000,100);a.deepStrictEqual(s,[".-"," "]);
 console.log("OK cwkey");
