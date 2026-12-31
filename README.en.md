@@ -79,9 +79,10 @@ The program checks these when you take the radio (or *Set* → *Check the radio 
 | CI-V Address | 94h (factory setting) | you, if you have changed it |
 | USB SEND and USB Keying (CW, RTTY) | OFF | the program |
 | ACC/USB Output Select | AF | the program |
-| DATA OFF MOD | USB | the program |
+| DATA OFF MOD | USB (MIC,USB is fine too) | the program |
 
 While DATA OFF MOD is USB, the radio's own microphone does not work. Change it back on the radio (MIC,ACC) when you operate at the radio.
+With MIC,USB both work, but then the radio's own microphone is also open during remote transmissions.
 **USB SEND and USB Keying must be OFF**, otherwise the radio may start transmitting when the cable is connected or the Raspberry Pi starts.
 
 ## Android app

@@ -74,9 +74,10 @@ Ohjelma tarkistaa nämä, kun otat radion käyttöön (tai *Säädöt* → *Tark
 | CI-V Address | 94h (tehdasasetus) | sinä, jos olet muuttanut sitä |
 | USB SEND ja USB Keying (CW, RTTY) | OFF | ohjelma |
 | ACC/USB Output Select | AF | ohjelma |
-| DATA OFF MOD | USB | ohjelma |
+| DATA OFF MOD | USB (myös MIC,USB käy) | ohjelma |
 
 Kun DATA OFF MOD on USB, radion oma mikrofoni ei toimi. Palauta se radion valikosta (MIC,ACC), kun käytät radiota paikan päällä.
+Arvolla MIC,USB molemmat toimivat, mutta silloin radion oma mikrofoni on auki myös etälähetyksessä.
 **USB SEND ja USB Keying pitää olla OFF**, muuten radio voi alkaa lähettää, kun kaapeli kytketään tai Raspberry käynnistyy.
 
 ## Android-sovellus

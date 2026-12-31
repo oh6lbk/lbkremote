@@ -168,13 +168,14 @@ def set_wpm(w):
 # CI-V USB Portin voi vain lukea, ja kaapelin nopeuden voi vaihtaa vain radiosta.
 SETUP = {'c_out': (59, 0), 'c_mod': (66, 3), 'c_port': (74, 1), 'c_use': (76, 0), 'c_send': (78, 0), 'c_cw': (79, 0),
          'c_rtty': (80, 0)}
+SETUP_ALSO = {'c_mod': 4}      # MIC,USB käy myös: silloin radion oma mikrofoni toimii puhelimen rinnalla
 _SETUP_NAME = {v[0]: k for k, v in SETUP.items()}
 SETUP_READ = [frame(0x1A, 0x05, *bcd(n)) for n, _ in SETUP.values()]
 
 
 def setup_fix(state):
     """Komennot, jotka korjaavat väärät asetukset. Vain radion ilmoittama väärä arvo korjataan."""
-    return [frame(0x1A, 0x05, *bcd(n), v) for k, (n, v) in SETUP.items() if k != 'c_port' and state.get(k, v) != v]
+    return [frame(0x1A, 0x05, *bcd(n), v) for k, (n, v) in SETUP.items() if k != 'c_port' and state.get(k, v) not in (v, SETUP_ALSO.get(k))]
 
 
 class Splitter:

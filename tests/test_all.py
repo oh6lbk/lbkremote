@@ -433,6 +433,7 @@ class Extras(Page):
         self.assertEqual((self.f.cfg[66], self.f.cfg[78]), (2, 2)); await ws.send_json({'a': 'setfix'})            # vasta käyttäjän luvalla
         self.assertTrue(await self.until(lambda: (self.f.cfg[66], self.f.cfg[78], r.state['c_mod'], r.state['c_send']) == (3, 0, 3, 0)))
         writes = [m for _, m in self.f.log if m[:2] == b'\x1a\x05' and len(m) == 5]; self.assertEqual([m.hex() for m in writes], ['1a05006603', '1a05007800'])
+        self.assertEqual(civ.setup_fix({k: v for k, (_, v) in civ.SETUP.items()} | {'c_mod': 4}), []); self.assertEqual(civ.setup_fix({}), [])     # MIC,USB kelpaa; tuntematonta ei korjata
 
     async def test_callsign_from_page(self):
         ws = await self.join(); calls = lambda: [x['call'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'call']

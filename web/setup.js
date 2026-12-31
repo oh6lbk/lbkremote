@@ -1,10 +1,10 @@
 "use strict";
 // ---------- radion asetusten tarkistus: kertoo, mitä puuttuu, ja korjaa radion valikon käyttäjän luvalla ----------
-const NEED={c_out:["ACC/USB Output Select",0],c_mod:["DATA OFF MOD",3],c_use:["USB Function",0],c_send:["USB SEND",0],c_cw:["USB Keying (CW)",0],c_rtty:["USB Keying (RTTY)",0]};
+const NEED={c_out:["ACC/USB Output Select",0],c_mod:["DATA OFF MOD",3,4],c_use:["USB Function",0],c_send:["USB SEND",0],c_cw:["USB Keying (CW)",0],c_rtty:["USB Keying (RTTY)",0]};
 let laterFor="",checking=0;
 function setupNow(){
   if(!own)return null;
-  const wrong=Object.keys(NEED).filter(k=>st[k]!==undefined&&st[k]!==NEED[k][1]);
+  const wrong=Object.keys(NEED).filter(k=>st[k]!==undefined&&!NEED[k].includes(st[k]));
   if(!st.link)return st.why==="cable"?{id:"cable",t:[T("Radiota ei löydy."),T("Kytke radion USB-kaapeli Raspberryyn. Tämä ilmoitus häviää, kun radio löytyy.")]}
     :st.why==="speed"?{id:"speed",t:[T("Radio löytyi, mutta kaapelin nopeus on väärä."),MENU()]}
     :st.why==="silent"?{id:"silent",t:[T("Radio ei vastaa."),T("Kytke radioon virta. Jos se on jo päällä, tarkista asetus:"),MENU()]}:null;
