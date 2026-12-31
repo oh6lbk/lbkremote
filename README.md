@@ -2,9 +2,9 @@
 
 *[In English](README.en.md)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.9/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.10/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus)
 
-> **Testiversio 0.9.9.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.10.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -14,7 +14,7 @@ ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille o
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
 - CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu); lukuikkunan saa suureksi
-- CW:tä voi lähettää myös kirjoittamalla: iso näppäimistö ruudulla, tai tietokoneen näppäimistö
+- CW:tä voi lähettää myös kirjoittamalla: iso näppäimistö ruudulla, tai tietokoneen näppäimistö; teksti lähtee kerralla tai kirjain kerrallaan suorana
 - SPLIT: kuuntelu ja lähetys eri taajuuksilla
 - Spektri ja vesiputous, myös 3D
 - Taajuus, lähetelajit, bandit, muistit, teho, MIC GAIN, NR, NB, COMP, SQL, viritin, radio päälle ja pois
@@ -149,7 +149,7 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.9/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.10/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 

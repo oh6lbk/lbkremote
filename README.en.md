@@ -2,9 +2,9 @@
 
 *[Suomeksi](README.md)*
 
-### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.9/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
+### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.10/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
 
-> **Test version 0.9.9.** The program has been tried with only one IC-7300.
+> **Test version 0.9.10.** The program has been tried with only one IC-7300.
 > Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -15,7 +15,7 @@ optional [Android app](#android-app).
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW in three ways: iambic (mode A), bug or straight key; the radio's own keyer sends the characters
 - CW reader shows received Morse code as text (experimental), in a small or large window
-- CW can also be sent by typing: large on-screen keyboard, or a computer keyboard
+- CW can also be sent by typing: large on-screen keyboard, or a computer keyboard; the text goes out at once or live, letter by letter
 - SPLIT: listen and transmit on different frequencies
 - Spectrum and waterfall, also in 3D
 - Frequency, modes, bands, memories, power, MIC GAIN, NR, NB, COMP, SQL, tuner, radio on and off
@@ -154,7 +154,7 @@ Optional. It shows the same page as the browser, and in addition:
 
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi.
 
-1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.9/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
+1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.10/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
 2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 

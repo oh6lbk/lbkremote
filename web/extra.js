@@ -9,7 +9,7 @@ function msgStart(n){if(isCw()&&P.train){toast(T("Harjoittelu on päällä: vies
 let onAir=false;
 function msgStop(){if(playing===null)return false;send("msgstop");msgDone();return true}
 function msgDone(){clearInterval(msgT);playing=null;onAir=false;showMsgs();showTx()}
-function onMsg(m){if(m.id!==my)return;if(m.n===null){typeEnd();msgDone()}else onAir=true}
+function onMsg(m){if(m.id!==my)return;if(m.n===null){typeEnd(m.done);msgDone();typeOn()}else onAir=true}
 function recStop(ok){if(recording===null)return;clearTimeout(recT);const n=recording;recording=null;send("recend",ok);if(mic&&!tx)mic.getAudioTracks()[0].enabled=false;$("rx").muted=tx;showMsgs();if(ok)setTimeout(()=>{const a=new Audio("/puhe/"+(n+1)+".wav?"+Date.now());a.volume=Math.min(1,$("rx").volume);a.play().catch(()=>{})},700)}
 function msgEdit(n){if(isCw()){const v=prompt(T("Kirjoita CW-viesti. Tyhjä teksti poistaa sen."),msgs.cw[n]);if(v!==null)send("cwset",n,{t:v});return}
   if(recording!==null){recStop(true);return}

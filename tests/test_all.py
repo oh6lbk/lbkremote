@@ -507,9 +507,10 @@ class Extras(Page):
         await asyncio.sleep(1); self.assertTrue(self.f.tx); await do('type', 'KX', n=4); await do('type', 'K', n=4)          # jatkoa kesken lähetyksen ja yksi pois
         self.assertTrue(await self.until(lambda: self.f.text.startswith('TU ^AAK'), 4), self.f.text)
         self.assertTrue(await self.until(lambda: not self.f.tx and not self.st.msg_task, 5)); self.assertEqual(acks().replace('X', ''), 'TU ÄK'); self.f.text = ''
+        ends = lambda: [x['done'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'msg' and x['n'] is None]; self.assertEqual(ends(), [True])
         c = next(iter(self.st.clients.values())); await do('type', 'CQ ' * 20, n=0, go=True); self.assertTrue(await self.until(lambda: c.typed_n > 3 and self.f.tx))
         k = c.typed_n; await do('type', ('CQ ' * 20)[k - 2:20], n=k - 2); await asyncio.sleep(.15); self.assertEqual('CQ ' * 6 + 'CQ', (acks()[5 + ('X' in acks()):] + c.typed)[:20])      # myöhässä ollut sivu ei kahdenna merkkejä
-        await do('msgstop'); self.assertTrue(await self.until(lambda: not self.f.tx, .6)); await asyncio.sleep(.6); self.assertFalse(self.f.tx); self.assertIsNone(self.st.msg_task)
+        await do('msgstop'); self.assertTrue(await self.until(lambda: not self.f.tx, .6)); await asyncio.sleep(.6); self.assertEqual(ends(), [True, False]); self.assertFalse(self.f.tx); self.assertIsNone(self.st.msg_task)
         await do('type', 'CQ ' * 20, n=0, go=True); self.assertTrue(await self.until(lambda: self.f.tx)); h.cancel()      # vahvistus loppuu
         self.assertTrue(await self.until(lambda: not self.f.tx, 1.8)); await asyncio.sleep(.5); self.assertFalse(self.f.tx)
 

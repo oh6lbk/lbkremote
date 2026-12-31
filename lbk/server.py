@@ -601,9 +601,10 @@ class Station:
     async def msg_run(self, c, r, n, cw):
         """Viesti lähtee vain, kun sivu vahvistaa sen koko ajan: verkkokatko katkaisee sen sekunnissa."""
         try:
+            done = False
             self.broadcast({'k': 'msg', 'id': c.id, 'n': n})
             if n == 'type':
-                await self.msg_typed(c, r)
+                done = await self.msg_typed(c, r)
             else:
                 await (self.msg_cw if cw else self.msg_voice)(c, r, n)
         except Exception:
@@ -613,7 +614,7 @@ class Station:
             if not cw:
                 await self.playback.stop()
             self.msg_task = self.msg_owner = None
-            self.broadcast({'k': 'msg', 'id': c.id, 'n': None})
+            self.broadcast({'k': 'msg', 'id': c.id, 'n': None, 'done': bool(done)})
             self.broadcast({'k': 'who', 'id': None})
 
     def msg_alive(self, c):
@@ -639,8 +640,9 @@ class Station:
                 r.cw_keying(c.id, 0.3)
                 await asyncio.sleep(0.03)
             else:
-                break
-        await self.msg_end(c, r)
+                await self.msg_end(c, r)
+                return self.msg_alive(c)        # teksti loppui, eikä mikään katkaissut lähetystä
+        return False
 
     async def msg_room(self, c, r, started):
         """Odottaa, että radiolla on enää puoli sekuntia lähetettävää. False: lähetys on katkennut."""

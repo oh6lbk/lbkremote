@@ -142,7 +142,7 @@ let want=0,wantT=0,sendT=0,late;
 const now=()=>Date.now()-wantT<700?want:st.freq||0;
 function tune(f){if(!own||!st.link||tx)return;f=Math.max(30000,Math.min(74800000,Math.round(f)));want=f;wantT=Date.now();clearTimeout(late);
   const go=()=>{sendT=Date.now();send("freq",want)};Date.now()-sendT>60?go():late=setTimeout(go,60);showFreq();paint()}
-function showFreq(){const s=String(now()).padStart(8,"0"),el=$("freq");if(!el.children.length){el.innerHTML=[0,1,".",2,3,4,".",5,6,7].map(d=>d==="."?"<i>.</i>":`<span data-d="${7-d}"></span>`).join("")}
+function showFreq(){typeFreq();const s=String(now()).padStart(8,"0"),el=$("freq");if(!el.children.length){el.innerHTML=[0,1,".",2,3,4,".",5,6,7].map(d=>d==="."?"<i>.</i>":`<span data-d="${7-d}"></span>`).join("")}
   const blank=!st.freq;let lead=true;el.querySelectorAll("span").forEach((e,i)=>{const c=s[i];if(c!=="0"||i>=1)lead=false;txt(e,blank?"–":c);e.className=lead&&c==="0"?"dim":""})}
 $("freq").onclick=e=>{const s=e.target.closest("span");if(!s)return;const r=s.getBoundingClientRect();tune(now()+(e.clientY<r.top+r.height/2?1:-1)*10**+s.dataset.d)};
 $("freq").addEventListener("wheel",e=>{const s=e.target.closest("span");if(s){e.preventDefault();tune(now()-Math.sign(e.deltaY)*10**+s.dataset.d)}},{passive:false});
@@ -178,7 +178,7 @@ const turn=n=>tune(snap(now())+n*P.step);
   c.onpointermove=e=>{if(e.pointerId!==id)return;const a=ang(e);let d=a-a0;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;a0=a;sum+=d*15/Math.PI;const n=Math.trunc(sum);if(n){sum-=n;turn(n)}};
   c.onpointerup=c.onpointercancel=()=>id=null;c.addEventListener("wheel",e=>{e.preventDefault();turn(-Math.sign(e.deltaY))},{passive:false});
   c.onkeydown=e=>{const n={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(n){e.preventDefault();turn(n)}};
-  for(const b of $("vfo").querySelectorAll("button")){let t;const n=+b.dataset.n,stop=()=>clearTimeout(t);b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}turn(n);const go=()=>{turn(n);t=setTimeout(go,90)};stop();t=setTimeout(go,400)};
+  for(const b of document.querySelectorAll("#vfo button,#tyTune [data-n]")){let t;const n=+b.dataset.n,stop=()=>clearTimeout(t);b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}turn(n);const go=()=>{turn(n);t=setTimeout(go,90)};stop();t=setTimeout(go,400)};
     b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop;b.oncontextmenu=e=>e.preventDefault();b.onkeydown=e=>{if(e.key==="Enter")turn(n)};addEventListener("blur",stop)}}
 function knob(){const c=$("knob"),W=c.clientWidth;if(!W)return;const D=devicePixelRatio||1;if(c.width!==Math.round(W*D))c.width=c.height=Math.round(W*D);const g=c.getContext("2d"),s=getComputedStyle(document.documentElement),V=n=>s.getPropertyValue(n),R=W/2,rot=(now()/P.step%30)*Math.PI/15-Math.PI/2;
   g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,W);g.translate(R,R);const disc=(r,f)=>{g.fillStyle=f;g.beginPath();g.arc(0,0,r,0,7);g.fill()};
