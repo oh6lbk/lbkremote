@@ -35,13 +35,13 @@ addEventListener("keydown",e=>{if(!typing||!isCw()||e.ctrlKey||e.metaKey||e.altK
   else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();turn(e.key==="ArrowLeft"?-1:1)}
   else if(e.key==="Backspace"){e.preventDefault();typeKey("<")}else if(e.key.length===1){e.preventDefault();if(!e.repeat)typeKey(e.key)}});
 
-// taajuus kirjoituksen aikana: nuolet virittävät, keskeltä vaihtuu askel
-function typeFreq(){if(!typing)return;txt($("tyStep").firstChild,st.freq?mhz(now()).slice(0,-1):"–");txt($("tyStep").lastChild,P.step<1000?P.step+" Hz":(P.step/1000).toLocaleString(P.en?"en":"fi")+" kHz")}
+// taajuus ison lukuikkunan ja kirjoituksen aikana: nuolet virittävät, keskeltä vaihtuu askel
+function typeFreq(){if(!typing&&!P.big)return;txt($("tyStep").firstChild,st.freq?mhz(now()).slice(0,-1):"–");txt($("tyStep").lastChild,P.step<1000?P.step+" Hz":(P.step/1000).toLocaleString(P.en?"en":"fi")+" kHz")}
 $("tyStep").onclick=()=>{P.step={10:100,100:500,500:1000}[P.step]||10;keep();show();paint();typeFreq()};
 
 // iso lukuikkuna tulee välilehtien paikalle ja näppäimistö CW-näppäinten paikalle
 function showType(){const c=isCw(),k=c&&typing,big=c&&(typing||!!P.big);$("app").classList.toggle("cwbig",big);$("app").classList.toggle("cwtype",k);
-  $("cwType").hidden=$("tyTune").hidden=$("tySet").hidden=!k;if(k)typeFreq();if(c){$("keys").hidden=$("kNum").hidden=k}$("hear").hidden=k;$("rdBig").hidden=k;
+  $("cwType").hidden=$("tySet").hidden=!k;$("tyTune").hidden=!big;if(big)typeFreq();if(c){$("keys").hidden=$("kNum").hidden=k}$("hear").hidden=k;$("rdBig").hidden=k;
   txt($("rdBig"),big?"▼":"▲");$("rdBig").setAttribute("aria-label",T(big?"Pienennä lukuikkuna":"Suurenna lukuikkuna"));txt($("kbBtn"),typing?T("Avain"):"ABC");$("kbBtn").classList.toggle("on",k);
   if(!c&&typing){typing=false;showType()}}
 function readBottom(){const b=$("rdTxt");b.scrollTop=b.scrollHeight}
