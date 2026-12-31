@@ -315,6 +315,8 @@ class Station:
 
     def _scope(self, lo, hi, pts):
         now = time.monotonic()
+        shift = civ.scope_shift(self.radio.state) if self.radio else 0
+        lo, hi = max(0, lo + shift), hi + shift
         self.scan.picture(now, lo, hi, pts)
         if now - self.last_pic < 0.06:
             return

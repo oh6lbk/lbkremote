@@ -18,42 +18,111 @@ FM_FLOOR = 40           # FM:llä pohja on lähes nolla; paikallinen häiriö ei
 QUIET_S = 3.0           # asema on ollut hiljaa näin kauan: jatketaan
 
 SPAN = 25000            # spektri on selauksen ajan näin kapea: aseman paikka näkyy noin 100 Hz:n tarkkuudella
-LOOK_S = 1.0            # spektriä katsotaan näin kauan ennen päätöstä
-CLEAR = 8               # asema erottuu spektrissä ympäristöstään vähintään näin paljon
-WIDE = {'LSB': 2800, 'USB': 2800, 'AM': 4500}       # kuinka lähellä seuraava askel kuulisi yhä samaa asemaa
-EDGE = 200              # puheen matalin ääni on noin näin kaukana virityskohdasta
+HOP = 40000             # SSB:llä kuunnellaan näin leveä alue kerralla
+LOOK_S = 1.6            # spektriä katsotaan näin kauan ennen päätöstä
+PART = 50               # puhetta on oltava puolet ajasta; rutina ei silloin jää kuvaan
+CLEAR = 6               # asema erottuu spektrissä ympäristöstään vähintään näin paljon
+WIDE = {'AM': 4500}     # kuinka lähellä seuraava askel kuulisi yhä samaa asemaa
+SNAP = 300
+SIDE = {'USB': 1, 'LSB': -1}
+# FT8- ja FT4-taajuudet: leveä jatkuva signaali näyttää puheelta
+DIGI = [x * 1000 for x in (1840, 3573, 3575, 5357, 7047, 7074, 10136, 10140, 14074, 14080, 18100, 18104, 21074, 21140, 24915, 24919, 28074, 28180, 50313, 50318, 70154)]
 
 
-def find(frames, mode, dial):
-    """Aseman paikka spektrissä: (erottuuko se, virityskohta). Rutina nostaa koko spektriä, asema vain omaa kohtaansa.
-    Palauttaa None, jos kuvia on liian vähän."""
+def spectrum(frames):
+    """Yksi kuva monesta: hetkelliset rasahdukset jäävät pois, tavuittain vaihteleva puhe jää."""
     frames = [x for x in frames if x[:2] == frames[-1][:2]] if frames else []
     if len(frames) < 4:
         return None
     lo, hi = frames[-1][:2]
-    y = np.mean([np.frombuffer(x[2], np.uint8) for x in frames], axis=0)
+    a = np.stack([np.frombuffer(x[2], np.uint8) for x in frames]).astype(float)
+    base = np.median(a, axis=1, keepdims=True)          # koko kuvan nostava rasahdus tasataan pois
+    y = np.percentile(a - base + np.median(base), PART, axis=0)
+    return lo, hi, np.convolve(np.pad(y, 1, 'edge'), np.ones(3) / 3, 'valid')
+
+
+def voices(frames, side, ease=1.0):
+    """Puheasemat spektrissä: [(virityskohta, voimakkuus)]. Puhe on 2-3 kHz leveä kaista, jonka kantoaallon puoleinen
+    reuna on jyrkkä. Rutina nostaa koko spektriä, kantoaalto ja sähkötys ovat kapeita. None = kuvia on liian vähän."""
+    pic = spectrum(frames)
+    if pic is None:
+        return None
+    lo, hi, y = pic
+    step, mid = (hi - lo) / len(y), float(np.median(y))
+    need = max(CLEAR, 5 * (mid - float(np.percentile(y, 25)))) * ease
+    total = np.concatenate([[0], np.cumsum(y)])
+
+    def level(a, b):
+        i, j = sorted(((a - lo) / step, (b - lo) / step))
+        i, j = max(0, round(i)), min(len(y), round(j))
+        return (total[j] - total[i]) / (j - i) if j > i else mid
+
+    def score(f):
+        a, b = f + side * 300, f + side * 2400
+        if min(a, b) < lo or max(a, b) > hi:
+            return 0
+        inside = level(a, b)
+        got = min(inside - mid, inside - level(f - side * 1000, f - side * 100))
+        if got < need * 0.7 or inside - level(f + side * 3000, f + side * 3800) < 0.4 * got:
+            return 0
+        i, j = sorted((round((a - lo) / step), round((b - lo) / step)))
+        return got if np.mean(y[i:j] > mid + 0.35 * (inside - mid)) >= 0.7 else 0
+
+    grid = np.arange(np.ceil(lo / 100) * 100, hi, 100)
+    s, out = np.array([score(f) for f in grid]), []
+    while len(s) and s.max() >= need:
+        i = int(s.argmax())
+        f, top = int(grid[i]), float(s[i])
+        whole = round(f / 1000) * 1000              # useimmat ovat tasakilohertsillä
+        if abs(f - whole) <= SNAP and score(whole) >= 0.8 * top:
+            f = whole
+        if not any(-1000 <= f - x <= 3000 for x in DIGI):
+            out.append((f, round(top)))
+        s[abs(grid - grid[i]) < 2500] = 0
+    return sorted(out)
+
+
+def busy(frames, mode, dial, ease=1.0):
+    """Muistipaikka: taajuus on jo oikea, joten riittää, että siinä on ympäristöään vahvempi signaali.
+    Verrataan muihin yhtä leveisiin kaistoihin: rutina nostaa niitäkin."""
+    frames = [x for x in frames if x[:2] == frames[-1][:2]] if frames else []
+    if len(frames) < 4:
+        return None
+    lo, hi = frames[-1][:2]
+    y = np.stack([np.frombuffer(x[2], np.uint8) for x in frames]).astype(float)
+    y = (y - np.median(y, axis=1, keepdims=True)).mean(axis=0)
+    side = SIDE.get(mode, 0)
+    a, b = sorted((dial + side * 300, dial + side * 2400)) if side else (dial - 400, dial + 400) if mode in ('CW', 'CW-R') else (dial - 2500, dial + 2500)
     step = (hi - lo) / len(y)
-    y = np.convolve(y, np.ones(3) / 3, 'same')
-    hz = lo + (np.arange(len(y)) + 0.5) * step
-    side = {'USB': 1, 'LSB': -1}.get(mode, 0)
-    a, b = sorted((dial, dial + side * 3000)) if side else (dial - 700, dial + 700) if mode in ('CW', 'CW-R') else (dial - 4000, dial + 4000)
-    near = np.flatnonzero((hz >= a - step) & (hz <= b + step))
+    n, k = max(1, round((b - a) / step)), round((a - lo) / step)
+    w = np.convolve(y, np.ones(n) / n, 'valid')
+    if not 0 <= k < len(w):
+        return None
+    q1, mid, q3 = np.percentile(w, (25, 50, 75))
+    return bool(w[k] - mid >= ease * max(4, 3.5 * min(q3 - mid, mid - q1) / 0.67))
+
+
+def find(frames, mode, dial):
+    """Onko viritetyllä kohdalla asema: (on, virityskohta). None = kuvia on liian vähän."""
+    if mode in SIDE:
+        v = voices(frames, SIDE[mode])
+        near = [x for x in v or () if abs(x[0] - dial) <= 1500]
+        return None if v is None else (True, max(near, key=lambda x: x[1])[0]) if near else (False, dial)
+    pic = spectrum(frames)
+    if pic is None:
+        return None
+    lo, hi, y = pic
+    step = (hi - lo) / len(y)
+    hz, wide = lo + (np.arange(len(y)) + 0.5) * step, 700 if mode in ('CW', 'CW-R') else 4000
+    near = np.flatnonzero(abs(hz - dial) <= wide + step)
     if not len(near):
         return None
     q1, mid = np.percentile(y, (25, 50))
     top = int(near[np.argmax(y[near])])
-    if y[top] - mid < max(CLEAR, 6 * (mid - q1)):       # alapuolinen hajonta: muut asemat eivät kasvata sitä
+    if y[top] - mid < max(8, 6 * (mid - q1)):
         return False, dial
-    if not side:
-        round_to = 1000 if mode == 'AM' else 50
-        return True, int(round(hz[top] / round_to) * round_to)
-    # puheen kantoaallon puoleinen reuna on jyrkkä: siitä nähdään, mihin asema on viritetty
-    half, i = mid + (y[top] - mid) * 0.4, top
-    while 0 < i < len(y) - 1 and y[i] > half:
-        i -= side
-    f = hz[i] + side * step / 2 - side * EDGE
-    whole = round(f / 1000) * 1000              # useimmat ovat tasakilohertsillä
-    return True, int(whole if abs(f - whole) <= 350 or step > 150 else round(f / 100) * 100)
+    round_to = 1000 if mode == 'AM' else 50
+    return True, int(round(hz[top] / round_to) * round_to)
 
 
 class Floor:
@@ -67,7 +136,7 @@ class Floor:
 
     def limit(self, fm):
         if not self.s:
-            return None
+            return FM_FLOOR + OVER if fm else None
         low = sorted(self.s)[len(self.s) // 4]
         return (min(low, FM_FLOOR) if fm else low) + OVER
 
@@ -76,7 +145,8 @@ class Scan:
     def __init__(self, station):
         self.st, self.task = station, None
         self.hold, self.next, self.passed = False, False, []
-        self.pics, self.span = collections.deque(maxlen=60), None
+        self.pics, self.span = collections.deque(maxlen=200), None
+        self.tape = None        # vianhakua varten: kuvat tiedostoon, jos kansio 'selaus' on tehty
 
     def state(self):
         return {'k': 'scan', 'on': bool(self.task), 'hold': self.hold}
@@ -84,6 +154,8 @@ class Scan:
     def picture(self, now, lo, hi, pts):
         if self.task:
             self.pics.append((lo, hi, pts, now))
+            if self.tape is not None and len(self.tape) < 12000:
+                self.tape.append((now, lo, hi, self.st.radio.state.get('s', 0) if self.st.radio else 0, pts))
 
     def look(self, r, since):
         return find([x for x in self.pics if x[3] >= since], r.state.get('mode'), r.state.get('freq', 0))
@@ -111,6 +183,8 @@ class Scan:
             self.st.split_off(r)
         self.passed, self.next, self.span = [], False, None
         self.pics.clear()
+        self.dir = self.st.msgs.home / 'selaus'
+        self.tape = [] if self.dir.is_dir() else None
         self.task = asyncio.create_task(self.run(r, places, bool(m.get('mem'))))
         self.tell(False)
         return None
@@ -143,8 +217,11 @@ class Scan:
     async def run(self, r, places, mem):
         floors = collections.defaultdict(Floor)
         try:
-            if not mem and r.state.get('mode') != 'FM':
+            if mem or r.state.get('mode') != 'FM':
                 await self.narrow(r)
+            if not mem and r.state.get('mode') in SIDE:
+                await self.hops(r, min(places), max(places))
+                return
             while self.ok(r):
                 left, beyond = [p for p in places if not self.over(p, mem)], None
                 if not left:
@@ -162,6 +239,18 @@ class Scan:
                         await asyncio.sleep(0.02)
                     await asyncio.sleep(SETTLE_S)
                     fm, floor = r.state.get('mode') == 'FM', floors[p if mem else 0]
+                    if mem and not fm:
+                        t0 = time.monotonic()
+                        await asyncio.sleep(1.2)
+                        on = busy([x for x in self.pics if x[3] >= t0], r.state.get('mode'), r.state.get('freq', 0))
+                        log.info('muisti %s: %s %s, S %s, asema %s', p, r.state.get('freq'), r.state.get('mode'), r.state.get('s'), on)
+                        if on is not None:
+                            if on:
+                                await self.stay(r, 0, False, mem=True)
+                                if self.next:
+                                    self.next = False
+                                    self.passed.append((p, p))
+                            continue
                     s, limit = (await self.hear(r, LISTEN_S))[0], floor.limit(fm)
                     if limit is not None and s > limit and await self.station(r, p, limit, mem, fm):
                         f, wide = r.state.get('freq', 0), 0 if mem or fm else WIDE.get(r.state.get('mode'), 600)
@@ -180,9 +269,44 @@ class Scan:
             if self.span and self.st.radio is r:
                 r.send(civ.set_span(self.span), span=self.span)
             self.span = None
+            if self.tape:
+                np.savez(self.dir / ('%d.npz' % (time.time() // 60 % 20)), t=[x[0] for x in self.tape], lo=[x[1] for x in self.tape], hi=[x[2] for x in self.tape], s=[x[3] for x in self.tape], y=np.stack([np.frombuffer(x[4], np.uint8) for x in self.tape]))
+            self.tape = None
             if self.task is asyncio.current_task():
                 self.task = None
                 self.tell(False)
+
+    async def hops(self, r, lo, hi):
+        """SSB: puheasemat haetaan spektristä, 40 kHz kerrallaan."""
+        side, start = SIDE[r.state['mode']], r.state['freq']
+        n = max(1, -(-(hi - lo) // HOP))
+        centers = [round((lo + (hi - lo) * (i + 0.5) / n) / 1000) * 1000 for i in range(n)]
+        i = min(range(n), key=lambda k: abs(centers[k] - start))
+        while self.ok(r):
+            c, i = centers[i % n], i + 1
+            await self.go(r, c)
+            t0 = time.monotonic()
+            await asyncio.sleep(LOOK_S)
+            found = voices([x for x in self.pics if x[3] >= t0], side)
+            log.info('alue %d: %s', c // 1000, found)
+            half = (hi - lo) / n / 2 + 500
+            for f, _ in found or ():
+                if not self.ok(r):
+                    return
+                if not lo <= f <= hi or f <= start < f + 1000 or abs(f - c) > half or self.over(f, False):
+                    continue
+                await self.go(r, f)
+                await self.stay(r, 0, False, side)
+                if self.next:
+                    self.next = False
+                    self.passed.append((f - 1500, f + 1500))
+            start = 0
+
+    async def go(self, r, f):
+        r.send(civ.set_freq(f), freq=f)
+        while r.queue and self.ok(r):
+            await asyncio.sleep(0.02)
+        await asyncio.sleep(SETTLE_S)
 
     async def narrow(self, r):
         end = time.monotonic() + 6
@@ -210,11 +334,22 @@ class Scan:
             r.send(civ.set_freq(seen[1]), freq=seen[1])
         return seen[0]
 
-    async def stay(self, r, limit, fm):
+    async def stay(self, r, limit, fm, side=0, mem=False):
         self.next = False
         self.tell(True)
         last = time.monotonic()
         while self.ok(r) and not self.next and time.monotonic() - last < QUIET_S:
+            if mem:
+                if busy([x for x in self.pics if x[3] >= time.monotonic() - LOOK_S], r.state.get('mode'), r.state.get('freq', 0), 0.6) is not False:
+                    last = time.monotonic()
+                await asyncio.sleep(0.2)
+                continue
+            if side:
+                f, v = r.state.get('freq', 0), voices([x for x in self.pics if x[3] >= time.monotonic() - LOOK_S], side, 0.6)
+                if v and any(abs(x[0] - f) <= 700 for x in v):
+                    last = time.monotonic()
+                await asyncio.sleep(0.2)
+                continue
             if r.state.get('s', 0) > limit - 8:
                 seen = None if fm else self.look(r, time.monotonic() - LOOK_S)
                 if seen is None or seen[0]:             # pelkkä rutina ei pidä radiota paikallaan

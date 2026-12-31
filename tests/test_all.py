@@ -1,3 +1,4 @@
+import struct
 import asyncio
 import json
 import os
@@ -544,43 +545,54 @@ class Tools(Page):
 
 class Scans(Tools):
     async def test_scan_finds_right_frequency_and_continues(self):
-        on = [True]; self.f.s_at = lambda f: 48 + int(time.time() * 9) % 7; self.f.voice = (3726000, -1, lambda: on[0])
-        ws = await self.ready(); await ws.send_json({'a': 'freq', 'v': 3719500}); await asyncio.sleep(.2); go = {'a': 'scan', 'v': True, 'lo': 3720000, 'hi': 3732000, 'step': 1000}
+        on = [True]; self.f.voice = (3726000, -1, lambda: on[0]); ws = await self.ready(); go = {'a': 'scan', 'v': True, 'lo': 3722000, 'hi': 3735000, 'step': 1000}
         await ws.send_json({**go, 'step': 1}); self.assertTrue(await self.until(lambda: self.last('err'))); self.assertIsNone(self.st.scan.task)
-        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 16)); self.assertTrue(await self.until(lambda: self.f.freq == 3726000, 1), self.f.freq); self.assertEqual(self.f.span, 25000)
-        await asyncio.sleep(3.5); self.assertEqual((self.f.freq, self.last('scan')['hold']), (3726000, True))         # asema puhuu yhä
-        on[0] = False; self.assertTrue(await self.until(lambda: self.f.freq > 3728000, 6)); on[0] = True               # hiljeni: jatketaan
-        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 14)); await ws.send_json({'a': 'skip'}); await asyncio.sleep(.3); self.f.log.clear()
-        self.assertTrue(await self.until(lambda: self.f.freq == 3732000, 9)); await asyncio.sleep(4); self.assertFalse(self.last('scan')['hold'])     # ohitettuun ei palata
-        self.assertFalse([1 for _, m in self.f.log if m[0] == 5 and 3724000 <= civ.from_bcd_le(m[1:]) <= 3728000])
+        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 16)); self.assertEqual((self.f.freq, self.f.span), (3726000, 25000))
+        await asyncio.sleep(4); self.assertEqual((self.f.freq, self.last('scan')['hold']), (3726000, True))         # asema puhuu yhä
+        on[0] = False; self.assertTrue(await self.until(lambda: not self.last('scan')['hold'], 7)); on[0] = True      # hiljeni: jatketaan
+        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 9)); await ws.send_json({'a': 'skip'}); await asyncio.sleep(5); self.assertEqual((self.last('scan')['hold'], self.last('scan')['on']), (False, True))     # ohitettuun ei palata
         await ws.send_json({'a': 'ptt', 'v': True}); self.assertTrue(await self.until(lambda: self.f.tx)); f0 = self.f.freq; self.assertIsNone(self.st.scan.task); self.assertFalse(self.last('scan')['on'])
         await ws.send_json(go); await asyncio.sleep(.5); self.assertEqual(self.f.freq, f0); self.assertIsNone(self.st.scan.task)       # ei lähetyksen aikana
         await ws.send_json({'a': 'ptt', 'v': False}); self.assertTrue(await self.until(lambda: not self.f.tx)); self.assertTrue(await self.until(lambda: self.f.span == 100000))
 
     async def test_scan_passes_crackle(self):
-        t0 = time.time(); self.f.s_at = lambda f: 48; self.f.crackle = lambda: time.time() - t0 > 6; self.f.voice = (14266000, 1, lambda: True); self.f.freq, self.f.mode = 14240500, 1
-        ws = await self.ready(); await ws.send_json({'a': 'scan', 'v': True, 'lo': 14241000, 'hi': 14290000, 'step': 1000})
-        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 45)); self.assertTrue(await self.until(lambda: self.f.freq == 14266000, 1), self.f.freq)     # rutina ei pysäyttänyt, asema pysäytti
+        self.f.crackle = lambda: True; self.f.voice = (14266000, 1, lambda: True); self.f.freq, self.f.mode = 14120000, 1; self.f.center = 1
+        ws = await self.ready(); await ws.send_json({'a': 'scan', 'v': True, 'lo': 14101000, 'hi': 14350000, 'step': 1000})
+        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 30)); self.assertEqual(self.f.freq, 14266000)     # rutina ei pysäyttänyt, asema pysäytti
 
     def test_place_in_spectrum(self):
         rng = np.random.default_rng(3)
-        def frames(dial, side, f0, up=40, n=12, noise=0, w=50000):
-            hz = dial - w / 2 + (np.arange(475) + .5) * w / 475; out = []
+        def frames(dial, side, f0, up=26, n=20, noise=0, tone=0, hump=0):
+            hz = dial - 25000 + (np.arange(475) + .5) * 50000 / 475; out = []
             for _ in range(n):
                 y = rng.integers(14, 27, 475).astype(float); a = (hz - f0) * side
-                y += np.where((a > 200) & (a < 2700), up * (1 - a / 4500) * rng.uniform(.1, 1.6, 475), 0) + np.where(rng.random(475) < noise, rng.integers(30, 90, 475), 0)
-                out.append((dial - w // 2, dial + w // 2, np.clip(y, 0, 160).astype(np.uint8).tobytes(), 0))
+                y += np.where((a > 200) & (a < 2700), up * (1 - a / 4500) * rng.uniform(0, 1.6, 475), 0) + np.where(rng.random(475) < noise, rng.integers(30, 90, 475), 0)
+                y += np.where(abs(hz - dial - 3000) < 120, tone, 0) + np.where(abs(hz - dial - 8000) < 5000, hump, 0)
+                out.append((dial - 25000, dial + 25000, np.clip(y, 0, 160).astype(np.uint8).tobytes(), 0))
             return out
-        for side, mode in ((1, 'USB'), (-1, 'LSB')):
-            for f0 in (14266000, 14266500, 14267000):
-                for off in (0, 1000, 2000): ok, f = scan.find(frames(14265000 + off, side, f0), mode, 14265000 + off) if abs(14265000 + off - f0) < 2100 else (True, f0); self.assertTrue(ok); self.assertLessEqual(abs(f - f0), 200, (mode, f0, off))
-            wrong = sum(scan.find(frames(14265000, side, 0, noise=k), mode, 14265000)[0] for k in (0, .1, .3, .6) for _ in range(50)); self.assertLessEqual(wrong, 4)
-        self.assertIsNone(scan.find([], 'USB', 14265000)); self.assertIsNone(scan.find(frames(14265000, 1, 14266000, n=2), 'USB', 14265000))
+        for side in (1, -1):
+            for f0 in (14250000, 14255500, 14266000, 14244300):
+                for noise in (0, .15): v = scan.voices(frames(14255000, side, f0, noise=noise), side); self.assertEqual(len(v), 1, (side, f0, noise, v)); self.assertLessEqual(abs(v[0][0] - f0), 300 if f0 % 1000 else 0, (side, f0, noise, v))
+            wrong = sum(bool(scan.voices(frames(14255000, side, 0, noise=k), side)) for k in (0, .1, .3, .6) for _ in range(25)); self.assertLessEqual(wrong, 1)
+            self.assertEqual(scan.voices(frames(14255000, side, 0, tone=60), side), []); self.assertEqual(scan.voices(frames(14255000, side, 0, hump=30), side), [])      # kantoaalto, leveä häiriö
+        self.assertEqual(scan.voices(frames(14080000, 1, 14074000), 1), []); self.assertIsNone(scan.voices([], 1)); self.assertIsNone(scan.find(frames(14265000, 1, 14266000, n=2), 'USB', 14265000))
 
+    async def test_spectrum_is_where_it_should_be(self):
+        ws = await self.ready(); r = self.st.radio; self.f.span = 50000; pics = lambda: [struct.unpack('<BII', x[:9])[1:] for x in self.seen if isinstance(x, bytes)][-1:]
+        self.assertTrue(await self.until(lambda: r.state.get('center') == 0 and pics() == [(3699000 - 51500, 3699000 + 48500)], 8)); await ws.send_json({'a': 'mode', 'v': 'USB'})
+        self.assertTrue(await self.until(lambda: pics() == [(3699000 - 48500, 3699000 + 51500)])); await ws.send_json({'a': 'mode', 'v': 'CW'}); self.assertTrue(await self.until(lambda: pics() == [(3649000, 3749000)]))
+        self.f.center = 1; await ws.send_json({'a': 'mode', 'v': 'USB'}); self.assertTrue(await self.until(lambda: r.state.get('center') == 1 and r.state['mode'] == 'USB', 8)); self.seen.clear(); self.assertTrue(await self.until(lambda: pics() == [(3649000, 3749000)]))
+
+
+class Scans2(Tools):
     async def test_scan_ends_with_tuning_and_last_page(self):
-        self.f.s_at = lambda f: 40; ws = await self.ready(); go = {'a': 'scan', 'v': True, 'lo': 3500000, 'hi': 3800000, 'step': 1000}
-        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.f.freq == 3701000)); await ws.send_json({'a': 'freq', 'v': 7100000}); await asyncio.sleep(1); self.assertEqual(self.f.freq, 7100000)
+        self.f.s_at = lambda f: 40; ws = await self.ready(); go = {'a': 'scan', 'v': True, 'lo': 3500000, 'hi': 3800000, 'step': 1000}; d = self.st.msgs.home / 'selaus'; d.mkdir(parents=True)
+        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.f.freq != 3699000, 8)); await ws.send_json({'a': 'freq', 'v': 7100000}); await asyncio.sleep(1); self.assertEqual(self.f.freq, 7100000); self.assertEqual(np.load(next(d.iterdir()))['y'].shape[1], 475)
         await ws.send_json(go); self.assertTrue(await self.until(lambda: self.st.scan.task)); await ws.close(); self.assertTrue(await self.until(lambda: not self.st.scan.task, 3)); self.assertFalse(self.f.tx)
+
+    async def test_scan_steps_on_fm(self):
+        self.f.mode, self.f.freq = 5, 29500000; self.f.s_at = lambda f: 90 if f == 29600000 else 0; ws = await self.ready(); await ws.send_json({'a': 'scan', 'v': True, 'lo': 29510000, 'hi': 29690000, 'step': 10000})
+        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 12)); self.assertEqual(self.f.freq, 29600000)
 
     async def test_scan_memories(self):
         self.f.mem = {1: (145500000, 5, b'A'), 4: (29600000, 5, b'B'), 7: (51510000, 5, b'C')}; self.f.s_at = lambda f: 0; ws = await self.ready()
@@ -588,6 +600,12 @@ class Scans(Tools):
         await ws.send_json({'a': 'mems'}); self.assertTrue(await self.until(lambda: len(self.st.radio.mem) == 99, 8)); await ws.send_json({'a': 'scan', 'v': True, 'mem': True})
         for f in (29600000, 51510000, 145500000): self.assertTrue(await self.until(lambda: self.f.freq == f, 6))
         self.f.s_at = lambda f: 90 if f == 29600000 else 0; self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 8)); self.assertEqual(self.f.freq, 29600000)
+
+    async def test_scan_memories_stays_on_voice(self):
+        on = [True]; self.f.mem = {1: (7050000, 0, b'A'), 2: (7066000, 0, b'B'), 3: (7090000, 0, b'C')}; self.f.s_at = lambda f: 90; self.f.voice = (7066000, -1, lambda: on[0]); self.f.crackle = lambda: True
+        ws = await self.ready(); await ws.send_json({'a': 'mems'}); self.assertTrue(await self.until(lambda: len(self.st.radio.mem) == 99, 8)); await ws.send_json({'a': 'scan', 'v': True, 'mem': True})
+        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 12)); self.assertEqual(self.f.freq, 7066000); await asyncio.sleep(8); self.assertEqual((self.f.freq, self.last('scan')['hold']), (7066000, True))     # jää heti ensimmäisellä kerralla, rutinasta välittämättä
+        on[0] = False; self.assertTrue(await self.until(lambda: self.f.freq != 7066000, 9)); await asyncio.sleep(3); self.assertFalse(self.last('scan')['hold'])
 
 
 class More(Tools):
