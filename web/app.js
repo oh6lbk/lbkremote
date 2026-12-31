@@ -38,7 +38,7 @@ function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protoco
     else if(m.k==="busy"){busy=true;showOwn()}
     else if(m.k==="mem"){mems.set(m.m.ch,m.m);showMem()}
     else if(m.k==="who"){if(m.id!==my)unkey(true)}
-    else if(m.k==="cut"){unkey();cwCut();toast(T({swr:"Lähetys lopetettiin: SWR on yli 4. Tarkista antenni.",aika:"Lähetys lopetettiin: 3 minuuttia tuli täyteen.",yhteys:"Lähetys lopetettiin: yhteys katkesi hetkeksi."}[m.why]))}
+    else if(m.k==="cut"){unkey();cwCut();toast(T({swr:"Lähetys lopetettiin: SWR on yli 3. Tarkista antenni.",aika:"Lähetys lopetettiin: 3 minuuttia tuli täyteen.",yhteys:"Lähetys lopetettiin: yhteys katkesi hetkeksi."}[m.why]))}
     else if(m.k==="err"){unkey();cwCut();toast(T(m.t));showOwn()}
     else if(onExtra[m.k])onExtra[m.k](m)
     else if(m.k==="cw")cwShow(m.t)

@@ -36,7 +36,7 @@ A tap on a message **transmits at once**; tap again, press PTT or the key to sto
 
 Transmitting requires an amateur radio licence, and you are responsible for your transmissions. **The program does not
 stop you from choosing a frequency you are not allowed to transmit on.** Start with low power and a dummy load.
-There is no warranty. Transmission ends by itself if the connection is lost (1 s), SWR exceeds 4 or it lasts over
+There is no warranty. Transmission ends by itself if the connection is lost (1 s), SWR exceeds 3 or it lasts over
 3 minutes, but make sure you can also switch the radio off in another way.
 
 ## You need

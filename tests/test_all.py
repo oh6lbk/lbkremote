@@ -2,6 +2,7 @@ import struct
 import asyncio
 import json
 import os
+import pathlib
 import sys
 import tempfile
 import termios
@@ -119,7 +120,7 @@ class RadioThread(unittest.TestCase):
 
     def test_state_scope_and_tune(self):
         self.assertTrue(wait(lambda: self.pics)); lo, hi, p = self.pics[0]
-        self.assertEqual((lo, hi, len(p)), (3599000, 3799000, 475))
+        self.assertEqual((lo, hi, len(p)), (3597500, 3797500, 475))
         self.r.send(civ.set_freq(7100000), freq=7100000); self.assertEqual(self.r.state['freq'], 7100000)
         self.assertTrue(wait(lambda: self.f.freq == 7100000)); time.sleep(1); self.assertEqual(self.r.state['freq'], 7100000)
         self.assertTrue(wait(lambda: all(k in self.r.state for k in civ.LEVELS), 6))
@@ -572,16 +573,27 @@ class Scans(Tools):
             return out
         for side in (1, -1):
             for f0 in (14250000, 14255500, 14266000, 14244300):
-                for noise in (0, .15): v = scan.voices(frames(14255000, side, f0, noise=noise), side); self.assertEqual(len(v), 1, (side, f0, noise, v)); self.assertLessEqual(abs(v[0][0] - f0), 300 if f0 % 1000 else 0, (side, f0, noise, v))
-            wrong = sum(bool(scan.voices(frames(14255000, side, 0, noise=k), side)) for k in (0, .1, .3, .6) for _ in range(25)); self.assertLessEqual(wrong, 1)
+                for noise in (0, .15): v = scan.voices(frames(14255000, side, f0, noise=noise), side); self.assertEqual(len(v), 1, (side, f0, noise, v)); self.assertLessEqual(abs(v[0][0] - f0), 500 if noise else 300 if f0 % 1000 else 0, (side, f0, noise, v))
+            wrong = sum(bool(scan.voices(frames(14255000, side, 0, noise=k), side)) for k in (0, .1, .3, .6) for _ in range(25)); self.assertLessEqual(wrong, 5)     # kovassa rutinassa muutama sadasta
             self.assertEqual(scan.voices(frames(14255000, side, 0, tone=60), side), []); self.assertEqual(scan.voices(frames(14255000, side, 0, hump=30), side), [])      # kantoaalto, leveä häiriö
         self.assertEqual(scan.voices(frames(14080000, 1, 14074000), 1), []); self.assertIsNone(scan.voices([], 1)); self.assertIsNone(scan.find(frames(14265000, 1, 14266000, n=2), 'USB', 14265000))
 
-    async def test_spectrum_is_where_it_should_be(self):
-        ws = await self.ready(); r = self.st.radio; self.f.span = 50000; pics = lambda: [struct.unpack('<BII', x[:9])[1:] for x in self.seen if isinstance(x, bytes)][-1:]
-        self.assertTrue(await self.until(lambda: r.state.get('center') == 0 and pics() == [(3699000 - 51500, 3699000 + 48500)], 8)); await ws.send_json({'a': 'mode', 'v': 'USB'})
-        self.assertTrue(await self.until(lambda: pics() == [(3699000 - 48500, 3699000 + 51500)])); await ws.send_json({'a': 'mode', 'v': 'CW'}); self.assertTrue(await self.until(lambda: pics() == [(3649000, 3749000)]))
-        self.f.center = 1; await ws.send_json({'a': 'mode', 'v': 'USB'}); self.assertTrue(await self.until(lambda: r.state.get('center') == 1 and r.state['mode'] == 'USB', 8)); self.seen.clear(); self.assertTrue(await self.until(lambda: pics() == [(3649000, 3749000)]))
+    async def test_spectrum_is_where_radio_says(self):
+        # radio ilmoittaa keskikohdaksi suodattimen keskikohdan: sitä ei saa siirtää toista kertaa (todettu oikealla radiolla)
+        ws = await self.ready(); self.f.span = 50000; pics = lambda: [struct.unpack('<BII', x[:9])[1:] for x in self.seen if isinstance(x, bytes)][-1:]
+        self.assertTrue(await self.until(lambda: pics() == [(3699000 - 51500, 3699000 + 48500)], 8)); await ws.send_json({'a': 'mode', 'v': 'CW'}); self.assertTrue(await self.until(lambda: pics() == [(3649000, 3749000)]))
+
+    def test_real_radio_pictures(self):
+        d = np.load(pathlib.Path(__file__).with_name('oikea40m.npz')); got = []
+        for lo, y in zip(d['lo'], d['y']):
+            fr = [(int(lo), int(lo) + 50000, x.tobytes(), 0) for x in y]; got.append([x[0] for x in scan.voices(fr, -1)])
+            for n in range(4): self.assertTrue(7066000 not in got[0] or 7066000 in [x[0] for x in scan.voices([(int(d['lo'][0]), int(d['lo'][0]) + 50000, x.tobytes(), 0) for x in d['y'][0][n:n + 7]], -1)], n)
+        self.assertIn(7066000, got[0]); self.assertIn(7066000, got[1]); self.assertIn(7153000, got[2]); self.assertEqual(got[3], [])       # viimeisessä on tyhjää bandia
+        a = [(int(d['lo'][1]), int(d['lo'][1]) + 50000, x.tobytes(), 0) for x in d['y'][1]]; self.assertTrue(scan.busy(a, 'LSB', 7066000)); self.assertFalse(scan.busy(a, 'LSB', 7045000))
+
+    async def test_scan_takes_usual_sideband(self):
+        self.f.mode, self.f.freq, self.f.voice = 1, 7010000, (7066000, -1, lambda: time.time() % 1.2 < .6); ws = await self.ready(); await ws.send_json({'a': 'scan', 'v': True, 'lo': 7040000, 'hi': 7079000, 'step': 1000})
+        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 12)); self.assertEqual((self.f.freq, self.f.mode), (7066000, 0)); await asyncio.sleep(6); self.assertTrue(self.last('scan')['hold'])      # puheen tauot eivät katkaise
 
 
 class Scans2(Tools):

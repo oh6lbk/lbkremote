@@ -19,78 +19,84 @@ QUIET_S = 3.0           # asema on ollut hiljaa näin kauan: jatketaan
 
 SPAN = 25000            # spektri on selauksen ajan näin kapea: aseman paikka näkyy noin 100 Hz:n tarkkuudella
 HOP = 40000             # SSB:llä kuunnellaan näin leveä alue kerralla
-LOOK_S = 1.6            # spektriä katsotaan näin kauan ennen päätöstä
-PART = 50               # puhetta on oltava puolet ajasta; rutina ei silloin jää kuvaan
-CLEAR = 6               # asema erottuu spektrissä ympäristöstään vähintään näin paljon
+LOOK_S = 2.5            # spektriä katsotaan näin kauan: puheessa on taukoja
+CLEAR = 3               # asema erottuu kuvien keskiarvossa ympäristöstään vähintään näin paljon
 WIDE = {'AM': 4500}     # kuinka lähellä seuraava askel kuulisi yhä samaa asemaa
 SNAP = 300
+RUTINA = 5              # näin monta kertaa kaistojen tavallista vaihtelua vahvempi
 SIDE = {'USB': 1, 'LSB': -1}
 # FT8- ja FT4-taajuudet: leveä jatkuva signaali näyttää puheelta
 DIGI = [x * 1000 for x in (1840, 3573, 3575, 5357, 7047, 7074, 10136, 10140, 14074, 14080, 18100, 18104, 21074, 21140, 24915, 24919, 28074, 28180, 50313, 50318, 70154)]
 
 
 def spectrum(frames):
-    """Yksi kuva monesta: hetkelliset rasahdukset jäävät pois, tavuittain vaihteleva puhe jää."""
+    """Kuvien keskiarvo: (alku, loppu, pisteet). Koko kuvan nostava rasahdus tasataan pois.
+    Radio lähettää noin 4 kuvaa sekunnissa, ja puhe näkyy niistä vajaassa puolessa: mediaani hävittäisi sen."""
     frames = [x for x in frames if x[:2] == frames[-1][:2]] if frames else []
     if len(frames) < 4:
         return None
-    lo, hi = frames[-1][:2]
-    a = np.stack([np.frombuffer(x[2], np.uint8) for x in frames]).astype(float)
-    base = np.median(a, axis=1, keepdims=True)          # koko kuvan nostava rasahdus tasataan pois
-    y = np.percentile(a - base + np.median(base), PART, axis=0)
-    return lo, hi, np.convolve(np.pad(y, 1, 'edge'), np.ones(3) / 3, 'valid')
+    y = np.stack([np.frombuffer(x[2], np.uint8) for x in frames]).astype(float)
+    return (*frames[-1][:2], (y - np.median(y, axis=1, keepdims=True)).mean(axis=0))
+
+
+def noise(w):
+    """Kuinka paljon yhtä leveät kaistat vaihtelevat ilman asemia: rutina kasvattaa tätä."""
+    q1, mid, q3 = np.percentile(w, (25, 50, 75))
+    return min(q3 - mid, mid - q1) / 0.67
 
 
 def voices(frames, side, ease=1.0):
-    """Puheasemat spektrissä: [(virityskohta, voimakkuus)]. Puhe on 2-3 kHz leveä kaista, jonka kantoaallon puoleinen
-    reuna on jyrkkä. Rutina nostaa koko spektriä, kantoaalto ja sähkötys ovat kapeita. None = kuvia on liian vähän."""
+    """Puheasemat spektrissä: [(virityskohta, voimakkuus)]. Puhe täyttää 2-3 kHz kantoaallosta toiselle puolelle,
+    ja vastakkainen puoli on tyhjä. Kantoaalto ja sähkötys ovat kapeita. None = kuvia on liian vähän."""
     pic = spectrum(frames)
     if pic is None:
         return None
     lo, hi, y = pic
-    step, mid = (hi - lo) / len(y), float(np.median(y))
-    need = max(CLEAR, 5 * (mid - float(np.percentile(y, 25)))) * ease
-    total = np.concatenate([[0], np.cumsum(y)])
+    if side > 0:
+        lo, hi, y = -hi, -lo, y[::-1]       # USB peilattuna on kuin LSB
+    step = (hi - lo) / len(y)
+    n = round(2600 / step)
+    w = np.convolve(y, np.ones(n) / n, 'valid')
+    mid, need = float(np.median(w)), max(CLEAR, RUTINA * noise(w)) * ease
+    total = np.concatenate([[0], np.cumsum(y - mid)])
+
+    grid = np.arange(np.ceil((lo + 2700) / 100) * 100, hi - 100, 100)
 
     def level(a, b):
-        i, j = sorted(((a - lo) / step, (b - lo) / step))
-        i, j = max(0, round(i)), min(len(y), round(j))
-        return (total[j] - total[i]) / (j - i) if j > i else mid
+        i = np.clip(np.round((grid + a - lo) / step), 0, len(y)).astype(int)
+        j = np.clip(np.round((grid + b - lo) / step), 0, len(y)).astype(int)
+        return (total[j] - total[i]) / np.maximum(1, j - i)
 
-    def score(f):
-        a, b = f + side * 300, f + side * 2400
-        if min(a, b) < lo or max(a, b) > hi:
-            return 0
-        inside = level(a, b)
-        got = min(inside - mid, inside - level(f - side * 1000, f - side * 100))
-        if got < need * 0.7 or inside - level(f + side * 3000, f + side * 3800) < 0.4 * got:
-            return 0
-        i, j = sorted((round((a - lo) / step), round((b - lo) / step)))
-        return got if np.mean(y[i:j] > mid + 0.35 * (inside - mid)) >= 0.7 else 0
-
-    grid = np.arange(np.ceil(lo / 100) * 100, hi, 100)
-    s, out = np.array([score(f) for f in grid]), []
-    while len(s) and s.max() >= need:
+    inside = level(-2700, -100)
+    # kapea signaali: kaikki teho on yhdessä kohdassa
+    thirds = np.sort([level(-1000, -100), level(-1850, -1000), level(-2700, -1850)], axis=0)
+    good = (inside >= need) & (thirds[1] >= 0.35 * inside) & (level(-4300, -3500) <= 0.6 * inside) & (level(0, 700) <= 0.7 * inside)
+    s = np.where(good, level(-2700, 0) + 0.6 * level(-900, -100) - 1.2 * np.maximum(0, level(0, 700)), 0)
+    for i in np.flatnonzero(s > 0):
+        k = round((grid[i] - 2700 - lo) / step)
+        if np.mean(y[k:k + n] - mid > 0.3 * inside[i]) < 0.35:
+            s[i] = 0
+    out = []
+    while len(s) and s.max() > 0:
         i = int(s.argmax())
         f, top = int(grid[i]), float(s[i])
         whole = round(f / 1000) * 1000              # useimmat ovat tasakilohertsillä
-        if abs(f - whole) <= SNAP and score(whole) >= 0.8 * top:
+        if abs(f - whole) <= SNAP:
             f = whole
+        s[abs(grid - grid[i]) < 2700] = 0
+        f = -f if side > 0 else f
         if not any(-1000 <= f - x <= 3000 for x in DIGI):
             out.append((f, round(top)))
-        s[abs(grid - grid[i]) < 2500] = 0
     return sorted(out)
 
 
 def busy(frames, mode, dial, ease=1.0):
     """Muistipaikka: taajuus on jo oikea, joten riittää, että siinä on ympäristöään vahvempi signaali.
     Verrataan muihin yhtä leveisiin kaistoihin: rutina nostaa niitäkin."""
-    frames = [x for x in frames if x[:2] == frames[-1][:2]] if frames else []
-    if len(frames) < 4:
+    pic = spectrum(frames)
+    if pic is None:
         return None
-    lo, hi = frames[-1][:2]
-    y = np.stack([np.frombuffer(x[2], np.uint8) for x in frames]).astype(float)
-    y = (y - np.median(y, axis=1, keepdims=True)).mean(axis=0)
+    lo, hi, y = pic
     side = SIDE.get(mode, 0)
     a, b = sorted((dial + side * 300, dial + side * 2400)) if side else (dial - 400, dial + 400) if mode in ('CW', 'CW-R') else (dial - 2500, dial + 2500)
     step = (hi - lo) / len(y)
@@ -98,8 +104,7 @@ def busy(frames, mode, dial, ease=1.0):
     w = np.convolve(y, np.ones(n) / n, 'valid')
     if not 0 <= k < len(w):
         return None
-    q1, mid, q3 = np.percentile(w, (25, 50, 75))
-    return bool(w[k] - mid >= ease * max(4, 3.5 * min(q3 - mid, mid - q1) / 0.67))
+    return bool(w[k] - np.median(w) >= ease * max(4, 3.5 * noise(w)))
 
 
 def find(frames, mode, dial):
@@ -278,7 +283,10 @@ class Scan:
 
     async def hops(self, r, lo, hi):
         """SSB: puheasemat haetaan spektristä, 40 kHz kerrallaan."""
-        side, start = SIDE[r.state['mode']], r.state['freq']
+        mode = 'LSB' if hi < 10000000 and not 5200000 < lo < 5500000 else 'USB'      # näin bandeilla puhutaan
+        if r.state['mode'] != mode:
+            r.send(*civ.set_mode(mode, False), mode=mode, data=False)
+        side, start = SIDE[mode], r.state['freq']
         n = max(1, -(-(hi - lo) // HOP))
         centers = [round((lo + (hi - lo) * (i + 0.5) / n) / 1000) * 1000 for i in range(n)]
         i = min(range(n), key=lambda k: abs(centers[k] - start))
@@ -286,7 +294,10 @@ class Scan:
             c, i = centers[i % n], i + 1
             await self.go(r, c)
             t0 = time.monotonic()
-            await asyncio.sleep(LOOK_S)
+            while self.ok(r) and time.monotonic() - t0 < LOOK_S:     # lyhyissä paloissa: lopetus tehoaa heti
+                await asyncio.sleep(0.1)
+            if not self.ok(r):
+                return
             found = voices([x for x in self.pics if x[3] >= t0], side)
             log.info('alue %d: %s', c // 1000, found)
             half = (hi - lo) / n / 2 + 500
@@ -339,14 +350,8 @@ class Scan:
         self.tell(True)
         last = time.monotonic()
         while self.ok(r) and not self.next and time.monotonic() - last < QUIET_S:
-            if mem:
+            if mem or side:
                 if busy([x for x in self.pics if x[3] >= time.monotonic() - LOOK_S], r.state.get('mode'), r.state.get('freq', 0), 0.6) is not False:
-                    last = time.monotonic()
-                await asyncio.sleep(0.2)
-                continue
-            if side:
-                f, v = r.state.get('freq', 0), voices([x for x in self.pics if x[3] >= time.monotonic() - LOOK_S], side, 0.6)
-                if v and any(abs(x[0] - f) <= 700 for x in v):
                     last = time.monotonic()
                 await asyncio.sleep(0.2)
                 continue

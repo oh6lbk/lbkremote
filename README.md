@@ -31,7 +31,7 @@ ja puhelin avaa siltä sivun. Puhelimeen ei tarvitse asentaa mitään; Androidil
 
 Lähettäminen vaatii radioamatööriluvan, ja sinä vastaat lähetyksistäsi. **Ohjelma ei estä valitsemasta taajuutta,
 jolla sinulla ei ole lupaa lähettää.** Kokeile ensin pienellä teholla ja keinokuormalla. Ohjelmalla ei ole takuuta.
-Lähetys päättyy itsestään, jos yhteys katkeaa (1 s), SWR ylittää 4 tai lähetys kestää yli 3 minuuttia, mutta
+Lähetys päättyy itsestään, jos yhteys katkeaa (1 s), SWR ylittää 3 tai lähetys kestää yli 3 minuuttia, mutta
 varmista silti, että saat radion sammutettua muullakin tavalla.
 
 ## Tarvitset

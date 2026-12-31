@@ -21,7 +21,7 @@ log = logging.getLogger('radio')
 
 HOLD_S = 1.0        # näin kauan lähetys jatkuu ilman uutta vahvistusta
 MAX_TX_S = 180      # yhtäjaksoisen lähetyksen enimmäispituus
-MAX_SWR = 4.0
+MAX_SWR = 3.0
 SWR_MIN_PO = 12     # SWR-lukema on luotettava vasta, kun tehoa lähtee
 ANSWER_S = 0.12     # radion vastausta odotetaan enintään näin kauan ennen seuraavaa komentoa
 CW_LEAD_S = 0.2     # radio vaihtuu ensin lähetykselle; muuten ensimmäinen piste venyy pitkäksi
@@ -113,7 +113,7 @@ SLOW = [civ.frame(0x03), civ.TX_READ, civ.frame(0x04), civ.frame(0x1A, 0x06), ci
         *(civ.frame(0x14, c) for c in civ.LEVELS.values()), civ.frame(0x14, 0x0C), civ.frame(0x03),
         *(civ.frame(0x16, c) for c in civ.SWITCHES.values()), civ.TX_READ,
         civ.ATT_READ, civ.AMP_READ, civ.AGC_READ, civ.WIDTH_READ, *civ.RIT_READ, civ.frame(0x03),
-        civ.SPLIT_READ, civ.TX_FREQ_READ, civ.frame(0x1C, 0x01), civ.frame(0x27, 0x15, 0x00), civ.CENTER_READ]
+        civ.SPLIT_READ, civ.TX_FREQ_READ, civ.frame(0x1C, 0x01), civ.frame(0x27, 0x15, 0x00)]
 
 
 class Radio(threading.Thread):
@@ -379,7 +379,7 @@ class Radio(threading.Thread):
                     if self.heard and not self.state['link']:
                         self.off, self.known = False, True
                         with self.lock:
-                            self.queue.extend((*civ.SETUP_READ, civ.CENTER_READ))
+                            self.queue.extend(civ.SETUP_READ)
                         self._merge({'link': True, 'why': ''})
                 if now - (self.heard or opened) > 2.5:
                     if self.state['link']:

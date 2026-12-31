@@ -117,7 +117,6 @@ class FakeRadio(threading.Thread):
         elif c == 0x08 and d: self.memch = civ.from_bcd(d)
         elif c == 0x0A and self.memch in self.mem: self.freq, self.mode = self.mem[self.memch][:2]
         elif c == 0x09: self.mem[self.memch] = (self.freq, self.mode, b'')
-        elif c == 0x27 and d == b'\x1c': self.say(0x27, 0x1C, self.center)
         elif c == 0x27 and d[:1] == b'\x15':
             if len(d) == 2: self.say(0x27, 0x15, 0, *civ.bcd_le(self.span))
             else: self.span = civ.from_bcd_le(d[2:]); self.say(0xFB)
@@ -131,7 +130,8 @@ class FakeRadio(threading.Thread):
 
     def picture(self):
         if self.tx: return
-        lo, w, t = self.freq - self.span + ({0: -1500, 1: 1500}.get(self.mode, 0) if self.center == 0 else 0), 2 * self.span, time.time()
+        mid = self.freq + ({0: -1500, 1: 1500}.get(self.mode, 0) if self.center == 0 else 0)
+        lo, w, t = mid - self.span, 2 * self.span, time.time()
         p = [random.randint(14, 26) for _ in range(475)]
         def sig(f, width, a):
             c = (f - lo) / w * 475
@@ -145,7 +145,7 @@ class FakeRadio(threading.Thread):
                 a = (lo + (i + .5) * w / 475 - f0) * side
                 if 200 < a < 2700: p[i] = min(160, int(p[i] + 70 * (1 - a / 4500) * random.uniform(.1, 1)))
         if self.crackle(): p = [min(160, x + (random.randint(30, 90) if random.random() < .3 else 0)) for x in p]
-        self.say(0x27, 0, 0, 1, 0x11, 0, *civ.bcd_le(self.freq), *civ.bcd_le(self.span), 0)
+        self.say(0x27, 0, 0, 1, 0x11, 0, *civ.bcd_le(mid), *civ.bcd_le(self.span), 0)
         for i in range(2, 12):
             self.say(0x27, 0, 0, *civ.bcd(i, 1), 0x11, *p[(i - 2) * 50:(i - 1) * 50])
 

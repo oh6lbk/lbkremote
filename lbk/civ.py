@@ -137,12 +137,6 @@ TX_ON, TX_OFF, TX_READ = frame(0x1C, 0, 1), frame(0x1C, 0, 0), frame(0x1C, 0)
 POWER_OFF = frame(0x18, 0)
 POWER_ON = b'\xfe' * 150 + frame(0x18, 1)   # herätys vaatii pitkän alun 115200 nopeudella
 SCOPE_ON = (frame(0x27, 0x10, 1), frame(0x27, 0x11, 1))
-CENTER_READ = frame(0x27, 0x1C)     # spektrin keskikohta: 0 = suodattimen keskellä (tehdasasetus), 1 ja 2 = viritystaajuudella
-
-
-def scope_shift(state):
-    """Radio ilmoittaa spektrin keskikohdaksi viritystaajuuden, vaikka se piirtäisi kuvan suodattimen keskikohdan ympärille."""
-    return {'USB': 1500, 'LSB': -1500}.get(state.get('mode'), 0) if state.get('center') == 0 else 0
 
 CW_STOP = frame(0x17, 0xFF)
 
@@ -254,8 +248,6 @@ def decode(msg):
             return {'tx': d[1] == 1}
         if cmd == 0x1C and len(d) == 2 and d[0] == 1:
             return {'tuner': d[1]}
-        if cmd == 0x27 and len(d) in (2, 3) and d[0] == 0x1C and d[-1] < 3:
-            return {'center': d[-1]}
         if cmd == 0x27 and len(d) == 7 and d[0] == 0x15:
             return {'span': from_bcd_le(d[2:])}
     except ValueError:
