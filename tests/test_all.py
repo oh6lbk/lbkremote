@@ -513,10 +513,15 @@ class Extras(Page):
         self.assertEqual([u.newest(tag(*x)) for x in ((), ('v0.9.1',), ('v' + VERSION,), ('v0.9.2', 'v0.10', 'roska'), ('v1.0 <b>',))], [None, None, None, '0.10', None])
         for f in ('README.md', 'README.en.md'):
             with open(os.path.join(os.path.dirname(__file__), '..', f), encoding='utf-8') as x: self.assertIn(' ' + VERSION + '.**', x.read())
+        apk = lambda t, *names, **k: {'tag_name': t, 'assets': [{'name': x, 'browser_download_url': 'https://paha.example/x'} for x in names], **k}
+        got = lambda *r: (u.newest_app(r) or {}).get('u', '').replace(u.FILES, '')
+        self.assertEqual(got(apk('v0.9.7', 'lbkremote-1.10.apk'), apk('v0.9.6', 'lbkremote-1.9.apk', 'lue.txt')), '/v0.9.7/lbkremote-1.10.apk')
+        self.assertEqual(got(apk('v0.9.6', 'lbkremote-1.2.apk'), apk('v0.9.5', 'lbkremote-1.2.apk')), '/v0.9.6/lbkremote-1.2.apk')
+        self.assertEqual([got(), got({'tag_name': 'v1.0'}), got(apk('v1.0', 'muu-9.9.apk', 'lbkremote-9.apk/../x')), got(apk('v1/..', 'lbkremote-9.9.apk')), got(apk('v2.0', 'lbkremote-9.9.apk', draft=True))], [''] * 5)
         n = []
-        async def rel(req): n.append(1); return web.json_response(tag('v9.1', 'v9.0'))
+        async def rel(req): n.append(1); return web.json_response([apk('v9.1', 'lbkremote-1.3.apk'), *tag('v9.0')])
         app = web.Application(); app.router.add_get('/r', rel); run = web.AppRunner(app); await run.setup(); site = web.TCPSite(run, '127.0.0.1', 0); await site.start()
-        u.url = 'http://127.0.0.1:%d/r' % site._server.sockets[0].getsockname()[1]; ver = lambda new: any(x == {'k': 'ver', 'v': VERSION, 'new': new} for x in self.seen if isinstance(x, dict))
+        u.url = 'http://127.0.0.1:%d/r' % site._server.sockets[0].getsockname()[1]; ver = lambda new: any(x == {'k': 'ver', 'v': VERSION, 'new': new, 'app': new and {'v': '1.3', 'u': u.FILES + '/v9.1/lbkremote-1.3.apk'}} for x in self.seen if isinstance(x, dict))
         await self.join(); self.assertTrue(await self.until(lambda: ver(None))); await asyncio.sleep(.7); self.assertEqual(n, []); u.on = True
         self.assertTrue(await self.until(lambda: ver('9.1'))); await asyncio.sleep(1.2); self.assertEqual(n, [1]); await run.cleanup()
 

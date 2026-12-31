@@ -194,10 +194,11 @@ class Spots:
 class Updates:
     """Kysyy GitHubista kerran päivässä uusimman version numeron. Ei lataa eikä asenna mitään."""
     URL = 'https://api.github.com/repos/oh6lbk/lbkremote/releases?per_page=5'
+    FILES = 'https://github.com/oh6lbk/lbkremote/releases/download'
 
     def __init__(self, url=URL, every=86400):
         self.url, self.every = url, every
-        self.on, self.new, self.next = False, None, 0.0
+        self.on, self.new, self.app, self.next = False, None, None, 0.0
 
     @staticmethod
     def number(text):
@@ -208,8 +209,19 @@ class Updates:
         best = max((self.number(r.get('tag_name')) for r in releases if not r.get('draft')), default=())
         return '.'.join(map(str, best)) if best > self.number(VERSION) else None
 
+    def newest_app(self, releases):
+        """Android-sovelluksen uusin versio ja latausosoite. Osoite kootaan itse, ei oteta vastauksesta."""
+        best = ()
+        for r in releases:
+            tag = self.number(r.get('tag_name'))
+            for a in r.get('assets') or () if tag and not r.get('draft') else ():
+                m = re.fullmatch(r'lbkremote-(\d{1,4}(?:\.\d{1,4}){1,3})\.apk', str(a.get('name')))
+                if m:
+                    best = max(best, (self.number(m[1]), tag, m[1], '%s/%s/%s' % (self.FILES, r['tag_name'], m[0])))
+        return {'v': best[2], 'u': best[3]} if best else None
+
     def state(self):
-        return {'k': 'ver', 'v': VERSION, 'new': self.new}
+        return {'k': 'ver', 'v': VERSION, 'new': self.new, 'app': self.app}
 
     async def run(self, wanted, tell):
         while True:
@@ -220,7 +232,8 @@ class Updates:
             try:
                 async with ClientSession(timeout=ClientTimeout(total=15)) as s, s.get(self.url) as r:
                     r.raise_for_status()
-                    self.new = self.newest(json.loads(await r.content.read(1000000)))
+                    found = json.loads(await r.content.read(1000000))
+                    self.new, self.app = self.newest(found), self.newest_app(found)
                 tell(self.state())
             except Exception as e:              # ilman verkkoa ohjelma toimii kuten ennenkin
                 log.info('version tarkistus: %s', type(e).__name__)

@@ -2,7 +2,7 @@
 
 *[Suomeksi](README.md)*
 
-> **Test version 0.9.6.** The program has been tried with only one IC-7300, and the installation has not yet been tried
+> **Test version 0.9.7.** The program has been tried with only one IC-7300, and the installation has not yet been tried
 > on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -100,7 +100,7 @@ You need Android 8 or newer, and version 0.9.5 or newer of the program on the Ra
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 
 The app has been tried on only one phone (OnePlus). Try transmitting with low power first.
-**When a volume button is the PTT, it transmits at once**, so take care not to press it by accident. The app does not update itself or tell about its own new versions.
+**When a volume button is the PTT, it transmits at once**, so take care not to press it by accident. The app does not update itself, but the *Set* tab tells about a new version and gives a download link.
 
 ## Security
 

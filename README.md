@@ -2,7 +2,7 @@
 
 *[In English](README.en.md)*
 
-> **Testiversio 0.9.6.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
+> **Testiversio 0.9.7.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
 > Raspberryllä. Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -95,7 +95,7 @@ Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uud
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 
 Sovellusta on kokeiltu vasta yhdellä puhelimella (OnePlus). Kokeile lähetystä ensin pienellä teholla.
-**Kun äänenvoimakkuuspainike on PTT, se lähettää heti**, joten varo painamasta sitä vahingossa. Sovellus ei päivity itsestään eikä kerro omasta uudesta versiostaan.
+**Kun äänenvoimakkuuspainike on PTT, se lähettää heti**, joten varo painamasta sitä vahingossa. Sovellus ei päivity itsestään, mutta uudesta versiosta tulee ilmoitus ja latauslinkki välilehdelle *Säädöt*.
 
 ## Turvallisuus
 
