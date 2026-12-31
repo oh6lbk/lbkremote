@@ -535,6 +535,60 @@ class Extras(Page):
         await asyncio.sleep(2); self.assertLessEqual(sum(isinstance(x, bytes) for x in self.seen), 7)
 
 
+class More(Page):
+    def last(self, k): return next((x for x in reversed(self.seen) if isinstance(x, dict) and x.get('k') == k), {})
+
+    async def ready(self):
+        ws = await self.join(); await self.st.take(); self.assertTrue(await self.until(lambda: self.st.radio.state.get('freq') and self.st.radio.state.get('mode') and 's' in self.st.radio.state, 8)); return ws
+
+    async def test_scan_stops_at_station_and_continues(self):
+        on = [True]; self.f.s_at = lambda f: 150 if on[0] and f == 3706000 else 200 if f == 3709000 else 48 + int(time.time() * 9) % 7
+        ws = await self.ready(); go = {'a': 'scan', 'v': True, 'lo': 3700000, 'hi': 3710000, 'step': 1000}
+        await ws.send_json({**go, 'step': 1}); self.assertTrue(await self.until(lambda: self.last('err'))); self.assertIsNone(self.st.scan.task)
+        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 10)); self.assertEqual(self.f.freq, 3706000)
+        await asyncio.sleep(3.5); self.assertEqual(self.f.freq, 3706000)                                     # asema puhuu yhä
+        on[0] = False; self.assertTrue(await self.until(lambda: self.f.freq == 3709000 and self.last('scan').get('hold'), 8))      # hiljeni: jatketaan
+        await ws.send_json({'a': 'skip'}); self.assertTrue(await self.until(lambda: self.f.freq == 3700000, 3)); self.f.log.clear()
+        self.assertTrue(await self.until(lambda: self.f.freq == 3710000, 9)); self.assertFalse(any(m[0] == 5 and civ.from_bcd_le(m[1:]) == 3709000 for _, m in self.f.log))   # ohitettuun ei palata
+        await ws.send_json({'a': 'ptt', 'v': True}); self.assertTrue(await self.until(lambda: self.f.tx)); f0 = self.f.freq; self.assertIsNone(self.st.scan.task); self.assertFalse(self.last('scan')['on'])
+        await ws.send_json(go); await asyncio.sleep(.5); self.assertEqual(self.f.freq, f0); self.assertIsNone(self.st.scan.task)       # ei lähetyksen aikana
+        await ws.send_json({'a': 'ptt', 'v': False}); self.assertTrue(await self.until(lambda: not self.f.tx))
+
+    async def test_scan_ends_with_tuning_and_last_page(self):
+        self.f.s_at = lambda f: 40; ws = await self.ready(); go = {'a': 'scan', 'v': True, 'lo': 3500000, 'hi': 3800000, 'step': 1000}
+        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.f.freq == 3701000)); await ws.send_json({'a': 'freq', 'v': 7100000}); await asyncio.sleep(1); self.assertEqual(self.f.freq, 7100000)
+        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.st.scan.task)); await ws.close(); self.assertTrue(await self.until(lambda: not self.st.scan.task, 3)); self.assertFalse(self.f.tx)
+
+    async def test_scan_memories(self):
+        self.f.mem = {1: (145500000, 5, b'A'), 4: (29600000, 5, b'B'), 7: (51510000, 5, b'C')}; self.f.s_at = lambda f: 0; ws = await self.ready()
+        await ws.send_json({'a': 'scan', 'v': True, 'mem': True}); self.assertTrue(await self.until(lambda: 'muistit' in self.last('err').get('t', '')))
+        await ws.send_json({'a': 'mems'}); self.assertTrue(await self.until(lambda: len(self.st.radio.mem) == 99, 8)); await ws.send_json({'a': 'scan', 'v': True, 'mem': True})
+        for f in (29600000, 51510000, 145500000): self.assertTrue(await self.until(lambda: self.f.freq == f, 6))
+        self.f.s_at = lambda f: 90 if f == 29600000 else 0; self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 8)); self.assertEqual(self.f.freq, 29600000)
+
+    async def test_keep_last_seconds(self):
+        ws = await self.join(); await ws.send_json({'a': 'keep'}); self.assertTrue(await self.until(lambda: self.last('err'))); await self.st.take()
+        self.assertTrue(await self.until(lambda: len(self.st.capture.past) > 150 and self.st.radio.state.get('mode'), 9)); await ws.send_json({'a': 'keep'})
+        self.assertTrue(await self.until(lambda: self.last('keeps').get('l'))); k = self.last('keeps')['l'][0]; self.assertEqual((k['hz'], k['mode']), (3699000, 'LSB')); u = self.url + '/nauha/%d.wav' % k['id']
+        async with self.s.get(u) as x: b = await x.read(); self.assertEqual(x.headers['Content-Type'], 'audio/wav')
+        async with self.s.get(u + '?lataa') as x: self.assertIn('-3699kHz-LSB.wav', x.headers['Content-Disposition'])
+        async with ClientSession() as s:
+            async with s.get(u) as x: self.assertEqual(x.status, 403)
+        self.assertEqual((b[:4], int.from_bytes(b[24:28], 'little')), (b'RIFF', 16000)); y = np.frombuffer(b[44:], '<i2').astype(float); self.assertGreater(len(y), 16000 * 2.9)
+        self.assertAlmostEqual(np.abs(np.fft.rfft(y)).argmax() * 16000 / len(y), 440, delta=2); self.assertAlmostEqual(np.abs(y[200:-200]).max(), 8000, delta=250)
+        await ws.send_json({'a': 'keepdel', 'v': k['id']}); self.assertTrue(await self.until(lambda: self.last('keeps')['l'] == []))
+        for _ in range(23): self.st.keeps.save([np.zeros(960, np.int16)] * 60, 7100000, '')
+        self.assertEqual(len(self.st.keeps.files()), 20); await self.st.give(); self.assertEqual(len(self.st.capture.past), 0)
+
+    async def test_log_backup_and_known_station(self):
+        g = self.st.log; g.add('OH2BB', 3700000, 'LSB'); g.add('SM/OH2BB/P', 14200000, 'USB'); ws = await self.join(); self.assertTrue(await self.until(lambda: self.last('log').get('new') == 2))
+        async with self.s.head(self.url + '/loki.adi') as x: self.assertEqual(g.state()['new'], 2)
+        async with self.s.get(self.url + '/loki.adi') as x: await x.read()
+        self.assertTrue(await self.until(lambda: self.last('log').get('new') == 0)); g.remove(2); g.add('OH3CC', 7100000, 'CW')
+        self.assertEqual([extras.Log(self.st.msgs.home).state()['new'], g.rows[-1]['id']], [1, 3])
+        await ws.send_json({'a': 'worked', 'v': 'oh2bb/m'}); self.assertTrue(await self.until(lambda: self.last('worked').get('b') == ['80m'])); self.assertEqual((self.last('worked')['n'], self.last('worked')['l'][0]['call']), (1, 'OH2BB'))
+
+
 class Closing(unittest.IsolatedAsyncioTestCase):
     async def test_closes_even_when_told_twice(self):
         port = 18000 + os.getpid() % 2000

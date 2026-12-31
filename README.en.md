@@ -21,13 +21,16 @@ optional [Android app](#android-app).
 - Filter, preamp and attenuator, notch, AGC, RIT and noise reduction for listening
 - CW and voice messages with one tap
 - DX list with calls on the spectrum, contact log and ADIF file
+- Scanning: the radio steps through the band or the memories and stops when something is heard (*Tune* → *Scan the band*)
+- Keeping the last 30 seconds of what you heard (*Log* → *Save the last 30 s*)
+- CW practice: the key and sidetone work, but nothing is transmitted
 - Data saver for slow networks; Finnish and English; two looks
 - PTT button of a Bluetooth microphone: *Set* → *Bluetooth PTT* (Android, recent Chrome). Tried with the Inrico B01; close Zello first
 - Background noise and wind reduction for speech
 
 The user interface is in English or Finnish: *Set → Suomeksi / Säädöt → In English*.
 
-A tap on a message **transmits at once**; tap again, press PTT or the key to stop it. The DX list comes from [HamQTH.com](https://www.hamqth.com) and is loaded only while *Show DX* is on. The log, messages and recordings stay on your own Raspberry Pi in `~/.config/lbkremote`.
+A tap on a message **transmits at once**; tap again, press PTT or the key to stop it. The DX list comes from [HamQTH.com](https://www.hamqth.com) and is loaded only while *Show DX* is on. The log, messages and recordings stay on your own Raspberry Pi in `~/.config/lbkremote`. Download the log as an ADIF file to keep a copy: the page tells how many contacts are only on the memory card.
 
 ## Your responsibility
 

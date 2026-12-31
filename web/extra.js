@@ -4,7 +4,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 let msgs={cw:["","","",""],voice:[0,0,0]},playing=null,recording=null,editing=false,msgT,recT;
 
 // ---------- viestit ----------
-function msgStart(n){if(playing!==null||tx||!own||!st.link)return;if(isCw()?!msgs.cw[n]:!msgs.voice[n]){toast(T("Paina ensin Muokkaa ja tee viesti"));return}
+function msgStart(n){if(isCw()&&P.train){toast(T("Harjoittelu on päällä: viestiä ei lähetetä"));return}tapeStop();if(playing!==null||tx||!own||!st.link)return;if(isCw()?!msgs.cw[n]:!msgs.voice[n]){toast(T("Paina ensin Muokkaa ja tee viesti"));return}
   sound();send("mhold");if(!send("msg",n))return;clearInterval(msgT);msgT=setInterval(()=>send("mhold"),200);playing=n;setTimeout(()=>{if(playing===n&&!onAir)msgDone()},4000);showMsgs();showTx()}
 let onAir=false;
 function msgStop(){if(playing===null)return false;send("msgstop");msgDone();return true}
@@ -36,12 +36,14 @@ $("dxOn").onclick=()=>{P.dx=!P.dx;keep();send("dx",P.dx);showDx();paint()};$("dx
 
 // ---------- loki ----------
 let logN=0,logL=[],workT;
-function onLog(m){logN=m.n;logL=m.l;showLog()}
-function showLog(){const b=$("logs");b.textContent="";$("logN").textContent=logN+" "+T("yhteyttä");$("adif").hidden=!logN;if(!logL.length){b.append(el("p","none",T("Loki on tyhjä.")));return}
+let logNew=0;
+function onLog(m){logN=m.n;logL=m.l;logNew=m.new;showLog()}
+function showLog(){const b=$("logs");b.textContent="";$("logN").textContent=logN+" "+T("yhteyttä");$("adif").hidden=!logN;$("logNew").hidden=!logNew;$("logDot").hidden=logNew<10;txt($("logNew"),T("{0} yhteyttä on vain Raspberryn kortilla. Paina Lataa ADIF, niin ne jäävät talteen myös tähän laitteeseen.",logNew));if(!logL.length){b.append(el("p","none",T("Loki on tyhjä.")));return}
   for(const r of logL.slice().reverse()){const x=el("div","mem spot"),t=new Date(r.t*1000).toISOString(),d=el("span");d.append(el("strong","",r.call),el("small","",[t.slice(8,10)+"."+t.slice(5,7)+". "+t.slice(11,16)+"Z",r.sent+"/"+r.got,r.note].filter(Boolean).join(" · ")));
     const del=el("button","chip","×");del.setAttribute("aria-label",T("Poistetaanko lokista {0}?",r.call));del.onclick=()=>{if(confirm(T("Poistetaanko lokista {0}?",r.call)))send("qsodel",r.id)};x.append(d,el("b","",(r.hz/1e6).toFixed(3)+" "+(r.mode||"DATA")),del);b.append(x)}}
 function worked(){const c=$("qCall").value.trim().toUpperCase();$("qInfo").textContent="";clearTimeout(workT);if(c.length>2)workT=setTimeout(()=>send("worked",c),250)}
-function onWorked(m){if(m.call!==$("qCall").value.trim().toUpperCase())return;$("qInfo").textContent=m.n?T("Työskennelty ennen: {0}",m.l.map(r=>new Date(r.t*1000).toISOString().slice(0,10)+" "+(r.hz/1e6).toFixed(1)+" "+r.mode).join(", ")):T("Uusi asema")}
+function onWorked(m){if(m.call!==$("qCall").value.trim().toUpperCase())return;$("qInfo").textContent=m.n?workedTxt(m):T("Uusi asema")}
+function workedTxt(m){const r=m.l[0],d=new Date(r.t*1000),b=band(now());const x=(r.call!==m.call?r.call+" ":"")+(r.hz/1e6).toFixed(3)+" "+(r.mode||"DATA");return T("Tuttu asema, yhteyksiä {0}. Viimeksi {1}, {2}.",m.n,d.toLocaleDateString(P.en?"en-GB":"fi"),x)+(r.note?" "+r.note+".":"")+(b&&!m.b.includes(b[0]+"m")?" "+T("Tällä bandilla uusi!"):"")}
 function rst(){const v=isCw()?"599":"59";for(const id of ["qSent","qGot"])if(document.activeElement!==$(id)&&(!$(id).value||$(id)._auto===$(id).value))$(id).value=$(id)._auto=v}
 $("qCall").oninput=worked;
 $("qForm").onsubmit=e=>{e.preventDefault();send("qso",0,{call:$("qCall").value,sent:$("qSent").value,got:$("qGot").value,note:$("qNote").value})||toast(T("Ei yhteyttä palvelimeen"));document.activeElement.blur()};

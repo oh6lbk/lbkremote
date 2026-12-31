@@ -4,6 +4,7 @@ import collections
 import fcntl
 import fractions
 import logging
+import struct
 import time
 
 import av
@@ -149,6 +150,21 @@ def tone(start, n=BLOCK, hz=1750, level=0.3):
     return (np.sin(2 * np.pi * hz * t) * ramp * level * 32767).astype(np.int16)
 
 
+PAST_S = 30
+
+
+def wav(pcm, rate=RATE):
+    size = len(pcm) * 2
+    return struct.pack('<4sI8sIHHIIHH4sI', b'RIFF', 36 + size, b'WAVEfmt ', 16, 1, 1, rate, rate * 2, 2, 16, b'data', size) + pcm.astype('<i2').tobytes()
+
+
+def third(pcm):
+    """48 kHz -> 16 kHz: tiedosto on kolmasosan kokoinen, ja radion ääni mahtuu siihen kokonaan."""
+    n = np.arange(-60, 61)
+    h = np.sinc(n * 0.3) * np.hamming(121)
+    return np.clip(np.convolve(pcm.astype(np.float32), (h / h.sum()).astype(np.float32), 'same')[::3], -32768, 32767).astype(np.int16)
+
+
 class RadioTrack(MediaStreamTrack):
     """Radion vastaanottoääni yhdelle kuuntelijalle. Jono on lyhyt: vanha ääni pudotetaan, viive ei kasva."""
     kind = 'audio'
@@ -188,6 +204,7 @@ class Capture:
         self.cleaner = None
         self.on_level = lambda level: None
         self.on_pcm = lambda pcm: None
+        self.past = collections.deque(maxlen=PAST_S * RATE // BLOCK)     # viimeiset sekunnit nauhoitusta varten, vain muistissa
         self.quiet = lambda: False      # CW:n aikana kuuntelijalle hiljaisuutta
 
     def start(self):
@@ -196,6 +213,7 @@ class Capture:
 
     async def stop(self):
         t, self.task = self.task, None
+        self.past.clear()
         if t:
             t.cancel()
             await asyncio.gather(t, return_exceptions=True)
@@ -212,6 +230,7 @@ class Capture:
                     self.on_pcm(pcm)
                     if self.quiet():
                         pcm = SILENCE
+                    self.past.append(pcm)
                     if any(t.clean for t in self.tracks):       # lasketaan kerran, vaikka kuuntelijoita olisi monta
                         self.cleaner = self.cleaner or Clean()
                         soft = self.cleaner(pcm)

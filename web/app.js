@@ -84,7 +84,7 @@ $("hear").onclick=()=>listening?hangup():listen();
 
 // ---------- lähetys ----------
 let holdT,micT;
-function key(){if(msgStop())return;recStop(false);if(tx||!own||!st.link||isCw())return;
+function key(){if(msgStop())return;recStop(false);tapeStop();if(tx||!own||!st.link||isCw())return;
   if(!mic){toast(T("Paina ensin Kuuntele ja salli mikrofoni"));return}
   $("rx").muted=true;   // kaiutin hiljaa heti, mikrofoni auki vasta kun kaiuttimen loppuääni on vaiennut
   if(!send("ptt",true))return;tx=true;clearTimeout(micT);micT=setTimeout(()=>{if(tx&&mic)mic.getAudioTracks()[0].enabled=true},350);holdT=setInterval(()=>send("hold"),200);showTx();if(navigator.vibrate)navigator.vibrate(25)}
@@ -103,7 +103,9 @@ let ac,out,gain,node,cutT,quietT=0,cwText="",keyed=0,busyT=0;
 const dot=()=>1200/(st.wpm||20);
 function keyDown(){if(Date.now()-quietT>40){quietT=Date.now();send("cwkey",Math.round(5*dot()+200))}}   // palvelin hiljentää radion äänen
 function side(on,ms){if(on)keyDown();if(gain){const t=ac.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(on?.25:0,t,.003);if(on&&ms)gain.gain.setTargetAtTime(0,t+ms/1000,.003)}}
-const plain=Cw.make({dot,tone:side,send:c=>send("cw",c)});   // varalla, jos äänisäiettä ei saa
+// harjoittelussa merkki näytetään, mutta sitä ei lähetetä palvelimelle
+function cwSend(c){if(P.train)cwShow(c===" "?c:Cw.sign(c));else send("cw",c)}
+const plain=Cw.make({dot,tone:side,send:cwSend});   // varalla, jos äänisäiettä ei saa
 const cw={paddle(k,on){const bug=P.keys===3;plain.bug(bug);node?tell({k,on,bug}):plain.paddle(k,on)},straight(on,when){node?tell({k:"1",on,when}):plain.straight(on,when)},
   stop(){plain.stop();busyT=0;if(node)node.port.postMessage({stop:1})},active:()=>node?Date.now()<busyT:plain.active()};
 // mittaus lokiin: eteneekö puhelimen äänentoisto tasaisesti painalluksen jälkeen (sivun kello/toistettu ääni, ms)
@@ -115,7 +117,7 @@ function tell(m){if(m.on)probe();busyT=Date.now()+15*dot();if(m.on)keyDown();nod
 async function sound(){if(ac){if(ac.state!=="running")ac.resume();return}
   ac=new AudioContext({latencyHint:"interactive"});const o=ac.createOscillator();out=ac.createGain();out.connect(ac.destination);setVol();gain=ac.createGain();gain.gain.value=0;o.frequency.value=600;o.connect(gain).connect(out);o.start();
   try{await ac.audioWorklet.addModule("/cw.js");await ac.audioWorklet.addModule("/cwkey.js");const n=new AudioWorkletNode(ac,"cwkey",{numberOfInputs:0,outputChannelCount:[1]});
-    n.port.onmessage=({data:m})=>{if(m.at!==undefined&&toneLog.length<40)toneLog.push((m.mk||(m.tone?"+":"/"))+Math.round(m.at%1e5));if(m.mk)return;if(m.send){if(m.send===" ")busyT=0;send("cw",m.send)}else if(m.tone){busyT=Date.now()+15*dot();keyDown()}};n.connect(out);plain.stop();node=n}catch(e){console.warn("cw",e)}}
+    n.port.onmessage=({data:m})=>{if(m.at!==undefined&&toneLog.length<40)toneLog.push((m.mk||(m.tone?"+":"/"))+Math.round(m.at%1e5));if(m.mk)return;if(m.send){if(m.send===" ")busyT=0;cwSend(m.send)}else if(m.tone){busyT=Date.now()+15*dot();keyDown()}};n.connect(out);plain.stop();node=n}catch(e){console.warn("cw",e)}}
 // ääni auki jo CW:tä valittaessa, ei vasta ensimmäisen merkin alkaessa
 document.addEventListener("pointerup",()=>sound());
 function cwShow(t){cwText=(cwText+t).slice(-40);$("cwOut").textContent=cwText}
@@ -220,7 +222,7 @@ function showMeters(){if(P.tab!=="met"&&innerWidth<900)return;for(const d of $("
   if(k==="po"&&on){u=(st.po||0)/213;t=watts(st.po||0)+" W"}else if(k==="swr"&&on){const v=swr(st.swr||0);u=(v-1)/4;t=v.toFixed(1)}else if(k==="alc"&&on){u=(st.alc||0)/120;t=Math.round(u*100)+" %"}else if(k==="rx"){u=lvl.rx/32767;t=Math.round(u*100)+" %"}else if(k==="mc"&&tx){u=lvl.tx/9830;t=Math.round(u*100)+" %"}
   d.querySelector("i").style.width=Math.min(100,u*100)+"%";d.querySelector("b").textContent=t;d.classList.toggle("hot",k==="swr"&&u>.5||k==="alc"&&u>1)}}
 setInterval(showMeters,120);
-function show(){if(st.freq&&!tx){const b=band(st.freq);if(b&&st.mode){P.last[b[0]]=[st.freq,st.mode];keep()}}
+function show(){if(st.freq&&!tx&&!scan.on){const b=band(st.freq);if(b&&st.mode){P.last[b[0]]=[st.freq,st.mode];keep()}}
   showFreq();txt($("modeTxt"),(st.mode||"–")+(st.data?" DATA":""));$("spanTxt").textContent=st.span?"±"+(st.span/1000).toLocaleString(P.en?"en":"fi")+" kHz":"–";$("v3d").classList.toggle("on",P.three);
   chips("steps",[[ "10 Hz",10],["100 Hz",100],["1 kHz",1000],["5 kHz",5000],["12,5",12500]],v=>v===P.step,v=>{P.step=v;keep();show()});
   chips("modes",["LSB","USB","CW","AM","FM","DATA"].map(x=>[x,x]),v=>v==="DATA"?st.data:v===st.mode&&!st.data,v=>v==="DATA"?send("mode",st.freq<1e7&&(st.freq<5e6||st.freq>6e6)?"LSB":"USB",{data:true}):send("mode",v,{data:false}));

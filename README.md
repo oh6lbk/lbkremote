@@ -20,6 +20,9 @@ ja puhelin avaa siltä sivun. Puhelimeen ei tarvitse asentaa mitään; Androidil
 - Suodatin, esivahvistin ja vaimennin, notch, AGC, RIT ja kohinanpoisto kuunteluun
 - CW- ja puheviestit yhdellä painalluksella
 - DX-lista ja kutsut spektrissä, yhteysloki ja ADIF-tiedosto
+- Selaus: radio käy bandin tai muistit läpi ja pysähtyy, kun jotain kuuluu (*Viritys* → *Selaa bandia*)
+- Kuuntelun viimeisten 30 sekunnin tallennus (*Loki* → *Tallenna viimeiset 30 s*)
+- CW-harjoittelu: avain ja sivuääni toimivat, mutta mitään ei lähetetä
 - Säästötila hitaaseen verkkoon; suomi ja englanti; kaksi ulkoasua
 - Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin
 - Taustamelun ja tuulen vaimennus puheesta
@@ -120,7 +123,7 @@ Radio vapautuu, kun kukaan ei ole ollut yhteydessä 3 minuuttiin.
 
 - Viestin napautus **lähettää heti**. Se loppuu uudella napautuksella, PTT:stä tai avaimesta ja sekunnissa, jos yhteys katkeaa.
 - DX-lista haetaan [HamQTH.comista](https://www.hamqth.com) vain, kun *DX näkyviin* on päällä. Kutsuasi tai taajuuttasi ei lähetetä sinne.
-- Loki, viestit ja nauhoitukset ovat vain omassa Raspberryssäsi kansiossa `~/.config/lbkremote`.
+- Loki, viestit ja nauhoitukset ovat vain omassa Raspberryssäsi kansiossa `~/.config/lbkremote`. Lataa loki ADIF-tiedostona talteen: ohjelma kertoo, montako yhteyttä on vain muistikortilla.
 
 ## Kehittäjälle
 

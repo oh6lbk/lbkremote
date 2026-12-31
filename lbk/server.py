@@ -18,7 +18,7 @@ from aiohttp import WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from . import audio, civ, decode, extras
+from . import audio, civ, decode, extras, scan
 from .radio import Radio
 from .settings import S, save
 
@@ -169,7 +169,8 @@ class Station:
         self.lock = asyncio.Lock()
         home = home or os.path.expanduser('~/.config/lbkremote')
         self.msgs, self.log, self.spots = extras.Messages(home), extras.Log(home), extras.Spots()
-        self.updates = extras.Updates()
+        self.updates, self.keeps = extras.Updates(), extras.Keeps(home)
+        self.scan = scan.Scan(self)
         self.msg_task, self.msg_owner = None, None
         self.last_seen, self.last_pic = time.monotonic(), 0.0
         self.tasks, self.tone_task = [], None
@@ -201,6 +202,7 @@ class Station:
             r, self.radio = self.radio, None
             if not r:
                 return
+            await self.scan.stop()
             await self.msg_stop()
             await self.playback.stop()
             await asyncio.to_thread(r.stop)
@@ -354,6 +356,9 @@ class Station:
         if a in ('cwset', 'rec', 'recend', 'qso', 'qsodel', 'qsos', 'worked'):
             self.note(c, a, v, m)
             return
+        if a in ('keep', 'keepdel'):
+            await self.keep(c, a, v)
+            return
         if a == 'back':
             log.info('sivu %s palasi: tauko %s s, %s', c.id, int(v) if isinstance(v, (int, float)) else '?',
                      ', '.join(k for k in ('hidden', 'listening', 'loaded', 'discarded') if m.get(k)) or 'näkyvissä')
@@ -369,6 +374,8 @@ class Station:
         r = self.radio
         if not r:
             return
+        if a in scan.STOPS or a == 'ptt' and v:
+            await self.scan.stop()              # käyttäjän oma säätö tai lähetys lopettaa selauksen
         if self.msg_owner == c.id and (a in ('cw', 'cwkey', 'msgstop') or a == 'ptt' and v):
             await self.msg_stop()               # oma avain tai PTT keskeyttää viestin
             if a in ('ptt', 'msgstop'):
@@ -380,6 +387,12 @@ class Station:
                 await self.key(c, r)
             else:
                 await self.unkey(c, r)
+        elif a == 'scan':
+            why = await self.scan.begin(r, m) if v else await self.scan.stop()
+            if why:
+                c.send({'k': 'err', 't': why})
+        elif a == 'skip':
+            self.scan.skip()
         elif a == 'hold':
             r.hold(c.id)
         elif a == 'give':
@@ -459,10 +472,21 @@ class Station:
             # muisti -> VFO, jolloin toistinero ja alaääni tulevat mukana
             if r.state.get('split'):
                 self.split_off(r)
-            r.send(civ.frame(0x08), civ.frame(0x08, *civ.bcd(v)), civ.frame(0x0A), civ.frame(0x07), civ.frame(0x03))
+            r.send(*civ.recall(v))
         elif a == 'store' and isinstance(v, int) and 1 <= v <= 99 and not r.keyer.on:
             r.send(civ.frame(0x08, *civ.bcd(v)), civ.frame(0x07), civ.frame(0x09),
                    civ.frame(0x1A, 0x00, *civ.bcd(v)))
+
+    async def keep(self, c, a, v):
+        if a == 'keepdel' and isinstance(v, int):
+            self.keeps.remove(v)
+        elif a == 'keep':
+            st, blocks = self.radio.state if self.radio else {}, list(self.capture.past)
+            if not st.get('freq') or not await asyncio.to_thread(self.keeps.save, blocks, st['freq'], '' if st.get('data') else st.get('mode')):
+                c.send({'k': 'err', 't': 'Kuuntele ensin hetki, niin on mitä tallentaa'})
+                return
+            c.send({'k': 'kept', 's': len(blocks) * audio.BLOCK // audio.RATE})
+        self.broadcast(self.keeps.state())
 
     # --- viestit ja loki ---
     def note(self, c, a, v, m):
@@ -755,6 +779,9 @@ def make_app(station, pin):
 
     async def adif(req):
         private(req)
+        if req.method == 'GET':
+            station.log.copied()
+            station.broadcast(station.log.state())
         return web.Response(text=station.log.adif(), content_type='text/plain', charset='utf-8', headers={
             'Content-Disposition': 'attachment; filename="lbkremote-%s.adi"' % time.strftime('%Y%m%d', time.gmtime())})
 
@@ -762,9 +789,16 @@ def make_app(station, pin):
         private(req)
         n = int(req.match_info['n']) - 1
         pcm = await asyncio.to_thread(station.msgs.voice, n)
-        size = len(pcm) * 2
-        head = struct.pack('<4sI8sIHHIIHH4sI', b'RIFF', 36 + size, b'WAVEfmt ', 16, 1, 1, audio.RATE, audio.RATE * 2, 2, 16, b'data', size)
-        return web.Response(body=head + pcm.tobytes(), content_type='audio/wav', headers={'Cache-Control': 'no-store'})
+        return web.Response(body=audio.wav(pcm), content_type='audio/wav', headers={'Cache-Control': 'no-store'})
+
+    async def kept(req):
+        private(req)
+        x = station.keeps.find(int(req.match_info['n']))
+        if not x:
+            raise web.HTTPNotFound()
+        name = 'lbkremote-%s-%dkHz-%s.wav' % (time.strftime('%Y%m%d-%H%M', time.gmtime(x[0])), x[1] // 1000, x[2])
+        return web.FileResponse(x[3], headers={'Cache-Control': 'no-store', 'Content-Type': 'audio/wav',
+                                               **({'Content-Disposition': 'attachment; filename="%s"' % name} if 'lataa' in req.query else {})})
 
     async def socket(req):
         if not same_site(req) or not pin.valid(token(req)):
@@ -780,6 +814,8 @@ def make_app(station, pin):
                 'mem': list(r.mem.values()) if r else []})
         c.send(station.msgs.state())
         c.send(station.log.state())
+        c.send(station.keeps.state())
+        c.send(station.scan.state())
         c.send(station.updates.state())
         jobs = set()
         try:
@@ -831,6 +867,7 @@ def make_app(station, pin):
     app.router.add_get('/ws', socket)
     app.router.add_get('/loki.adi', adif)
     app.router.add_get('/puhe/{n:[1-3]}.wav', speech)
+    app.router.add_get(r'/nauha/{n:\d{9,11}}.wav', kept)
     app.router.add_static('/', WEB)
     async def fresh(req, res):
         res.headers.setdefault('Cache-Control', 'no-cache')     # päivitys näkyy heti puhelimessa

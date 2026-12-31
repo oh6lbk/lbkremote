@@ -100,6 +100,11 @@ class Log:
                     log.warning('lokissa epäselvä rivi, ohitetaan')
         except OSError:
             pass
+        self.mark, self.saved = self.file.with_name('loki-kopioitu.json'), 0        # viimeisin yhteys, joka on ladattu talteen
+        try:
+            self.saved = int(json.loads(self.mark.read_text()))
+        except (OSError, ValueError, TypeError):
+            pass
 
     def add(self, call, hz, mode, sent='', got='', note=''):
         call = str(call).upper().strip()
@@ -107,7 +112,7 @@ class Log:
             return None
         def short(x, n):
             return ''.join(ch for ch in str(x) if ch.isprintable()).strip()[:n]
-        row = {'id': max((r['id'] for r in self.rows), default=0) + 1, 't': int(time.time()), 'call': call, 'hz': hz,
+        row = {'id': max([self.saved, *(r['id'] for r in self.rows)]) + 1, 't': int(time.time()), 'call': call, 'hz': hz,
                'mode': mode, 'sent': short(sent, 8), 'got': short(got, 8), 'note': short(note, 80)}
         self.file.parent.mkdir(parents=True, exist_ok=True)
         with open(self.file, 'a', encoding='utf-8') as f:
@@ -124,12 +129,22 @@ class Log:
             self.rows = left
 
     def state(self):
-        return {'k': 'log', 'n': len(self.rows), 'l': self.rows[-100:]}
+        return {'k': 'log', 'n': len(self.rows), 'l': self.rows[-100:], 'new': sum(r['id'] > self.saved for r in self.rows)}
+
+    def copied(self):
+        """Loki ladattiin toiseen laitteeseen."""
+        self.saved = max([self.saved, *(r['id'] for r in self.rows)])
+        write(self.mark, str(self.saved).encode())
+
+    @staticmethod
+    def base(call):
+        """SM/OH2BB/P -> OH2BB: sama asema myös matkalla."""
+        return max(call.split('/'), key=len)
 
     def worked(self, call):
         call = str(call).upper().strip()
-        hits = [r for r in self.rows if r['call'] == call]
-        return {'k': 'worked', 'call': call, 'n': len(hits), 'l': hits[-3:]}
+        hits = [r for r in self.rows if self.base(r['call']) == self.base(call)]
+        return {'k': 'worked', 'call': call, 'n': len(hits), 'l': hits[-1:], 'b': sorted({band(r['hz']) for r in hits} - {''}, key=[b[2] for b in BANDS].index)}
 
     def adif(self):
         def field(name, value):
@@ -145,6 +160,42 @@ class Log:
                        + field('RST_SENT', r['sent']) + field('RST_RCVD', r['got']) + field('COMMENT', note)
                        + field('STATION_CALLSIGN', S['callsign'].upper()) + '<EOR>\n')
         return ''.join(out)
+
+
+class Keeps:
+    """Talteen otetut pätkät kuunnellusta äänestä. Tiedoston nimessä on aika, taajuus ja lähetelaji."""
+    MAX = 20
+    NAME = re.compile(r'(\d{9,11})_(\d{1,9})_([A-Z-]{1,8})\.wav')
+
+    def __init__(self, home):
+        self.dir = pathlib.Path(home) / 'nauhat'
+
+    def files(self):
+        try:
+            return sorted(((int(m[1]), int(m[2]), m[3], p) for p in self.dir.iterdir() if (m := self.NAME.fullmatch(p.name))), key=lambda x: x[0])
+        except OSError:
+            return []
+
+    def save(self, blocks, hz, mode):
+        if len(blocks) < audio.RATE // audio.BLOCK:
+            return False
+        old = self.files()
+        t = max([int(time.time()), *(x[0] + 1 for x in old[-1:])])
+        write(self.dir / ('%d_%d_%s.wav' % (t, hz, mode or 'DATA')), audio.wav(audio.third(np.concatenate(blocks)), audio.RATE // 3))
+        for x in old[:max(0, len(old) + 1 - self.MAX)]:
+            x[3].unlink(missing_ok=True)
+        return True
+
+    def find(self, t):
+        return next((x for x in self.files() if x[0] == t), None)
+
+    def remove(self, t):
+        x = self.find(t)
+        if x:
+            x[3].unlink(missing_ok=True)
+
+    def state(self):
+        return {'k': 'keeps', 'l': [{'id': t, 'hz': hz, 'mode': mode, 's': round((p.stat().st_size - 44) / 2 / (audio.RATE // 3))} for t, hz, mode, p in self.files()]}
 
 
 class Spots:

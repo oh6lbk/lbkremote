@@ -1,5 +1,6 @@
 const a=require("assert"),C=require("../web/cw.js"),w=n=>new Promise(r=>setTimeout(r,n)),D=60;
 const run=()=>{const s=[];return[C.make({dot:()=>D,tone(){},send:c=>s.push(c)}),s]};
+{const t=require("fs").readFileSync(__dirname+"/../lbk/civ.py","utf8").match(/MORSE = \{([^}]*)\}/)[1],m=[...t.matchAll(/'([.-]+)': '([^']+)'/g)];a.ok(m.length>45);for(const[,c,s]of m)a.strictEqual(C.sign(c),s,c);a.strictEqual(C.sign("........"),"........")}   // sama taulukko kuin radiolla
 (async()=>{await Promise.all([
  (async()=>{const[k,s]=run();k.paddle("-",true);await w(20);k.paddle(".",true);await w(D*10.6);k.paddle(".",false);k.paddle("-",false);await w(D*14);a.deepStrictEqual(s,["-.-."," "])})(),   // C puristamalla
  (async()=>{const[k,s]=run();k.paddle(".",true);await w(D*4.5);k.paddle(".",false);await w(D*4);k.paddle("-",true);await w(20);k.paddle("-",false);await w(D*12);a.deepStrictEqual(s,["...","-"," "])})(),

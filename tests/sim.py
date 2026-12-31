@@ -29,6 +29,7 @@ class FakeRadio(threading.Thread):
         self.wpm, self.text, self.stopped = 85, '', 0
         self.log, self.mem, self.memch = [], {1: (145500000, 5, b'OH6 TOISTIN'[:10])}, 1
         self.cfg = {n: v for n, v in civ.SETUP.values()}; self.speed = None      # speed: radion oma nopeus, None = mikä tahansa
+        self.s_at = lambda f: int(60 + 50 * abs(math.sin(time.time())))        # S-mittari taajuuden mukaan
         self.start()
 
     def open(self):
@@ -93,7 +94,7 @@ class FakeRadio(threading.Thread):
         elif c == 0x16 and len(d) == 1: self.say(0x16, d[0], self.switches[d[0]])
         elif c == 0x16: self.switches[d[0]] = d[1]; self.say(0xFB)
         elif c == 0x15:
-            v = {2: int(60 + 50 * abs(math.sin(time.time()))), 0x11: 143 if self.tx else 0, 0x12: self.swr if self.tx else 0, 0x13: 40 if self.tx else 0}[d[0]]
+            v = {2: self.s_at(self.freq), 0x11: 143 if self.tx else 0, 0x12: self.swr if self.tx else 0, 0x13: 40 if self.tx else 0}[d[0]]
             self.say(0x15, d[0], *civ.bcd(v))
         elif c == 0x1C and len(d) == 1: self.say(0x1C, d[0], int(self.tx) if d[0] == 0 else self.tuner)
         elif c == 0x1C and d[0] == 0:
@@ -203,6 +204,7 @@ if __name__ == '__main__':      # python3 -m tests.sim : sivun kokeilu osoittees
     rec = REC
     if 'uusi' in sys.argv: f.cfg.update({66: 2, 78: 2})        # radio tehdasasetuksilla
     if 'hidas' in sys.argv: f.speed = termios.B19200
+    if 'asema' in sys.argv: f.s_at = lambda hz: 150 if 3706000 <= hz <= 3708000 and time.time() % 20 < 14 else 45 + int(time.time() * 7) % 9
     if 'cw' in sys.argv:
         f.mode, rec = 3, play_from(morse('CQ CQ DE OH6LBK OH6LBK PSE K', 20, 5))
     serve(Station(FakeServices(), f.open, rec, play_to('/dev/null'), home=home), Pin(home + '/c.json'), int(sys.argv[1]) if len(sys.argv) > 1 else 8721)

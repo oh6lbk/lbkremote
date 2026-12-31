@@ -124,6 +124,11 @@ def set_rit(hz):
     return frame(0x21, 0x00, *bcd_le(abs(hz), 2), 1 if hz < 0 else 0)
 
 
+def recall(ch):
+    """Muisti -> VFO."""
+    return frame(0x08), frame(0x08, *bcd(ch)), frame(0x0A), frame(0x07), frame(0x03)
+
+
 def set_span(half):
     return frame(0x27, 0x15, 0x00, *bcd_le(half))
 

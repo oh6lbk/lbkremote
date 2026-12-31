@@ -43,13 +43,15 @@
     <div id="idle" class="idle" hidden><p id="idleTxt"></p><button id="takeBtn" class="main">Ota radio käyttöön</button></div>
   </section>
 
-  <nav id="tabs"><button data-t="tune">Viritys</button><button data-t="set">Säädöt<i id="verDot" hidden></i></button><button data-t="mem">Muistit</button><button data-t="dx">DX</button><button data-t="log">Loki</button><button data-t="met">Mittarit</button></nav>
+  <nav id="tabs"><button data-t="tune">Viritys</button><button data-t="set">Säädöt<i id="verDot" hidden></i></button><button data-t="mem">Muistit</button><button data-t="dx">DX</button><button data-t="log">Loki<i id="logDot" hidden></i></button><button data-t="met">Mittarit</button></nav>
 
   <section class="panel" id="p-tune">
     <div id="vfo"><button data-n="-10" aria-label="Kymmenen askelta alas">◀◀</button><button data-n="-1" aria-label="Askel alas">◀</button><canvas id="knob" role="slider" tabindex="0" aria-label="Viritysnuppi"></canvas><button data-n="1" aria-label="Askel ylös">▶</button><button data-n="10" aria-label="Kymmenen askelta ylös">▶▶</button></div>
     <div class="chips" id="steps"></div>
     <div class="chips" id="modes"></div>
+    <div id="scanBar" hidden><b id="scanTxt" role="status"></b><button id="scanSkip">Ohita</button><button id="scanStop">Lopeta</button></div>
     <div class="chips wrap" id="bands"></div>
+    <div class="chips wrap"><button id="scanBand">Selaa bandia</button><button id="scanMem">Selaa muistit</button></div>
   </section>
   <section class="panel" id="p-set"><div class="lv"><span>RX-ääni</span><input id="vol" type="range" min="0" max="200" step="5" aria-label="Kuuntelun äänenvoimakkuus"><b id="volTxt"></b></div><div class="lv"><button id="micBtn">Mikrofoni</button><input id="mgain" type="range" min="0" max="30" step="3" aria-label="Puheen vahvistus"><b id="mgainTxt"></b></div><div class="chips wrap"><button id="voiceBtn">Mikrofoni kuten puhelussa</button></div><div id="micTxt"></div><div id="rxset"><button id="filBtn"><small>Suodatin</small><b></b></button><button id="frontBtn"><small>Etuaste</small><b></b></button><button id="notchBtn"><small>Notch</small><b></b></button><button id="agcBtn"><small>AGC</small><b></b></button></div><div class="chips wrap"><button id="cleanBtn">Kohinanpoisto</button><button id="saveBtn">Säästötila</button></div><div id="levels"></div><div class="chips wrap"><button id="hush"></button></div>
     <div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button><button id="style"></button><button id="lang"></button><button id="setupBtn">Tarkista radion asetukset</button><button id="callBtn">Kutsumerkki</button><button id="logout">Kirjaudu ulos</button></div>
@@ -60,13 +62,13 @@
   </section>
   <section class="panel" id="p-mem"><div class="head"><b>Lähetettävät viestit</b><button id="msgEdit" class="chip"></button></div><div id="msgs"></div><p id="msgHelp" class="none"></p><div class="chips wrap"><button id="memLoad">Hae muistit</button><button id="memSave">Tallenna muistiin…</button></div><div id="mems"></div></section>
   <section class="panel" id="p-dx"><div class="chips"><button id="dxOn">DX näkyviin</button><button id="dxBand">Vain tämä bandi</button></div><div id="dxs"></div></section>
-  <section class="panel" id="p-log"><form id="qForm" autocomplete="off"><label class="wide"><span>Kutsu</span><input id="qCall" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" required></label><label><span>Annettu</span><input id="qSent" maxlength="8" inputmode="numeric"></label><label><span>Saatu</span><input id="qGot" maxlength="8" inputmode="numeric"></label><label class="wide"><span>Huomautus</span><input id="qNote" maxlength="80"></label><button class="main">Tallenna</button></form><p id="qInfo" class="none" role="status"></p><div class="head"><span id="logN"></span><a id="adif" class="chip" href="/loki.adi" download>Lataa ADIF</a></div><div id="logs"></div></section>
+  <section class="panel" id="p-log"><form id="qForm" autocomplete="off"><label class="wide"><span>Kutsu</span><input id="qCall" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" required></label><label><span>Annettu</span><input id="qSent" maxlength="8" inputmode="numeric"></label><label><span>Saatu</span><input id="qGot" maxlength="8" inputmode="numeric"></label><label class="wide"><span>Huomautus</span><input id="qNote" maxlength="80"></label><button class="main">Tallenna</button></form><p id="qInfo" class="none" role="status"></p><div class="head"><b>Nauhoitukset</b><button id="keepBtn" class="chip">Tallenna viimeiset 30 s</button></div><div id="keeps"></div><div class="head"><span id="logN"></span><a id="adif" class="chip" href="/loki.adi" download>Lataa ADIF</a></div><p id="logNew" class="none" hidden></p><div id="logs"></div></section>
   <section class="panel" id="p-met"><div id="meters"></div></section>
 
   <div id="fix" hidden><p id="fixTxt"></p><div class="chips"><button id="fixBtn" class="main">Korjaa radion asetukset</button><button id="fixNo">Ei nyt</button></div></div>
   <footer>
     <div id="cwRead" hidden><button id="rdOn">CW-lukija</button><output id="rdTxt" class="notranslate" translate="no" aria-label="Luettu sähkötys"></output><b id="rdW"></b><button id="rdClr" aria-label="Tyhjennä teksti">×</button></div>
-    <div id="cwbar" hidden><output id="cwOut" aria-label="Lähetetyt merkit"></output><button id="wDn" aria-label="Hitaammin">−</button><b id="wTxt">–</b><button id="wUp" aria-label="Nopeammin">+</button></div>
+    <div id="cwbar" hidden><button id="train">Harjoittelu</button><output id="cwOut" aria-label="Lähetetyt merkit"></output><button id="wDn" aria-label="Hitaammin">−</button><b id="wTxt">–</b><button id="wUp" aria-label="Nopeammin">+</button></div>
     <button id="hear"><i>♪</i><span>Kuuntele</span></button>
     <button id="ptt"><b id="pttTxt">PTT</b><small id="pttSub">pidä painettuna</small><i id="mic"></i></button>
     <div id="keys" hidden><button id="kDit" aria-label="Piste"><b>•</b></button><button id="kDah" aria-label="Viiva"><b>–</b></button><button id="kOne"><b>CW</b><small>avain</small></button></div>
@@ -81,6 +83,7 @@
 <script src="/en.js"></script>
 <script src="/app.js"></script>
 <script src="/extra.js"></script>
+<script src="/more.js"></script>
 <script src="/setup.js"></script>
 <script src="/mic.js"></script>
 <script src="/appkit.js"></script>

@@ -31,5 +31,8 @@ function make(o){
       else{o.tone(false);code+=when-at<o.dot()*2?".":"-";finish(o.dot()*2.3,o.dot()*3)}},
     active:()=>busy||down||!!code,
     stop(){clear();if(busy||down)o.tone(false);code="";busy=down=auto=mark=false;held={};memo={}}}}
-if(typeof module!=="undefined")module.exports={make};else root.Cw={make};
+const SIGNS={};"A.- B-... C-.-. D-.. E. F..-. G--. H.... I.. J.--- K-.- L.-.. M-- N-. O--- P.--. Q--.- R.-. S... T- U..- V...- W.-- X-..- Y-.-- Z--.. 0----- 1.---- 2..--- 3...-- 4....- 5..... 6-.... 7--... 8---.. 9----. ?..--.. /-..-. :---... =-...- +.-.-. (-.--. )-.--.- @.--.-. Ä.-.- Ö---. Å.--.- SK...-.-".split(" ").forEach(x=>{const n=x.startsWith("SK")?2:1;SIGNS[x.slice(n)]=x.slice(0,n)});
+SIGNS[".-.-.-"]=".";SIGNS["--..--"]=",";SIGNS["-....-"]="-";
+const sign=c=>SIGNS[c]||c;
+if(typeof module!=="undefined")module.exports={make,sign};else root.Cw={make,sign};
 })(globalThis);
