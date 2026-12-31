@@ -1,4 +1,4 @@
-# LBKREMOTE
+# LBKREMOTE – Icom IC-7300:n etäohjaus Raspberry Pi:llä
 
 *[In English](README.en.md)*
 

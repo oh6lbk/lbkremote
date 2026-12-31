@@ -1,4 +1,4 @@
-# LBKREMOTE
+# LBKREMOTE – Icom IC-7300 remote control for Raspberry Pi
 
 *[Suomeksi](README.md)*
 
