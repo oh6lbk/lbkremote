@@ -2,9 +2,9 @@
 
 *[In English](README.en.md)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.8/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.9/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus)
 
-> **Testiversio 0.9.8.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.9.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -22,6 +22,7 @@ ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille o
 - DX-lista ja kutsut spektrissä, yhteysloki ja ADIF-tiedosto
 - Selaus: radio käy bandin tai muistit läpi, etsii puheen spektristä ja jää kuuntelemaan (*Viritys* → *Selaa bandia*)
 - Kuuntelun viimeisten 30 sekunnin tallennus (*● 30 s* spektrin alla; kuuntelu välilehdellä *Loki*)
+- Raspberryn sammutus ja uudelleenkäynnistys sivulta (*Säädöt*)
 - CW-harjoittelu: avain ja sivuääni toimivat, mutta mitään ei lähetetä
 - Säästötila hitaaseen verkkoon; suomi ja englanti; kaksi ulkoasua
 - Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin
@@ -116,7 +117,7 @@ Jos sivu ei aukea, tarkista ensin, että puhelimessa on Tailscale päällä ja s
 
 **Päivitys** on kohdan C komento uudelleen. Asetukset ja PIN säilyvät. Ohjelma kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`).
 
-Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista sammuta Raspberry komennolla `sudo shutdown -h now` ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
+Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista paina *Säädöt* → *Sammuta Raspberry* ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
 
 Asennus on kokeiltu tyhjällä kortilla (Raspberry Pi 4, 64 Gt). Kerro kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues), jos jokin kohta ei täsmää.
 
@@ -147,7 +148,7 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.8/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.9/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 

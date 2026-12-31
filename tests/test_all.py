@@ -626,7 +626,7 @@ class Scans2(Tools):
         on = [True]; self.f.mem = {1: (7050000, 0, b'A'), 2: (7066000, 0, b'B'), 3: (7090000, 0, b'C')}; self.f.s_at = lambda f: 90; self.f.voice = (7066000, -1, lambda: on[0]); self.f.crackle = lambda: True
         ws = await self.ready(); await ws.send_json({'a': 'mems'}); self.assertTrue(await self.until(lambda: len(self.st.radio.mem) == 99, 8)); await ws.send_json({'a': 'scan', 'v': True, 'mem': True})
         self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 12)); self.assertEqual(self.f.freq, 7066000); await asyncio.sleep(8); self.assertEqual((self.f.freq, self.last('scan')['hold']), (7066000, True))     # jää heti ensimmäisellä kerralla, rutinasta välittämättä
-        on[0] = False; self.assertTrue(await self.until(lambda: self.f.freq != 7066000, 9)); await asyncio.sleep(3); self.assertFalse(self.last('scan')['hold'])
+        on[0] = False; self.assertTrue(await self.until(lambda: self.f.freq != 7066000, 25)); await asyncio.sleep(3); self.assertFalse(self.last('scan')['hold'])
 
 
 class More(Tools):

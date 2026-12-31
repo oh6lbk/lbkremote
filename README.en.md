@@ -2,9 +2,9 @@
 
 *[Suomeksi](README.md)*
 
-### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.8/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
+### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.9/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
 
-> **Test version 0.9.8.** The program has been tried with only one IC-7300.
+> **Test version 0.9.9.** The program has been tried with only one IC-7300.
 > Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -23,6 +23,7 @@ optional [Android app](#android-app).
 - DX list with calls on the spectrum, contact log and ADIF file
 - Scanning: the radio goes through the band or the memories, finds speech in the spectrum and stays to listen (*Tune* → *Scan the band*)
 - Keeping the last 30 seconds of what you heard (*● 30 s* below the spectrum; play it on the *Log* tab)
+- Shutting down and restarting the Raspberry Pi from the page (*Set*)
 - CW practice: the key and sidetone work, but nothing is transmitted
 - Data saver for slow networks; Finnish and English; two looks
 - PTT button of a Bluetooth microphone: *Set* → *Bluetooth PTT* (Android, recent Chrome). Tried with the Inrico B01; close Zello first
@@ -121,7 +122,7 @@ If the page does not open, first check that Tailscale is on in the phone and use
 
 **To update**, run the command in part C again. Settings and PIN are kept. The *Set* tab tells when there is a new version (off: `update_check = no`).
 
-The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, shut the Raspberry Pi down with `sudo shutdown -h now` and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
+The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, press *Set* → *Shut down the Raspberry Pi* and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
 
 The installation has been tried with an empty card (Raspberry Pi 4, 64 GB). Please tell in [Issues](https://github.com/oh6lbk/lbkremote/issues) if something does not match.
 
@@ -152,7 +153,7 @@ Optional. It shows the same page as the browser, and in addition:
 
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi.
 
-1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.8/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
+1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.9/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
 2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 
