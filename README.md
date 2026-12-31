@@ -4,12 +4,12 @@
 
 ### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.8/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus)
 
-> **Testiversio 0.9.8.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla, eikä asennusta ole vielä kokeiltu tyhjällä
-> Raspberryllä. Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
+> **Testiversio 0.9.8.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
 Icom IC-7300:n etäohjaus puhelimen tai tietokoneen selaimella. Radio on USB-kaapelilla kiinni Raspberry Pissä,
-ja puhelin avaa siltä sivun. Puhelimeen ei tarvitse asentaa mitään; Androidille on halutessa myös [sovellus](#android-sovellus).
+ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille on halutessa myös [sovellus](#android-sovellus).
 
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
@@ -42,31 +42,83 @@ varmista silti, että saat radion sammutettua muullakin tavalla.
 
 ## Asennus
 
-Komennot kirjoitetaan Raspberryn komentoriville. Jos et ole ennen käyttänyt Raspberryä, tee ensin [muistikortti ja yhteys](#muistikortti-ja-yhteys-raspberryyn).
+Koko asennuksen voi tehdä ilman aiempaa kokemusta. Varaa siihen noin tunti. Vaiheet ovat:
+**A** muistikortti, **B** yhteys Raspberryyn, **C** ohjelma ja Tailscale, **D** puhelin ja radio.
+Jos Raspberry on jo käytössä ja osaat avata sen komentorivin, aloita kohdasta C.
 
-1. **Aja tämä yksi komento.** Se asentaa kaiken, myös Tailscalen. Kun ruutuun tulee koodi tai linkki, avaa se puhelimella ja kirjaudu.
+### A. Muistikortti
+
+Tarvitset vähintään 8 Gt:n kortin (16 tai 32 on parempi) ja tietokoneen, jossa on kortinlukija. **Kortilta häviää kaikki vanha.**
+
+1. Asenna tietokoneeseen uusin [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Version pitää alkaa numerolla 2; vanha 1.8 ei aina vie asetuksia kortille oikein.
+2. Laita kortti lukijaan. Jos Windows ehdottaa alustamista tai kysyy, millä sovelluksella avataan, paina *Peruuta*.
+3. Avaa Imager ja täytä kohdat järjestyksessä. *Next* vie eteenpäin.
+
+   | Ruudulla lukee | Valitse tai kirjoita |
+   |---|---|
+   | Device | Raspberryn malli |
+   | OS | Raspberry Pi OS (64-bit). 8 Gt:n kortille: *Raspberry Pi OS (other)* → *Raspberry Pi OS Lite (64-bit)* |
+   | Storage | muistikortti. **Tarkista koko.** Jos olet epävarma, ota kortti pois: oikea rivi katoaa listasta |
+   | Hostname | laitteen nimi, esim. `radio` |
+   | Localisation | Helsinki, näppäimistö `fi` |
+   | Username ja Password | oma tunnus (esim. `pi`) ja salasana. **Kirjoita ne paperille** |
+   | Wi-Fi: SSID ja Password | kotiverkon nimi ja salasana. *Hidden SSID* jää yleensä pois päältä |
+   | Enable SSH | **päälle** ja *Use password authentication* |
+   | Raspberry Pi Connect | pois päältä |
+
+4. Paina *Write* ja odota, kunnes kortti on kirjoitettu ja tarkistettu. **Jos ohjelma pyytää kirjoittamaan levyn nimen, paina *Cancel***: silloin valittuna on luultavasti tietokoneen oma levy.
+5. Laita kortti Raspberryyn, kytke virta ja odota viisi minuuttia. Pidä radion USB-kaapeli vielä irti.
+
+Android-sovellusta (`.apk`) ei tarvita kortilla, eikä sitä voi avata tietokoneella. Se on vain puhelimelle.
+
+### B. Yhteys Raspberryyn
+
+1. Windowsissa: paina Windows-näppäintä, kirjoita `powershell` ja avaa *Windows PowerShell*. Macissa: avaa *Pääte*. Tietokoneen pitää olla samassa kotiverkossa.
+2. Kirjoita tämä ja paina Enter. Vaihda tilalle oma tunnuksesi ja laitteen nimi:
+
+   ```sh
+   ssh pi@radio.local
+   ```
+
+3. Vastaa kysymykseen `yes` ja kirjoita salasana. **Se ei näy ruudulla**, mutta menee silti perille.
+4. Kun rivin alussa lukee esimerkiksi `pi@radio`, olet Raspberryn komentorivillä.
+
+Jos nimeä ei löydy, odota vielä muutama minuutti. Jos se ei auta, Wi-Fin nimi tai salasana on luultavasti väärin: tee kortti uudelleen tai kytke Raspberry reitittimeen verkkojohdolla.
+
+### C. Ohjelma ja Tailscale
+
+Tailscale on ilmainen palvelu, joka yhdistää puhelimesi ja Raspberrysi suojatusti, missä tahansa oletkin. **Se asentuu Raspberryyn samalla komennolla.** Reitittimen asetuksiin ei tarvitse koskea.
+
+1. Kopioi tämä samaan ikkunaan (PowerShellissä hiiren oikea painike liittää) ja paina Enter:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/oh6lbk/lbkremote/main/asennus/aloita.sh | sh
    ```
 
-2. **Puhelin:** asenna Tailscale sovelluskaupasta, kirjaudu **samalla tunnuksella** ja kytke se päälle.
-3. **Lue asennuksen lopuksi näkyvä koodi** puhelimen kameralla tai kirjoita osoite selaimeen. **Valitse PIN heti**: ensimmäinen avaaja valitsee sen.
-4. **Kytke radion USB-kaapeli** ja virta ja paina sivulla *Ota radio käyttöön*. Sivu kertoo, jos jotain puuttuu, ja [korjaa radion asetukset](#radion-asetukset) luvallasi.
-5. Paina *Kuuntele* ja salli mikrofoni. Sopiva MIC GAIN on noin 50–60; ALC ei saa mennä yli.
+2. Kun ruutuun tulee ruutukoodi ja linkki `https://login.tailscale.com/…`, lue koodi puhelimen kameralla tai avaa linkki selaimeen.
+3. Kirjaudu Google-, Microsoft- tai Apple-tililläsi. Jos sinulla ei ole Tailscale-tunnusta, se syntyy samalla. Paina *Connect*. **Muista, millä tilillä kirjauduit.**
+4. Asennus jatkuu itsestään. Jos ruutuun tulee toinen linkki, jossa pyydetään sallimaan *HTTPS* tai *Serve*, avaa sekin ja hyväksy.
+5. Lopuksi ruudussa lukee **VALMIS**, sivun osoite ja sen ruutukoodi.
+6. Suositus: avaa <https://console.tailscale.com/admin/machines>, paina Raspberryn rivin lopusta `…` ja valitse *Disable Key Expiry*. Muuten Raspberryn kirjautuminen vanhenee noin puolen vuoden välein ja etäyhteys katkeaa, kunnes kirjaudut uudelleen.
 
-**Päivitys** on sama komento uudelleen. Asetukset ja PIN säilyvät. Ohjelma kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`).
+Älä näytä ruutukoodeja, linkkejä tai osoitetta muille.
 
-Asennuskomentoa ei ole vielä kokeiltu tyhjällä kortilla. Kerro, jos jokin kohta ei täsmää.
+### D. Puhelin ja radio
 
-## Muistikortti ja yhteys Raspberryyn
+1. Asenna puhelimeen **Tailscale** sovelluskaupasta, kirjaudu **samalla tilillä** kuin kohdassa C, salli VPN-yhteys ja kytke se päälle. Sen pitää olla päällä aina, kun käytät radiota.
+2. Lue asennuksen lopuksi näkyvä koodi puhelimen kameralla tai kirjoita osoite selaimeen, myös lopun `:8443`. **Valitse PIN heti** (6–12 numeroa): ensimmäinen avaaja valitsee sen.
+3. **Kytke radion USB-kaapeli** ja virta ja paina sivulla *Ota radio käyttöön*. Sivu kertoo, jos jotain puuttuu, ja [korjaa radion asetukset](#radion-asetukset) luvallasi.
+4. Paina *Kuuntele* ja salli mikrofoni. Sopiva MIC GAIN on noin 50–60; ALC ei saa mennä yli.
 
-1. Kortilta häviää kaikki vanha. Asenna tietokoneeseen [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Valitse siinä Raspberryn malli,
-   Raspberry Pi OS (64-bit, Debian 13) ja muistikortti. Anna mukautuskohdassa laitteen nimi (esim. `radio`), käyttäjätunnus, salasana
-   ja Wi-Fi ja ota SSH käyttöön. Kirjoita tunnus ja salasana muistiin.
-2. Laita kortti Raspberryyn, kytke virta ja odota muutama minuutti.
-3. Avaa Windowsissa *PowerShell* (Macissa *Pääte*) ja kirjoita `ssh tunnus@radio.local`, omalla tunnuksellasi ja laitteen nimellä.
-   Vastaa kysymykseen `yes` ja anna salasana. Se ei näy, kun kirjoitat sitä. Tähän ikkunaan kirjoitetaan myös asennuskomento.
+Jos sivu ei aukea, tarkista ensin, että puhelimessa on Tailscale päällä ja sama tili kuin Raspberryssä.
+
+### Päivitys ja sähkökatkot
+
+**Päivitys** on kohdan C komento uudelleen. Asetukset ja PIN säilyvät. Ohjelma kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`).
+
+Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista sammuta Raspberry komennolla `sudo shutdown -h now` ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
+
+Asennus on kokeiltu tyhjällä kortilla (Raspberry Pi 4, 64 Gt). Kerro kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues), jos jokin kohta ei täsmää.
 
 ## Radion asetukset
 

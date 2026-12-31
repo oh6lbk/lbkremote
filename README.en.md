@@ -4,12 +4,12 @@
 
 ### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.8/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
 
-> **Test version 0.9.8.** The program has been tried with only one IC-7300, and the installation has not yet been tried
-> on a clean Raspberry Pi. Start with low power and a dummy load, next to the radio.
+> **Test version 0.9.8.** The program has been tried with only one IC-7300.
+> Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
 Remote control of the Icom IC-7300 with the web browser of a phone or computer. The radio is connected by USB to a
-Raspberry Pi, and the phone opens a page from it. Nothing needs to be installed on the phone; there is also an
+Raspberry Pi, and the phone opens a page from it. The phone only needs Tailscale; there is also an
 optional [Android app](#android-app).
 
 - Listening and voice (PTT), 1750 Hz tone in FM
@@ -47,31 +47,83 @@ There is no warranty. Transmission ends by itself if the connection is lost (1 s
 
 ## Installing
 
-The commands are typed on the command line of the Raspberry Pi. If you have never used one, first make the [memory card and connection](#memory-card-and-connection).
+You can do the whole installation without earlier experience. Allow about an hour. The parts are:
+**A** memory card, **B** connection to the Raspberry Pi, **C** program and Tailscale, **D** phone and radio.
+If your Raspberry Pi is already running and you know how to open its command line, start from C.
 
-1. **Run this one command.** It installs everything, including Tailscale. When a code or link appears, open it with the phone and log in.
+### A. Memory card
+
+You need a card of at least 8 GB (16 or 32 is better) and a computer with a card reader. **Everything on the card is erased.**
+
+1. Install the newest [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on the computer. The version must start with 2; the old 1.8 does not always write the settings correctly.
+2. Put the card in the reader. If Windows offers to format it or asks which app to use, press *Cancel*.
+3. Open Imager and go through the steps. *Next* takes you forward.
+
+   | On the screen | Choose or type |
+   |---|---|
+   | Device | your Raspberry Pi model |
+   | OS | Raspberry Pi OS (64-bit). For an 8 GB card: *Raspberry Pi OS (other)* → *Raspberry Pi OS Lite (64-bit)* |
+   | Storage | the memory card. **Check the size.** If unsure, take the card out: the right line disappears from the list |
+   | Hostname | a name for the device, such as `radio` |
+   | Localisation | your city and keyboard |
+   | Username and Password | your own user name (such as `pi`) and password. **Write them on paper** |
+   | Wi-Fi: SSID and Password | the name and password of your home network. *Hidden SSID* usually stays off |
+   | Enable SSH | **on**, and *Use password authentication* |
+   | Raspberry Pi Connect | off |
+
+4. Press *Write* and wait until the card has been written and verified. **If the program asks you to type the name of the drive, press *Cancel***: you have probably chosen the computer's own disk.
+5. Put the card in the Raspberry Pi, connect the power and wait five minutes. Keep the USB cable of the radio disconnected for now.
+
+The Android app (`.apk`) is not needed on the card and cannot be opened on a computer. It is only for the phone.
+
+### B. Connection to the Raspberry Pi
+
+1. On Windows: press the Windows key, type `powershell` and open *Windows PowerShell*. On a Mac: open *Terminal*. The computer must be in the same home network.
+2. Type this and press Enter. Use your own user name and device name:
+
+   ```sh
+   ssh pi@radio.local
+   ```
+
+3. Answer `yes` and type the password. **It does not show on the screen**, but it is received.
+4. When the line starts with, for example, `pi@radio`, you are on the command line of the Raspberry Pi.
+
+If the name is not found, wait a few more minutes. If that does not help, the name or password of the Wi-Fi is probably wrong: make the card again or connect the Raspberry Pi to the router with a network cable.
+
+### C. Program and Tailscale
+
+Tailscale is a free service that connects your phone and Raspberry Pi securely wherever you are. **The same command installs it on the Raspberry Pi.** You do not need to change anything in your router.
+
+1. Copy this to the same window (in PowerShell the right mouse button pastes) and press Enter:
 
    ```sh
    curl -fsSL https://raw.githubusercontent.com/oh6lbk/lbkremote/main/asennus/aloita.sh | sh
    ```
 
-2. **Phone:** install Tailscale from the app store, log in to the **same account** and turn it on.
-3. **Scan the code shown at the end** with the phone's camera, or type the address in the browser. **Choose a PIN at once** (6–12 digits): the first visitor chooses it.
-4. **Connect the USB cable of the radio**, switch the radio on and press *Take the radio*. The page tells if something is missing, and [corrects the radio settings](#radio-settings) with your permission.
-5. Press *Listen* and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
+2. When a square code and a link `https://login.tailscale.com/…` appear, scan the code with the phone's camera or open the link in a browser.
+3. Log in with your Google, Microsoft or Apple account. If you have no Tailscale account, this creates one. Press *Connect*. **Remember which account you used.**
+4. The installation continues by itself. If another link appears and asks you to allow *HTTPS* or *Serve*, open it too and accept.
+5. At the end the screen shows **DONE**, the address of the page and its square code.
+6. Recommended: open <https://console.tailscale.com/admin/machines>, press `…` at the end of the Raspberry Pi's line and choose *Disable Key Expiry*. Otherwise its login expires about every six months and the remote connection stops until you log in again.
 
-**To update**, run the same command again. Settings and PIN are kept. The *Set* tab tells when there is a new version (off: `update_check = no`).
+Do not show the codes, links or address to others.
 
-The command has not yet been tried with an empty card. Please tell if something does not match.
+### D. Phone and radio
 
-## Memory card and connection
+1. Install **Tailscale** on the phone from the app store, log in to the **same account** as in part C, allow the VPN connection and turn it on. It must be on whenever you use the radio.
+2. Scan the code shown at the end of the installation with the phone's camera, or type the address in the browser, including `:8443` at the end. **Choose a PIN at once** (6–12 digits): the first visitor chooses it.
+3. **Connect the USB cable of the radio**, switch the radio on and press *Take the radio*. The page tells if something is missing, and [corrects the radio settings](#radio-settings) with your permission.
+4. Press *Listen* and allow the microphone. A suitable MIC GAIN is about 50–60; keep ALC in its range.
 
-1. Everything on the card is erased. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on a computer. Choose the Raspberry Pi model,
-   Raspberry Pi OS (64-bit, Debian 13) and the memory card. In the customisation, set the device name (such as `radio`), a user name, a password
-   and the Wi-Fi, and turn SSH on. Write down the user name and password.
-2. Put the card in the Raspberry Pi, connect the power and wait a few minutes.
-3. Open *PowerShell* on Windows (*Terminal* on a Mac) and type `ssh user@radio.local`, with your own user name and device name.
-   Answer `yes` and give the password. It does not show while you type. The installing command goes in this same window.
+If the page does not open, first check that Tailscale is on in the phone and uses the same account as the Raspberry Pi.
+
+### Updating and power cuts
+
+**To update**, run the command in part C again. Settings and PIN are kept. The *Set* tab tells when there is a new version (off: `update_check = no`).
+
+The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, shut the Raspberry Pi down with `sudo shutdown -h now` and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
+
+The installation has been tried with an empty card (Raspberry Pi 4, 64 GB). Please tell in [Issues](https://github.com/oh6lbk/lbkremote/issues) if something does not match.
 
 ## Radio settings
 
