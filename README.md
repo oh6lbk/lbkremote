@@ -21,7 +21,7 @@ ja puhelin avaa siltä sivun. Puhelimeen ei tarvitse asentaa mitään; Androidil
 - CW- ja puheviestit yhdellä painalluksella
 - DX-lista ja kutsut spektrissä, yhteysloki ja ADIF-tiedosto
 - Selaus: radio käy bandin tai muistit läpi ja pysähtyy, kun jotain kuuluu (*Viritys* → *Selaa bandia*)
-- Kuuntelun viimeisten 30 sekunnin tallennus (*Loki* → *Tallenna viimeiset 30 s*)
+- Kuuntelun viimeisten 30 sekunnin tallennus (*● 30 s* spektrin alla; kuuntelu välilehdellä *Loki*)
 - CW-harjoittelu: avain ja sivuääni toimivat, mutta mitään ei lähetetä
 - Säästötila hitaaseen verkkoon; suomi ja englanti; kaksi ulkoasua
 - Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin

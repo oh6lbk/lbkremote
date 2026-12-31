@@ -22,7 +22,7 @@ optional [Android app](#android-app).
 - CW and voice messages with one tap
 - DX list with calls on the spectrum, contact log and ADIF file
 - Scanning: the radio steps through the band or the memories and stops when something is heard (*Tune* → *Scan the band*)
-- Keeping the last 30 seconds of what you heard (*Log* → *Save the last 30 s*)
+- Keeping the last 30 seconds of what you heard (*● 30 s* below the spectrum; play it on the *Log* tab)
 - CW practice: the key and sidetone work, but nothing is transmitted
 - Data saver for slow networks; Finnish and English; two looks
 - PTT button of a Bluetooth microphone: *Set* → *Bluetooth PTT* (Android, recent Chrome). Tried with the Inrico B01; close Zello first

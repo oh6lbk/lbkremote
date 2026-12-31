@@ -315,6 +315,7 @@ class Station:
 
     def _scope(self, lo, hi, pts):
         now = time.monotonic()
+        self.scan.picture(now, lo, hi, pts)
         if now - self.last_pic < 0.06:
             return
         self.last_pic = now
@@ -471,6 +472,7 @@ class Station:
         elif a == 'rit' and type(v) is int and abs(v) <= 9990:
             r.send(civ.set_rit(v), civ.frame(0x21, 0x01, 1), rit=v, rit_on=True)
         elif a == 'span' and v in civ.SPANS:
+            self.scan.span = None               # käyttäjän oma valinta jää voimaan selauksen jälkeen
             r.send(civ.set_span(v), span=v)
         elif a == 'tuner' and v in (0, 1, 2) and not r.keyer.on:
             r.send(civ.frame(0x1C, 0x01, v))

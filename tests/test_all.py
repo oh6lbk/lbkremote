@@ -13,7 +13,7 @@ from aiohttp import ClientSession, WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from lbk import VERSION, audio, civ, clean, decode, extras, radio, server, settings
+from lbk import VERSION, audio, civ, clean, decode, extras, radio, server, settings, scan
 from tests import sim
 
 
@@ -535,24 +535,47 @@ class Extras(Page):
         await asyncio.sleep(2); self.assertLessEqual(sum(isinstance(x, bytes) for x in self.seen), 7)
 
 
-class More(Page):
+class Tools(Page):
     def last(self, k): return next((x for x in reversed(self.seen) if isinstance(x, dict) and x.get('k') == k), {})
 
     async def ready(self):
         ws = await self.join(); await self.st.take(); self.assertTrue(await self.until(lambda: self.st.radio.state.get('freq') and self.st.radio.state.get('mode') and 's' in self.st.radio.state, 8)); return ws
 
-    async def test_scan_stops_at_station_and_continues(self):
-        on = [True]; self.f.s_at = lambda f: 150 if on[0] and f == 3706000 else 200 if f == 3709000 else 48 + int(time.time() * 9) % 7
-        ws = await self.ready(); go = {'a': 'scan', 'v': True, 'lo': 3700000, 'hi': 3710000, 'step': 1000}
+
+class Scans(Tools):
+    async def test_scan_finds_right_frequency_and_continues(self):
+        on = [True]; self.f.s_at = lambda f: 48 + int(time.time() * 9) % 7; self.f.voice = (3726000, -1, lambda: on[0])
+        ws = await self.ready(); await ws.send_json({'a': 'freq', 'v': 3719500}); await asyncio.sleep(.2); go = {'a': 'scan', 'v': True, 'lo': 3720000, 'hi': 3732000, 'step': 1000}
         await ws.send_json({**go, 'step': 1}); self.assertTrue(await self.until(lambda: self.last('err'))); self.assertIsNone(self.st.scan.task)
-        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 10)); self.assertEqual(self.f.freq, 3706000)
-        await asyncio.sleep(3.5); self.assertEqual(self.f.freq, 3706000)                                     # asema puhuu yhä
-        on[0] = False; self.assertTrue(await self.until(lambda: self.f.freq == 3709000 and self.last('scan').get('hold'), 8))      # hiljeni: jatketaan
-        await ws.send_json({'a': 'skip'}); self.assertTrue(await self.until(lambda: self.f.freq == 3700000, 3)); self.f.log.clear()
-        self.assertTrue(await self.until(lambda: self.f.freq == 3710000, 9)); self.assertFalse(any(m[0] == 5 and civ.from_bcd_le(m[1:]) == 3709000 for _, m in self.f.log))   # ohitettuun ei palata
+        await ws.send_json(go); self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 16)); self.assertTrue(await self.until(lambda: self.f.freq == 3726000, 1), self.f.freq); self.assertEqual(self.f.span, 25000)
+        await asyncio.sleep(3.5); self.assertEqual((self.f.freq, self.last('scan')['hold']), (3726000, True))         # asema puhuu yhä
+        on[0] = False; self.assertTrue(await self.until(lambda: self.f.freq > 3728000, 6)); on[0] = True               # hiljeni: jatketaan
+        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 14)); await ws.send_json({'a': 'skip'}); await asyncio.sleep(.3); self.f.log.clear()
+        self.assertTrue(await self.until(lambda: self.f.freq == 3732000, 9)); await asyncio.sleep(4); self.assertFalse(self.last('scan')['hold'])     # ohitettuun ei palata
+        self.assertFalse([1 for _, m in self.f.log if m[0] == 5 and 3724000 <= civ.from_bcd_le(m[1:]) <= 3728000])
         await ws.send_json({'a': 'ptt', 'v': True}); self.assertTrue(await self.until(lambda: self.f.tx)); f0 = self.f.freq; self.assertIsNone(self.st.scan.task); self.assertFalse(self.last('scan')['on'])
         await ws.send_json(go); await asyncio.sleep(.5); self.assertEqual(self.f.freq, f0); self.assertIsNone(self.st.scan.task)       # ei lähetyksen aikana
-        await ws.send_json({'a': 'ptt', 'v': False}); self.assertTrue(await self.until(lambda: not self.f.tx))
+        await ws.send_json({'a': 'ptt', 'v': False}); self.assertTrue(await self.until(lambda: not self.f.tx)); self.assertTrue(await self.until(lambda: self.f.span == 100000))
+
+    async def test_scan_passes_crackle(self):
+        t0 = time.time(); self.f.s_at = lambda f: 48; self.f.crackle = lambda: time.time() - t0 > 6; self.f.voice = (14266000, 1, lambda: True); self.f.freq, self.f.mode = 14240500, 1
+        ws = await self.ready(); await ws.send_json({'a': 'scan', 'v': True, 'lo': 14241000, 'hi': 14290000, 'step': 1000})
+        self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 45)); self.assertTrue(await self.until(lambda: self.f.freq == 14266000, 1), self.f.freq)     # rutina ei pysäyttänyt, asema pysäytti
+
+    def test_place_in_spectrum(self):
+        rng = np.random.default_rng(3)
+        def frames(dial, side, f0, up=40, n=12, noise=0, w=50000):
+            hz = dial - w / 2 + (np.arange(475) + .5) * w / 475; out = []
+            for _ in range(n):
+                y = rng.integers(14, 27, 475).astype(float); a = (hz - f0) * side
+                y += np.where((a > 200) & (a < 2700), up * (1 - a / 4500) * rng.uniform(.1, 1.6, 475), 0) + np.where(rng.random(475) < noise, rng.integers(30, 90, 475), 0)
+                out.append((dial - w // 2, dial + w // 2, np.clip(y, 0, 160).astype(np.uint8).tobytes(), 0))
+            return out
+        for side, mode in ((1, 'USB'), (-1, 'LSB')):
+            for f0 in (14266000, 14266500, 14267000):
+                for off in (0, 1000, 2000): ok, f = scan.find(frames(14265000 + off, side, f0), mode, 14265000 + off) if abs(14265000 + off - f0) < 2100 else (True, f0); self.assertTrue(ok); self.assertLessEqual(abs(f - f0), 200, (mode, f0, off))
+            wrong = sum(scan.find(frames(14265000, side, 0, noise=k), mode, 14265000)[0] for k in (0, .1, .3, .6) for _ in range(50)); self.assertLessEqual(wrong, 4)
+        self.assertIsNone(scan.find([], 'USB', 14265000)); self.assertIsNone(scan.find(frames(14265000, 1, 14266000, n=2), 'USB', 14265000))
 
     async def test_scan_ends_with_tuning_and_last_page(self):
         self.f.s_at = lambda f: 40; ws = await self.ready(); go = {'a': 'scan', 'v': True, 'lo': 3500000, 'hi': 3800000, 'step': 1000}
@@ -566,6 +589,8 @@ class More(Page):
         for f in (29600000, 51510000, 145500000): self.assertTrue(await self.until(lambda: self.f.freq == f, 6))
         self.f.s_at = lambda f: 90 if f == 29600000 else 0; self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 8)); self.assertEqual(self.f.freq, 29600000)
 
+
+class More(Tools):
     async def test_fm_speech_level(self):
         ws = await self.ready(); pb = self.st.playback; loud = lambda: max(int(np.abs(x.astype(int)).max()) for x in pb.q)
         with mock.patch.object(settings, 'PATH', tempfile.mktemp()), mock.patch.dict(settings.S, fm_level='50'):

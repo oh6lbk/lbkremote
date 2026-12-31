@@ -30,6 +30,7 @@ class FakeRadio(threading.Thread):
         self.log, self.mem, self.memch = [], {1: (145500000, 5, b'OH6 TOISTIN'[:10])}, 1
         self.cfg = {n: v for n, v in civ.SETUP.values()}; self.speed = None      # speed: radion oma nopeus, None = mikä tahansa
         self.s_at = lambda f: int(60 + 50 * abs(math.sin(time.time())))        # S-mittari taajuuden mukaan
+        self.voice, self.crackle = None, lambda: False        # (virityskohta, puoli +1/-1, puhuuko) ja sähkörutina
         self.start()
 
     def open(self):
@@ -94,7 +95,7 @@ class FakeRadio(threading.Thread):
         elif c == 0x16 and len(d) == 1: self.say(0x16, d[0], self.switches[d[0]])
         elif c == 0x16: self.switches[d[0]] = d[1]; self.say(0xFB)
         elif c == 0x15:
-            v = {2: self.s_at(self.freq), 0x11: 143 if self.tx else 0, 0x12: self.swr if self.tx else 0, 0x13: 40 if self.tx else 0}[d[0]]
+            v = {2: self.meter(), 0x11: 143 if self.tx else 0, 0x12: self.swr if self.tx else 0, 0x13: 40 if self.tx else 0}[d[0]]
             self.say(0x15, d[0], *civ.bcd(v))
         elif c == 0x1C and len(d) == 1: self.say(0x1C, d[0], int(self.tx) if d[0] == 0 else self.tuner)
         elif c == 0x1C and d[0] == 0:
@@ -120,6 +121,12 @@ class FakeRadio(threading.Thread):
             else: self.span = civ.from_bcd_le(d[2:]); self.say(0xFB)
         else: self.say(0xFB)
 
+    def meter(self):
+        if self.voice and self.voice[2]():
+            v = max(0, 1 - abs(self.freq - self.voice[0]) / 2400)
+            if v: return max(self.s_at(self.freq), int(50 + 110 * v ** .3) - random.randint(0, 25))
+        return self.s_at(self.freq) + (random.choice((0, 60, 80)) if self.crackle() else 0)
+
     def picture(self):
         if self.tx: return
         lo, w, t = self.freq - self.span, 2 * self.span, time.time()
@@ -130,6 +137,12 @@ class FakeRadio(threading.Thread):
                 p[i] = min(160, int(p[i] + a * math.exp(-((i - c) / width) ** 2)))
         sig(3697500, 5, 40 + 50 * abs(math.sin(2.3 * t))); sig(3655000, 1.2, 75); sig(3741000, 4, 30 + 60 * abs(math.sin(1.7 * t)))
         if t % 1.6 < .8: sig(3716000, 1.2, 110)
+        if self.voice and self.voice[2]():
+            f0, side, _ = self.voice
+            for i in range(475):
+                a = (lo + (i + .5) * w / 475 - f0) * side
+                if 200 < a < 2700: p[i] = min(160, int(p[i] + 70 * (1 - a / 4500) * random.uniform(.1, 1)))
+        if self.crackle(): p = [min(160, x + (random.randint(30, 90) if random.random() < .3 else 0)) for x in p]
         self.say(0x27, 0, 0, 1, 0x11, 0, *civ.bcd_le(self.freq), *civ.bcd_le(self.span), 0)
         for i in range(2, 12):
             self.say(0x27, 0, 0, *civ.bcd(i, 1), 0x11, *p[(i - 2) * 50:(i - 1) * 50])
@@ -204,7 +217,7 @@ if __name__ == '__main__':      # python3 -m tests.sim : sivun kokeilu osoittees
     rec = REC
     if 'uusi' in sys.argv: f.cfg.update({66: 2, 78: 2})        # radio tehdasasetuksilla
     if 'hidas' in sys.argv: f.speed = termios.B19200
-    if 'asema' in sys.argv: f.s_at = lambda hz: 150 if 3706000 <= hz <= 3708000 and time.time() % 20 < 14 else 45 + int(time.time() * 7) % 9
+    if 'asema' in sys.argv: f.s_at, f.voice = (lambda hz: 45 + int(time.time() * 7) % 9), (3706000, -1, lambda: time.time() % 20 < 14)
     if 'cw' in sys.argv:
         f.mode, rec = 3, play_from(morse('CQ CQ DE OH6LBK OH6LBK PSE K', 20, 5))
     serve(Station(FakeServices(), f.open, rec, play_to('/dev/null'), home=home), Pin(home + '/c.json'), int(sys.argv[1]) if len(sys.argv) > 1 else 8721)

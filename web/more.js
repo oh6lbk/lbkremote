@@ -20,8 +20,8 @@ setInterval(()=>{$("fmRow").hidden=st.mode!=="FM"},300);
 
 // ---------- nauhoitus: palvelin muistaa viimeiset 30 sekuntia ----------
 let keeps=[],tape=null,allKeeps=false;
-$("keepBtn").onclick=()=>send("keep");
-onExtra.kept=m=>toast(T("Tallennettu: viimeiset {0} s",m.s));
+$("keepBtn").onclick=$("keepQuick").onclick=()=>send("keep");
+onExtra.kept=m=>toast(T("Tallennettu: viimeiset {0} s. Kuuntele välilehdellä Loki.",m.s));
 onExtra.keeps=m=>{keeps=m.l;if(tape&&!keeps.some(k=>k.id===tape.id))tapeStop();showKeeps()};
 function tapeStop(){if(!tape)return;const a=tape.a;tape=null;a.onended=a.onerror=null;a.pause();if(!tx)$("rx").muted=false;showKeeps()}
 function tapePlay(id){if(tape&&tape.id===id){tapeStop();return}tapeStop();if(tx||playing!==null||recording!==null)return;const a=new Audio("/nauha/"+id+".wav");a.volume=$("rx").volume;tape={id,a};a.onended=tapeStop;a.onerror=()=>{tapeStop();toast(T("Nauhoitusta ei voitu toistaa"))};
