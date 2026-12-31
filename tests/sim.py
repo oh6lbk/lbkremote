@@ -139,6 +139,7 @@ class FakeRadio(threading.Thread):
                 p[i] = min(160, int(p[i] + a * math.exp(-((i - c) / width) ** 2)))
         sig(3697500, 5, 40 + 50 * abs(math.sin(2.3 * t))); sig(3655000, 1.2, 75); sig(3741000, 4, 30 + 60 * abs(math.sin(1.7 * t)))
         if t % 1.6 < .8: sig(3716000, 1.2, 110)
+        if self.mode == 5 and self.s_at(self.freq) >= 60: sig(self.freq, 3, 110)
         if self.voice and self.voice[2]():
             f0, side, _ = self.voice
             for i in range(475):

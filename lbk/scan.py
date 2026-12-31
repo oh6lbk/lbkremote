@@ -15,7 +15,7 @@ SETTLE_S = 0.2          # vastaanotin ja S-mittari asettuvat uudelle taajuudelle
 LISTEN_S = 0.2
 OVER = 26               # näin paljon pohjakohinan yli (noin kaksi S-yksikköä) on asema
 FM_FLOOR = 40           # FM:llä pohja on lähes nolla; paikallinen häiriö ei saa nostaa rajaa liikaa
-QUIET_S = 3.0           # asema on ollut hiljaa näin kauan: jatketaan
+QUIET_S = 6.0           # asema on ollut hiljaa näin kauan: jatketaan (puheessa ja vuoronvaihdossa on taukoja)
 
 SPAN = 25000            # spektri on selauksen ajan näin kapea: aseman paikka näkyy noin 100 Hz:n tarkkuudella
 HOP = 40000             # SSB:llä kuunnellaan näin leveä alue kerralla
@@ -88,6 +88,16 @@ def voices(frames, side, ease=1.0):
         if not any(-1000 <= f - x <= 3000 for x in DIGI):
             out.append((f, round(top)))
     return sorted(out)
+
+
+def talk(frames, mode, dial):
+    """Kuinka monessa kuvassa viritetyllä kohdalla on ääntä. Puhe näkyy vain osassa kuvista."""
+    return sum(bool(busy([x] * 4, mode, dial)) for x in frames)
+
+
+def heard(frames, mode, dial, ease=1.0):
+    on = busy(frames, mode, dial, ease)
+    return on if on is None else on or talk(frames, mode, dial) >= 2
 
 
 def busy(frames, mode, dial, ease=1.0):
@@ -237,17 +247,18 @@ class Scan:
                     if self.over(p, mem) or beyond and beyond[0] <= p <= beyond[1]:
                         continue
                     if mem:
-                        r.send(*civ.recall(p))
+                        m = r.mem.get(p) or {}
+                        r.send(*civ.recall(p), **{k: m[k] for k in ('freq', 'mode') if k in m})
                     else:
                         r.send(civ.set_freq(p), freq=p)
                     while r.queue and self.ok(r):
                         await asyncio.sleep(0.02)
                     await asyncio.sleep(SETTLE_S)
                     fm, floor = r.state.get('mode') == 'FM', floors[p if mem else 0]
-                    if mem and not fm:
+                    if mem:
                         t0 = time.monotonic()
-                        await asyncio.sleep(1.2)
-                        on = busy([x for x in self.pics if x[3] >= t0], r.state.get('mode'), r.state.get('freq', 0))
+                        await asyncio.sleep(1.6)
+                        on = heard([x for x in self.pics if x[3] >= t0], r.state.get('mode'), r.state.get('freq', 0))
                         log.info('muisti %s: %s %s, S %s, asema %s', p, r.state.get('freq'), r.state.get('mode'), r.state.get('s'), on)
                         if on is not None:
                             if on:
@@ -351,7 +362,7 @@ class Scan:
         last = time.monotonic()
         while self.ok(r) and not self.next and time.monotonic() - last < QUIET_S:
             if mem or side:
-                if busy([x for x in self.pics if x[3] >= time.monotonic() - LOOK_S], r.state.get('mode'), r.state.get('freq', 0), 0.6) is not False:
+                if heard([x for x in self.pics if x[3] >= time.monotonic() - LOOK_S], r.state.get('mode'), r.state.get('freq', 0), 0.6) is not False:
                     last = time.monotonic()
                 await asyncio.sleep(0.2)
                 continue

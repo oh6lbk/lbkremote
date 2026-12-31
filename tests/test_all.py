@@ -550,7 +550,7 @@ class Scans(Tools):
         await ws.send_json({**go, 'step': 1}); self.assertTrue(await self.until(lambda: self.last('err'))); self.assertIsNone(self.st.scan.task)
         await ws.send_json(go); self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 16)); self.assertEqual((self.f.freq, self.f.span), (3726000, 25000))
         await asyncio.sleep(4); self.assertEqual((self.f.freq, self.last('scan')['hold']), (3726000, True))         # asema puhuu yhä
-        on[0] = False; self.assertTrue(await self.until(lambda: not self.last('scan')['hold'], 7)); on[0] = True      # hiljeni: jatketaan
+        on[0] = False; self.assertTrue(await self.until(lambda: not self.last('scan')['hold'], 11)); on[0] = True      # hiljeni: jatketaan
         self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 9)); await ws.send_json({'a': 'skip'}); await asyncio.sleep(5); self.assertEqual((self.last('scan')['hold'], self.last('scan')['on']), (False, True))     # ohitettuun ei palata
         await ws.send_json({'a': 'ptt', 'v': True}); self.assertTrue(await self.until(lambda: self.f.tx)); f0 = self.f.freq; self.assertIsNone(self.st.scan.task); self.assertFalse(self.last('scan')['on'])
         await ws.send_json(go); await asyncio.sleep(.5); self.assertEqual(self.f.freq, f0); self.assertIsNone(self.st.scan.task)       # ei lähetyksen aikana
