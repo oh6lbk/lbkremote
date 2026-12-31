@@ -41,13 +41,13 @@ $("tyStep").onclick=()=>{P.step={10:100,100:500,500:1000}[P.step]||10;keep();sho
 
 // iso lukuikkuna tulee välilehtien paikalle ja näppäimistö CW-näppäinten paikalle
 function showType(){const c=isCw(),k=c&&typing,big=c&&(typing||!!P.big);$("app").classList.toggle("cwbig",big);$("app").classList.toggle("cwtype",k);
-  $("cwType").hidden=$("tySet").hidden=!k;$("tyTune").hidden=!big;if(big)typeFreq();if(c){$("keys").hidden=$("kNum").hidden=k}$("hear").hidden=k;$("rdBig").hidden=k;
-  txt($("rdBig"),big?"▼":"▲");$("rdBig").setAttribute("aria-label",T(big?"Pienennä lukuikkuna":"Suurenna lukuikkuna"));txt($("kbBtn"),typing?T("Avain"):"ABC");$("kbBtn").classList.toggle("on",k);
+  $("cwType").hidden=!k;$("tyTune").hidden=!big;if(big)typeFreq();if(c){$("keys").hidden=$("kNum").hidden=k}$("hear").hidden=k;$("rdBig").hidden=k;
+  txt($("rdBig"),big?T("Takaisin"):"▲");$("rdBig").setAttribute("aria-label",T(big?"Takaisin":"Suurenna lukuikkuna"));txt($("kbBtn"),k?T("Takaisin"):"ABC");$("kbBtn").setAttribute("aria-label",T(k?"Takaisin":"Kirjoita CW:tä näppäimistöllä"));$("kbBtn").classList.toggle("on",k);
   if(!c&&typing){typing=false;showType()}}
 function readBottom(){const b=$("rdTxt");b.scrollTop=b.scrollHeight}
-$("kbBtn").onclick=()=>{cwEnd();if(typing)msgStop();typing=!typing;$("kbBtn").blur();typeDraw();showCw();paint();readBottom()};
+$("kbBtn").onclick=()=>{if(typing){typeLeave();return}cwEnd();typing=true;$("kbBtn").blur();typeDraw();showCw();paint();readBottom()};
 $("rdBig").onclick=()=>{P.big=!P.big;if(P.big&&P.read===false)$("rdOn").click();keep();showCw();paint();readBottom()};
-// välilehti tai Säädöt sulkee ison ikkunan; kirjoitettu teksti säilyy ja ABC palaa siihen
-function typeLeave(){if(typing)$("kbBtn").click();if(P.big){P.big=false;keep();showCw()}paint();readBottom()}
-$("tySet").onclick=()=>{typeLeave();tab("set")};$("tabs").addEventListener("click",e=>{if(isCw()&&P.big&&e.target.closest("button"))typeLeave()});
+// Takaisin ja välilehti palauttavat tavallisen näkymän; kirjoitettu teksti säilyy ja ABC palaa siihen
+function typeLeave(){if(typing){msgStop();typing=false}P.big=false;$("kbBtn").blur();keep();showCw();paint();readBottom()}
+$("tabs").addEventListener("click",e=>{if(isCw()&&P.big&&e.target.closest("button"))typeLeave()});
 $("rdTxt").onclick=()=>{if(!P.big&&!typing)$("rdBig").click()};
