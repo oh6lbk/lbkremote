@@ -114,6 +114,7 @@ Kutsumerkin voi vaihtaa sivulla: *Säädöt* → *Kutsumerkki*. Sarjaportin, ä�
 
 - *Radio ei vastaa*: sivu kertoo, onko vika kaapelissa vai nopeudessa. Muu radio-ohjelma ei saa käyttää samaa porttia.
 - *Ääni on hiljainen*: nosta **Säädöt → RX-ääni** yli sadan tai suurenna radion asetusta ACC/USB AF Output Level.
+- *Lähetysääni särkyy FM:llä*: laske **Säädöt → FM-puhe** (näkyy FM:llä). FM:llä radio ei hillitse liian voimakasta ääntä.
 - *Ääni ei kuulu*: `XDG_RUNTIME_DIR=/run/user/$(id -u) pw-cli ls Node | grep alsa_` näyttää äänikortit.
 - *Loki*: `journalctl -u lbkremote -n 50`
 

@@ -13,6 +13,7 @@ DEFAULTS = {
     'other_ports': '',
     'usb_restart_file': '',
     'update_check': 'yes',
+    'fm_level': '50',
 }
 
 

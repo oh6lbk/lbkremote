@@ -260,6 +260,7 @@ class Playback:
         self.p, self.t0, self.level, self.limit = None, 0.0, 0, Limiter()
         self.hush, self.wind = Hush(), Wind()
         self.wind._tables(BLOCK)
+        self.scale = lambda: 1.0        # FM:llä radio ei hillitse liian voimakasta puhetta, joten taso on oma
         self.q, self.task, self.hold, self.ready, self.gaps = collections.deque(), None, 4, False, 0
 
     async def start(self):
@@ -315,7 +316,8 @@ class Playback:
             pcm = (pcm * max(0, k)).astype(np.int16)
         out = self.limit(self.hush(self.wind(pcm)))
         self.level = int(np.max(np.abs(out.astype(np.int32)))) if len(out) else 0
-        self.q.append(out)
+        k = self.scale()
+        self.q.append(out if k == 1 else (out * k).astype(np.int16))
 
     async def play_tone(self, seconds):
         n = 0

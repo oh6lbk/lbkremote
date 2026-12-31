@@ -566,6 +566,18 @@ class More(Page):
         for f in (29600000, 51510000, 145500000): self.assertTrue(await self.until(lambda: self.f.freq == f, 6))
         self.f.s_at = lambda f: 90 if f == 29600000 else 0; self.assertTrue(await self.until(lambda: self.last('scan').get('hold'), 8)); self.assertEqual(self.f.freq, 29600000)
 
+    async def test_fm_speech_level(self):
+        ws = await self.ready(); pb = self.st.playback; loud = lambda: max(int(np.abs(x.astype(int)).max()) for x in pb.q)
+        with mock.patch.object(settings, 'PATH', tempfile.mktemp()), mock.patch.dict(settings.S, fm_level='50'):
+            def level():
+                pb.p, pb.t0, old = object(), time.monotonic() - 9, pb.p; pb.q.clear()
+                for n in range(8): pb.mic(audio.tone(n * 960, hz=700, level=.9))
+                pb.p = old; return loud() / 32768
+            self.assertAlmostEqual(level(), .3, delta=.01); await ws.send_json({'a': 'mode', 'v': 'FM'}); self.assertTrue(await self.until(lambda: self.st.radio.state.get('mode') == 'FM'))
+            self.assertAlmostEqual(level(), .15, delta=.01); await ws.send_json({'a': 'fmlevel', 'v': 5}); await ws.send_json({'a': 'fmlevel', 'v': 20})
+            self.assertTrue(await self.until(lambda: self.last('fml').get('v') == 20)); self.assertAlmostEqual(level(), .06, delta=.01)
+            self.assertTrue(await self.until(lambda: os.path.exists(settings.PATH) and settings.load(settings.PATH)['fm_level'] == '20')); pb.q.clear()
+
     async def test_keep_last_seconds(self):
         ws = await self.join(); await ws.send_json({'a': 'keep'}); self.assertTrue(await self.until(lambda: self.last('err'))); await self.st.take()
         self.assertTrue(await self.until(lambda: len(self.st.capture.past) > 150 and self.st.radio.state.get('mode'), 9)); await ws.send_json({'a': 'keep'})

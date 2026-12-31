@@ -12,6 +12,12 @@ $("scanBand").onclick=()=>scanGo(false);$("scanMem").onclick=()=>scanGo(true);$(
 function showScan(){$("scanBar").hidden=!scan.on;$("scanSkip").hidden=!scan.hold;txt($("scanTxt"),T(scan.hold?"Asema löytyi":"Selataan…"));$("scanBar").classList.toggle("hit",scan.hold)}
 onExtra.scan=m=>{scan=m;showScan();if(!m.on)show()};
 
+// ---------- puheen taso FM:llä: radio ei hillitse sitä itse, joten liian voimakas puhe särkyy ----------
+let fmT,fmAt=0;
+$("fmLv").oninput=e=>{fmAt=Date.now();txt($("fmTxt"),e.target.value);clearTimeout(fmT);fmT=setTimeout(()=>send("fmlevel",+$("fmLv").value),120)};
+onExtra.fml=m=>{if(Date.now()-fmAt>900){$("fmLv").value=m.v;txt($("fmTxt"),String(m.v))}};
+setInterval(()=>{$("fmRow").hidden=st.mode!=="FM"},300);
+
 // ---------- nauhoitus: palvelin muistaa viimeiset 30 sekuntia ----------
 let keeps=[],tape=null,allKeeps=false;
 $("keepBtn").onclick=()=>send("keep");

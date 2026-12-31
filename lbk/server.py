@@ -170,7 +170,7 @@ class Station:
         home = home or os.path.expanduser('~/.config/lbkremote')
         self.msgs, self.log, self.spots = extras.Messages(home), extras.Log(home), extras.Spots()
         self.updates, self.keeps = extras.Updates(), extras.Keeps(home)
-        self.scan = scan.Scan(self)
+        self.scan, self.playback.scale = scan.Scan(self), self._speech_scale
         self.msg_task, self.msg_owner = None, None
         self.last_seen, self.last_pic = time.monotonic(), 0.0
         self.tasks, self.tone_task = [], None
@@ -264,6 +264,17 @@ class Station:
                 log.info('radion asetukset: %s', d)
             self.broadcast({'k': 'st', 'd': d})
 
+    @staticmethod
+    def fm_level():
+        try:
+            return max(10, min(100, int(S['fm_level'])))
+        except ValueError:
+            return 50
+
+    def _speech_scale(self):
+        r = self.radio
+        return self.fm_level() / 100 if r and r.state.get('mode') == 'FM' else 1.0
+
     def _quiet(self):
         r, now = self.radio, time.monotonic()
         if r and r.cw_end and r.keyer.on:
@@ -355,6 +366,11 @@ class Station:
             return
         if a in ('cwset', 'rec', 'recend', 'qso', 'qsodel', 'qsos', 'worked'):
             self.note(c, a, v, m)
+            return
+        if a == 'fmlevel' and type(v) is int and 10 <= v <= 100:
+            S['fm_level'] = str(v)              # heti voimaan, myös kesken lähetyksen
+            self.broadcast({'k': 'fml', 'v': v})
+            await asyncio.to_thread(save, 'fm_level', str(v))
             return
         if a in ('keep', 'keepdel'):
             await self.keep(c, a, v)
@@ -613,7 +629,7 @@ class Station:
         r.release(c.id)
         if not r.keyer.on:
             if self.playback.p:
-                log.info('puhe: mikrofonista %.3f, leikkautuu %.2f %%, vahvistus %.1f', c.raw, 100 * c.cut / max(1, c.loud), c.amp.gain)
+                log.info('puhe: mikrofonista %.3f, leikkautuu %.2f %%, vahvistus %.1f, %s, taso %.2f', c.raw, 100 * c.cut / max(1, c.loud), c.amp.gain, r.state.get('mode'), self._speech_scale())
                 c.raw, c.cut, c.loud = 0.0, 0, 0
                 log.info('puhe: huippu %.3f, taustakohina %.4f, vaimennus %d, katkoja %d, varasto %d', self.playback.hush.peak, self.playback.hush.noise, self.playback.hush.kind, self.playback.gaps, self.playback.hold)
             await self.playback.stop()
@@ -816,6 +832,7 @@ def make_app(station, pin):
         c.send(station.log.state())
         c.send(station.keeps.state())
         c.send(station.scan.state())
+        c.send({'k': 'fml', 'v': station.fm_level()})
         c.send(station.updates.state())
         jobs = set()
         try:
