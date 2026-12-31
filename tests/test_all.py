@@ -512,7 +512,7 @@ class Extras(Page):
         u = self.st.updates; tag = lambda *a: [{'tag_name': x} for x in a]
         self.assertEqual([u.newest(tag(*x)) for x in ((), ('v0.9.1',), ('v' + VERSION,), ('v0.9.2', 'v0.10', 'roska'), ('v1.0 <b>',))], [None, None, None, '0.10', None])
         for f in ('README.md', 'README.en.md'):
-            with open(os.path.join(os.path.dirname(__file__), '..', f), encoding='utf-8') as x: self.assertIn(' ' + VERSION + '.**', x.read())
+            with open(os.path.join(os.path.dirname(__file__), '..', f), encoding='utf-8') as x: t = x.read(); self.assertIn(' ' + VERSION + '.**', t); self.assertEqual(t.count('/releases/download/'), t.count('/releases/download/v' + VERSION + '/lbkremote-'))
         apk = lambda t, *names, **k: {'tag_name': t, 'assets': [{'name': x, 'browser_download_url': 'https://paha.example/x'} for x in names], **k}
         got = lambda *r: (u.newest_app(r) or {}).get('u', '').replace(u.FILES, '')
         self.assertEqual(got(apk('v0.9.7', 'lbkremote-1.10.apk'), apk('v0.9.6', 'lbkremote-1.9.apk', 'lue.txt')), '/v0.9.7/lbkremote-1.10.apk')
