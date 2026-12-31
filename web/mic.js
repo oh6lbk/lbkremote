@@ -6,13 +6,14 @@ const micName=()=>mic?mic.getAudioTracks()[0].label:"";
 const micList=async()=>(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput"&&d.label&&d.deviceId!=="default"&&d.deviceId!=="communications");
 // valittu mikrofoni; ellei sitä ole saatavilla ja mikrofonin PTT-painike on käytössä, sama Bluetooth-mikrofoni
 const micWant=l=>l.find(d=>d.label===P.mic)||(P.bt&&l.find(d=>/bluetooth/i.test(d.label)))||null;
-// puhelutapa: puhelin avaa mikrofonin kuten puhelussa; Bluetooth-mikrofoneille oletus, puhelimen omalle ei
-const micVoice=n=>P.mv&&n in P.mv?P.mv[n]:/bluetooth/i.test(n);
+// puhelutapa: puhelin avaa mikrofonin kuten puhelussa; oletus puhelimissa ja Bluetooth-mikrofoneilla, tietokoneen omalla ei
+const PHONE=/Android|iPhone|iPad/.test(navigator.userAgent);
+const micVoice=n=>P.mv&&n in P.mv?P.mv[n]:PHONE||/bluetooth/i.test(n);
 async function openMic(){
   const get=(id,name)=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:!!name&&micVoice(name),noiseSuppression:false,autoGainControl:false,channelCount:1,...(id?{deviceId:{exact:id}}:{})}});
   let w=micWant(await micList());if(w)try{return await get(w.deviceId,w.label)}catch(_){}
   const s=await get();if(w)return s;const l0=await micList();w=micWant(l0);     // nimet näkyvät vasta luvan jälkeen
-  if(!w){const n=s.getAudioTracks()[0].label;w=micVoice(n)&&l0.find(d=>d.label===n)}
+  if(!w){const n=s.getAudioTracks()[0].label;w=micVoice(n)&&(l0.find(d=>d.label===n)||{label:n})}     // "Oletus" ei ole luettelossa: avataan ilman tunnusta
   if(!w||(w.label===s.getAudioTracks()[0].label&&!micVoice(w.label)))return s;
   s.getTracks().forEach(t=>t.stop());try{return await get(w.deviceId,w.label)}catch(_){return get()}}
 const micGain=()=>(P.mg&&P.mg[micName()])||0;
