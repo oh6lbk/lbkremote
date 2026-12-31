@@ -489,6 +489,12 @@ class Extras(Page):
         await do('msg', 3); self.assertTrue(await self.until(lambda: self.f.tx)); h.cancel()              # vahvistus loppuu
         self.assertTrue(await self.until(lambda: not self.f.tx, 1.8)); await asyncio.sleep(.5); self.assertFalse(self.f.tx)
 
+    async def test_answer_in_pieces(self):
+        class R: pass
+        r = R(); r.content = asyncio.StreamReader(); r.content.feed_data(b'[1, '); job = asyncio.create_task(extras.whole(r, 100)); await asyncio.sleep(.05)
+        r.content.feed_data(b'2]'); r.content.feed_eof(); self.assertEqual(await job, b'[1, 2]')
+        r.content = asyncio.StreamReader(); r.content.feed_data(b'x' * 50); self.assertEqual(len(await extras.whole(r, 20)), 20)
+
     async def test_cw_typed(self):
         self.f.mode = 3; ws = await self.join(); await self.st.take(); r = self.st.radio
         self.assertTrue(await self.until(lambda: r.state.get('mode') == 'CW' and r.state.get('wpm'), 6))

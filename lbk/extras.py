@@ -35,6 +35,17 @@ def write(path, data):
     os.replace(tmp, path)
 
 
+async def whole(r, limit):
+    """Koko vastaus: read(n) antaa vain sen, mikä on jo ehtinyt perille."""
+    data = b''
+    while len(data) < limit:
+        part = await r.content.read(limit - len(data))
+        if not part:
+            break
+        data += part
+    return data
+
+
 class Messages:
     """Neljä CW-tekstiä ja kolme nauhoitettua puheviestiä."""
     CW, VOICE, MAX_S, TYPED = 4, 3, 20, 500
@@ -239,7 +250,7 @@ class Spots:
                 try:
                     async with s.get(self.url) as r:
                         r.raise_for_status()
-                        self.list, self.error = self.parse((await r.content.read(300000)).decode('utf-8', 'replace')), False
+                        self.list, self.error = self.parse((await whole(r, 300000)).decode('utf-8', 'replace')), False
                 except Exception as e:          # verkkokatko tai sivuston vika ei saa näkyä muussa käytössä
                     log.info('DX-lista: %s', type(e).__name__)
                     self.error = True
@@ -287,7 +298,7 @@ class Updates:
             try:
                 async with ClientSession(timeout=ClientTimeout(total=15)) as s, s.get(self.url) as r:
                     r.raise_for_status()
-                    found = json.loads(await r.content.read(1000000))
+                    found = json.loads(await whole(r, 1000000))
                     self.new, self.app = self.newest(found), self.newest_app(found)
                 tell(self.state())
             except Exception as e:              # ilman verkkoa ohjelma toimii kuten ennenkin
