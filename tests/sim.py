@@ -30,6 +30,7 @@ class FakeRadio(threading.Thread):
         self.log, self.mem, self.memch = [], {1: (145500000, 5, b'OH6 TOISTIN'[:10])}, 1
         self.cfg = {n: v for n, v in civ.SETUP.values()}; self.speed = None      # speed: radion oma nopeus, None = mikä tahansa
         self.s_at = lambda f: int(60 + 50 * abs(math.sin(time.time())))        # S-mittari taajuuden mukaan
+        self.scope = False      # radio lähettää spektriä vasta pyydettäessä ja unohtaa pyynnön sammuessaan
         self.center = 0         # spektri suodattimen keskikohdan ympärillä, kuten tehdasasetuksilla
         self.voice, self.crackle = None, lambda: False        # (virityskohta, puoli +1/-1, puhuuko) ja sähkörutina
         self.start()
@@ -117,6 +118,8 @@ class FakeRadio(threading.Thread):
         elif c == 0x08 and d: self.memch = civ.from_bcd(d)
         elif c == 0x0A and self.memch in self.mem: self.freq, self.mode = self.mem[self.memch][:2]
         elif c == 0x09: self.mem[self.memch] = (self.freq, self.mode, b'')
+        elif c == 0x27 and d[:1] == b'\x11':
+            if not self.mute: self.scope = d[1] == 1; self.say(0xFB)
         elif c == 0x27 and d[:1] == b'\x15':
             if len(d) == 2: self.say(0x27, 0x15, 0, *civ.bcd_le(self.span))
             else: self.span = civ.from_bcd_le(d[2:]); self.say(0xFB)
@@ -129,7 +132,7 @@ class FakeRadio(threading.Thread):
         return self.s_at(self.freq) + (random.choice((0, 60, 80)) if self.crackle() else 0)
 
     def picture(self):
-        if self.tx: return
+        if self.tx or not self.scope: return
         mid = self.freq + ({0: -1500, 1: 1500}.get(self.mode, 0) if self.center == 0 else 0)
         lo, w, t = mid - self.span, 2 * self.span, time.time()
         p = [random.randint(14, 26) for _ in range(475)]

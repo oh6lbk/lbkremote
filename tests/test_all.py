@@ -125,6 +125,19 @@ class RadioThread(unittest.TestCase):
         self.assertTrue(wait(lambda: self.f.freq == 7100000)); time.sleep(1); self.assertEqual(self.r.state['freq'], 7100000)
         self.assertTrue(wait(lambda: all(k in self.r.state for k in civ.LEVELS), 6))
 
+    def test_scope_returns_when_radio_wakes_late(self):
+        self.assertTrue(wait(lambda: self.pics))
+        for off in (False, True):       # off: sammutettu ohjelmasta, jolloin portti jää auki
+            self.r.off = off; self.f.mute, self.f.scope = True, False
+            self.assertTrue(wait(lambda: not self.r.state['link'], 5))
+            self.f.mute = False; self.assertTrue(wait(lambda: self.r.state['link'], 5)); self.f.scope = False    # ensimmäinen pyyntö meni hukkaan
+            self.pics.clear(); self.assertTrue(wait(lambda: self.pics, 5))
+        n = sum(m[:2] == b'\x27\x11' for _, m in self.f.log); time.sleep(4)
+        self.assertEqual(sum(m[:2] == b'\x27\x11' for _, m in self.f.log), n)      # kuva tulee: ei turhia pyyntöjä
+        n = len(self.f.log); self.r.press('a')
+        for _ in range(40): self.r.hold('a'); time.sleep(0.1)
+        self.assertFalse([m for _, m in self.f.log[n:] if m[:1] == b'\x27' and m[1] in (0x10, 0x11)]); self.r.release('a')
+
     def test_key_and_release_repeats_until_confirmed(self):
         self.f.ignore_off = 3
         self.assertIsNone(self.r.press('a')); self.assertTrue(wait(lambda: self.f.tx, 0.3))

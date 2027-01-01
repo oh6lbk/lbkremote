@@ -28,6 +28,7 @@ CW_LEAD_S = 0.2     # radio vaihtuu ensin lähetykselle; muuten ensimmäinen pis
 CW_HANG_S = 0.2     # lähetys jatkuu näin kauan viimeisen CW-merkin jälkeen, ellei avainta paineta
 SILENT_S = 8        # radio on tämän verran hiljaa: portti avataan uudelleen
 SPEEDS = (termios.B19200, termios.B9600, termios.B57600, termios.B38400, termios.B4800)
+SCOPE_S = 3         # spektrikuvaa ei tule: se pyydetään uudelleen (radio unohtaa pyynnön sammuessaan)
 LATE_S = 0.6        # käyttäjän juuri muuttamaa arvoa ei korvata vanhalla vastauksella
 USB_ASK = os.path.expanduser(S['usb_restart_file'])   # valinnainen: erillinen valvoja käynnistää radion USB:n tästä
 
@@ -336,6 +337,7 @@ class Radio(threading.Thread):
             self.queue.extend(civ.SCOPE_ON)
             self.unkey_at = opened + 0.15
         next_poll, turn, slow, wait_until = 0.0, 0, 0, 0.0
+        scope_at = opened       # viimeisin spektrikuva tai sen pyyntö
         try:
             while self.run_flag:
                 now = time.monotonic()
@@ -350,6 +352,13 @@ class Radio(threading.Thread):
                     early = self.queue and self.queue[0][4] == 0x17 and self.queue[0] != civ.CW_STOP and now < self.cw_from
                     cmd = self.queue.popleft() if self.queue and not early and (ready or self.queue[0] in (civ.TX_ON, civ.TX_OFF, civ.CW_STOP)) else None
                     keyed = self.keyer.on
+                if keyed or self.state['tx']:
+                    scope_at = now      # lähetyksen aikana kuvaa ei odoteta
+                elif self.state['link'] and now - scope_at > SCOPE_S:
+                    log.info('spektri puuttuu: pyydetään uudelleen')
+                    scope_at = now
+                    with self.lock:
+                        self.queue.extend(civ.SCOPE_ON)
                 if cmd is None and ready and now >= next_poll:
                     if keyed:
                         cmd = FAST_TX[turn % len(FAST_TX)]
@@ -371,6 +380,7 @@ class Radio(threading.Thread):
                         self.heard = time.monotonic()
                         pic = scope.feed(msg)
                         if pic:
+                            scope_at = now
                             self.on_scope(*pic)
                         elif msg[0] != 0x27 or msg[1:2] != b'\x00':
                             if msg[0] not in (0x00, 0x01):   # nämä radio lähettää myös kysymättä
