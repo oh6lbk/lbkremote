@@ -11,6 +11,7 @@
 Remote control of the Icom IC-7300 with the web browser of a phone or computer. The radio is connected by USB to a
 Raspberry Pi, and the phone opens a page from it. The phone only needs Tailscale; there is also an
 optional [Android app](#android-app).
+On an iPhone or iPad it should work in Safari, but this has not been tested yet. Let us know if you try it!
 
 <img src="kuvat/vesiputous.jpg" width="250" alt="Frequency, spectrum and 3D waterfall on a phone"> <img src="kuvat/cw.jpg" width="250" alt="CW keys and CW reader on a phone"> <img src="kuvat/cw-kirjoitus.jpg" width="250" alt="Sending CW by typing: large keyboard and CW reader">
 
