@@ -4,6 +4,8 @@
 
 ### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.16/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
 
+**Pelkkä sovellus ei riitä.** Asenna ensin ohjelma Raspberryyn tai Windowsiin. Puhelimeen tarvitset myös ilmaisen Tailscalen, kirjautuneena samalla tilillä.
+
 > **Testiversio 0.9.16.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.

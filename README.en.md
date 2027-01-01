@@ -4,6 +4,8 @@
 
 ### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.16/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
 
+**The app alone is not enough.** First install the program on a Raspberry Pi or Windows computer. Your phone also needs the free Tailscale app, logged in with the same account.
+
 > **Test version 0.9.16.** The program has been tried with only one IC-7300.
 > Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
