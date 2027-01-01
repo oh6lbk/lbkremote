@@ -12,6 +12,8 @@ Remote control of the Icom IC-7300 with the web browser of a phone or computer. 
 Raspberry Pi, and the phone opens a page from it. The phone only needs Tailscale; there is also an
 optional [Android app](#android-app).
 
+<img src="kuvat/vesiputous.jpg" width="300" alt="Frequency, spectrum and 3D waterfall on a phone"> <img src="kuvat/cw.jpg" width="300" alt="CW keys and CW reader on a phone">
+
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW in three ways: iambic (mode A), bug or straight key; the radio's own keyer sends the characters
 - CW reader shows received Morse code as text (experimental), in a small or large window
