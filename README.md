@@ -11,7 +11,7 @@
 Icom IC-7300:n etäohjaus puhelimen tai tietokoneen selaimella. Radio on USB-kaapelilla kiinni Raspberry Pissä,
 ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille on halutessa myös [sovellus](#android-sovellus).
 
-<img src="kuvat/vesiputous.jpg" width="300" alt="Taajuus, spektri ja 3D-vesiputous puhelimessa"> <img src="kuvat/cw.jpg" width="300" alt="CW-painikkeet ja CW-lukija puhelimessa">
+<img src="kuvat/vesiputous.jpg" width="250" alt="Taajuus, spektri ja 3D-vesiputous puhelimessa"> <img src="kuvat/cw.jpg" width="250" alt="CW-painikkeet ja CW-lukija puhelimessa"> <img src="kuvat/cw-kirjoitus.jpg" width="250" alt="CW:n lähetys kirjoittamalla: iso näppäimistö ja CW-lukija">
 
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
