@@ -55,7 +55,7 @@ $("haltBtn").onclick=()=>{const v=prompt(T("Et saa Raspberryä päälle etänä:
 $("bootBtn").onclick=()=>{if(confirm(T("Käynnistetäänkö Raspberry uudelleen? Kaikkien yhteys katkeaa pariksi minuutiksi.")))send("halt","boot")};
 
 // ---------- Windows: äänikortin valinta, esim. kohinanpoisto-ohjelman kautta ----------
-onExtra.cards=m=>{$("cards").hidden=false;$("hotRow").hidden=!m.hot;
+onExtra.cards=m=>{radioPc=["localhost","127.0.0.1"].includes(location.hostname);$("cards").hidden=false;if(radioPc&&isRadio(micName()))swapMic();$("hotRow").hidden=!m.hot;
   for(const [id,k] of [["cardIn","audio_in"],["cardOut","audio_out"]]){const s=$(id),c=m[k];s.textContent="";const add=(v,t)=>{const o=el("option","",t);o.value=v;s.append(o)};add("",T("Radion oma äänikortti"));
     if(c.now&&!c.l.includes(c.now))add(c.now,c.now+" – "+T("ei löydy"));for(const n of c.l)add(n,n);s.value=c.now;s.onchange=()=>send("card",{key:k,name:s.value})}};
 $("coolBtn").onclick=()=>send("cool");

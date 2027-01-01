@@ -1056,6 +1056,9 @@ def main():
     if WIN:
         audio.winaudio.fast_clock()
     station = Station(home=pathlib.Path(a.config).parent)
+    if WIN:
+        from . import winrun
+        winrun.watch(lambda: station.radio and station.radio.stop())
     station.updates.on = S['update_check'].lower() not in ('no', 'ei', '0', 'off', 'false')
     serve(station, Pin(a.config), a.port)
 
