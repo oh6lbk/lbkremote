@@ -2,9 +2,9 @@
 
 *[Suomeksi](README.md) · [Website](https://oh6lbk.github.io/lbkremote/en.html)*
 
-### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.15/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
+### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.16/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
 
-> **Test version 0.9.15.** The program has been tried with only one IC-7300.
+> **Test version 0.9.16.** The program has been tried with only one IC-7300.
 > Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -22,7 +22,8 @@ On an iPhone or iPad it should work in Safari, but this has not been tested yet.
 - A view that resembles the front panel of the radio, for computers, tablets and phones, upright and sideways. The earlier view can still be chosen (*Set* → *Program*)
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW in three ways: iambic (mode A), bug or straight key; the radio's own keyer sends the characters
-- CW reader shows received Morse code as text (experimental), in a small or large window
+- CW reader shows received Morse code as text (experimental), in a small or large window. The AUTO button tunes to the CW station you hear
+- Touch the frequency display to type a new frequency
 - CW can also be sent by typing: large on-screen keyboard, or a computer keyboard; the text goes out at once or live, letter by letter
 - SPLIT: listen and transmit on different frequencies
 - Spectrum and waterfall, also in 3D
@@ -207,6 +208,10 @@ While DATA OFF MOD is USB, the radio's own microphone does not work. Change it b
 With MIC,USB both work, but then the radio's own microphone is also open during remote transmissions.
 **USB SEND and USB Keying must be OFF**, otherwise the radio may start transmitting when the cable is connected or the Raspberry Pi starts.
 
+**Turn on the radio's own time limit:** MENU → SET → Function → *Time-Out Timer (CI-V)* → *3 min*. It is off by default.
+A strong transmitted signal can break the USB link to the radio, and then no program can stop the transmission. The program stops it as soon as the link returns, and warns you.
+If this happens, reduce the power, tune the antenna and put a ferrite ring on both ends of the USB cable.
+
 ## Android app
 
 Optional. It shows the same page as the browser, and in addition:
@@ -217,7 +222,7 @@ Optional. It shows the same page as the browser, and in addition:
 
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi.
 
-1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.15/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
+1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.16/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
 2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 

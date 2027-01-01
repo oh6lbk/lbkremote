@@ -2,9 +2,9 @@
 
 *[In English](README.en.md) · [Esittelysivu](https://oh6lbk.github.io/lbkremote/)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.15/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.16/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
 
-> **Testiversio 0.9.15.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.16.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -21,7 +21,8 @@ iPhonella ja iPadilla ohjelman pitäisi toimia Safarissa, mutta sitä ei ole vie
 - Radion etupaneelia muistuttava näkymä tietokoneelle, tabletille ja puhelimelle, pystyssä ja vaakatasossa. Entinen näkymä jää valittavaksi (*Säädöt* → *Ohjelma*)
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
-- CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu); lukuikkunan saa suureksi
+- CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu); lukuikkunan saa suureksi. AUTO-nappi virittää kuuluvan CW-aseman kohdalleen
+- Taajuuden voi kirjoittaa koskettamalla taajuusnäyttöä
 - CW:tä voi lähettää myös kirjoittamalla: iso näppäimistö ruudulla, tai tietokoneen näppäimistö; teksti lähtee kerralla tai kirjain kerrallaan suorana
 - SPLIT: kuuntelu ja lähetys eri taajuuksilla
 - Spektri ja vesiputous, myös 3D
@@ -202,6 +203,10 @@ Kun DATA OFF MOD on USB, radion oma mikrofoni ei toimi. Palauta se radion valiko
 Arvolla MIC,USB molemmat toimivat, mutta silloin radion oma mikrofoni on auki myös etälähetyksessä.
 **USB SEND ja USB Keying pitää olla OFF**, muuten radio voi alkaa lähettää, kun kaapeli kytketään tai Raspberry käynnistyy.
 
+**Laita radion oma aikaraja päälle:** MENU → SET → Function → *Time-Out Timer (CI-V)* → *3 min*. Tehtaalta se on pois päältä.
+Voimakas lähete voi katkaista USB-yhteyden radioon, eikä mikään ohjelma silloin pysty lopettamaan lähetystä. Ohjelma lopettaa sen heti, kun yhteys palaa, ja varoittaa.
+Jos näin käy, pienennä tehoa, viritä antenni ja laita USB-kaapelin molempiin päihin ferriittirengas.
+
 ## Android-sovellus
 
 Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
@@ -212,7 +217,7 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.15/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.16/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 
