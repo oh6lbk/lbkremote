@@ -51,7 +51,7 @@
     txt($("tabs").querySelector("[data-t=tune]"),T("Viritys"));rig.hidden=true;root.classList.remove("rig","rigl","rigs","rigp","rigcw");$("wideCss").disabled=false;look();tab($("p-"+P.tab)?P.tab:"tune")}
   // nappien siirto katkaisisi painalluksen seurannan, joten lähetys lopetetaan ensin. Kesken kirjoittamisen ei vaihdeta
   function fit(){const wide=innerWidth>innerHeight,want=wide?(P.rig===false||innerWidth<640?"":innerHeight<=520?"s":"l"):P.rigp===false||innerHeight<560?"":"p";if(want===on)return;
-    const a=document.activeElement;if(a&&a.matches&&a.matches("input:not([type=range]),select"))return;
+    const a=document.activeElement;if(a&&a.matches&&a.matches("input:not([type=range]),select")&&a.getClientRects().length)return;     // kirjoitus kesken; piilotettu kenttä ei estä
     if(tx)unkey();cwEnd();if(on)leave();if(want)enter(want);show();paint()}
 
   // viritysnuppi: pykälöity reuna ja sormikuoppa
@@ -72,4 +72,4 @@
   for(const p of [pBand,pMode])p.addEventListener("click",e=>{if(e.target.closest("#bands button,#modes button,#rigScan button"))tab("tune")});
   $("rigBtn").onclick=()=>{if(tx)return;P.rig=P.rig===false;keep();if(P.rig&&innerWidth<=innerHeight)toast(T("Tämä näkymä tulee käyttöön, kun näyttö on vaakatasossa"));fit();show()};
   $("rigpBtn").onclick=()=>{if(tx)return;P.rigp=P.rigp===false;keep();if(P.rigp&&innerWidth>innerHeight)toast(T("Tämä näkymä tulee käyttöön, kun näyttö on pystyssä"));fit();show()};
-  rig.hidden=true;$("app").prepend(rig);addEventListener("resize",fit);document.addEventListener("focusout",()=>setTimeout(fit,300));setInterval(draw,500);fit();show()}
+  rig.hidden=true;$("app").prepend(rig);addEventListener("resize",fit);document.addEventListener("focusout",()=>setTimeout(fit,300));setInterval(()=>{draw();fit()},500);fit();show()}

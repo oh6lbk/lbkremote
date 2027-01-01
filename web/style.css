@@ -88,3 +88,5 @@ footer.cw{grid-template-columns:56px 1fr 56px}footer.cw>button{font-size:11px}#k
 
 label.card{display:grid;gap:4px;margin-top:10px;font-size:14px}label.card select{width:100%;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line,#24414b);background:var(--raise);color:var(--ink);font:inherit}
 #app.cwtype #zeroBtn{display:none}
+.freq{position:relative;cursor:text}.freq span{cursor:text}.freq.typing>span,.freq.typing>i{visibility:hidden}
+#hzForm{position:absolute;inset:0;display:flex;gap:8px;align-items:center}#hzIn{flex:1;min-width:0;width:100%;height:100%;box-sizing:border-box;font:inherit;font-size:.8em;color:var(--lit);background:var(--card);border:1px solid var(--lit);border-radius:8px;padding:0 10px;outline:none;user-select:text;-webkit-user-select:text}#hzIn::placeholder{color:var(--soft);opacity:.6}#hzForm button{flex:none;height:100%;min-height:0;min-width:54px;border-radius:8px;font-size:17px;background:var(--mint);color:var(--on);padding:0 10px}

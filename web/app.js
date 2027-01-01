@@ -154,9 +154,18 @@ function tune(f){if(!own||!st.link||tx)return;f=Math.max(30000,Math.min(74800000
   const go=()=>{sendT=Date.now();send("freq",want)};Date.now()-sendT>60?go():late=setTimeout(go,60);showFreq();paint()}
 function showFreq(){typeFreq();const s=String(now()).padStart(8,"0"),el=$("freq");if(!el.children.length){el.innerHTML=[0,1,".",2,3,4,".",5,6,7].map(d=>d==="."?"<i>.</i>":`<span data-d="${7-d}"></span>`).join("")}
   const blank=!st.freq;let lead=true;el.querySelectorAll("span").forEach((e,i)=>{const c=s[i];if(c!=="0"||i>=1)lead=false;txt(e,blank?"–":c);e.className=lead&&c==="0"?"dim":""})}
-$("freq").onclick=e=>{const s=e.target.closest("span");if(!s)return;const r=s.getBoundingClientRect();tune(now()+(e.clientY<r.top+r.height/2?1:-1)*10**+s.dataset.d)};
+// Kosketus näyttöön: uusi taajuus kirjoitetaan siihen. 3,699 ja 3.699.000 ovat megahertsejä, 3699 kilohertsejä.
+const readHz=t=>{const p=t.trim().replace(/[\s,]/g,".").split(".").filter(Boolean);if(!p.length||p.some(x=>/\D/.test(x)))return 0;
+  const f=p.length>1||/[.,]/.test(t)?p.length>1?+(p[0]+"."+p.slice(1).join(""))*1e6:/^[.,]/.test(t.trim())?+("0."+p[0])*1e6:+p[0]*1e6:+p[0]<=74?+p[0]*1e6:+p[0]<=74800?+p[0]*1e3:+p[0];
+  return f>=30000&&f<=74800000?Math.round(f):0};
+function typeHz(){if(!own||!st.link||tx||$("hzIn"))return;const el=$("freq"),f=document.createElement("form"),i=document.createElement("input"),b=document.createElement("button");let done=false;
+  f.id="hzForm";i.id="hzIn";i.inputMode="decimal";i.autocomplete="off";i.maxLength=12;i.enterKeyHint="go";i.placeholder=(now()/1e6).toFixed(3).replace(".",",");i.setAttribute("aria-label",T("Uusi taajuus megahertseinä"));b.textContent="OK";
+  const end=()=>{if(done)return;done=true;el.classList.remove("typing");f.remove()};
+  f.onsubmit=e=>{e.preventDefault();const hz=readHz(i.value);if(i.value.trim()&&!hz){toast(T("Taajuus ei kelpaa"));i.select();return}end();if(hz)tune(hz)};
+  b.onpointerdown=e=>e.preventDefault();i.onblur=end;i.onkeydown=e=>{if(e.key==="Escape")end()};f.onclick=e=>e.stopPropagation();
+  f.append(i,b);el.append(f);el.classList.add("typing");i.focus()}
+$("freq").onclick=$("keyIn").onclick=typeHz;
 $("freq").addEventListener("wheel",e=>{const s=e.target.closest("span");if(s){e.preventDefault();tune(now()-Math.sign(e.deltaY)*10**+s.dataset.d)}},{passive:false});
-$("keyIn").onclick=()=>{const v=prompt(T("Taajuus megahertseinä, esim. 3,699"));if(!v)return;const f=parseFloat(v.replace(",","."))*1e6;f>=30000&&f<=74800000?tune(f):toast(T("Taajuus ei kelpaa"))};
 // SPLIT: kuuntelu omalla, lähetys toisella taajuudella
 const mhz=f=>{const s=String(f).padStart(7,"0");return s.slice(0,-6)+"."+s.slice(-6,-3)+"."+s.slice(-3)};
 function txTune(f){f=Math.round(f);if(!own||!st.link||tx||st.tx)return;if(!(f>=30000&&f<=74800000)||Math.abs(f-now())>1e6){toast(T("Lähetystaajuus saa olla enintään 1 MHz:n päässä"));return}st.tx_freq=f;send("txfreq",f);show()}
