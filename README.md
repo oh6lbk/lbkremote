@@ -2,11 +2,11 @@
 
 *[In English](README.en.md) · [Esittelysivu](https://oh6lbk.github.io/lbkremote/)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.16/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.17/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
 
 **Pelkkä sovellus ei riitä.** Asenna ensin ohjelma Raspberryyn tai Windowsiin. Puhelimeen tarvitset myös ilmaisen Tailscalen, kirjautuneena samalla tilillä.
 
-> **Testiversio 0.9.16.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.17.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -219,7 +219,7 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.16/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.17/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 

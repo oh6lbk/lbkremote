@@ -193,6 +193,7 @@ class Station:
         self.tape_lock, self.tape_task, self.capture.on_tape = asyncio.Lock(), None, self._tape
         self.cw_past, self.zero_task = collections.deque(maxlen=75), None      # CW-haku: viime äänet
         self.cw_side, self.cw_sure = -1, False                                  # mihin suuntaan viritys siirtää säveltä, onko varmistettu
+        self.cw_place = 0                           # taajuus, jolla CW-lukija kuuntelee
         self.reading, self.capture.on_pcm = decode.Listener(civ.MORSE, self._heard), self._read
 
     # --- radion otto ja palautus ---
@@ -324,6 +325,10 @@ class Station:
             self.cw_past.append(pcm)
         else:
             self.cw_past.clear()
+        place = (r.state.get('freq') or 0) if on else 0
+        if on and abs(place - self.cw_place) > 30:
+            self.cw_place = place
+            self.reading.fresh()
         if on and any(c.read for c in self.clients.values()):
             self.reading.pitch = r.state.get('pitch') or 600
             self.reading.feed(pcm)
@@ -559,7 +564,10 @@ class Station:
                 data = bool(m.get('data'))
                 if r.state.get('split'):        # toinen VFO jäisi vanhalle lähetelajille
                     self.split_off(r)
+                fresh = v in ('CW', 'CW-R') and r.state.get('mode') not in ('CW', 'CW-R')
                 r.send(*civ.set_mode(v, data), mode=v, data=data)
+                if fresh:                       # CW alkaa aina leveimmällä suotimella; kapeamman voi sitten valita
+                    r.send(civ.set_filter(v, data, 1), civ.WIDTH_READ, filter=1)
         elif a in civ.LEVELS and isinstance(v, (int, float)):
             v = round(max(0, min(100, v)))
             r.send(civ.set_level(a, v), **{a: v})

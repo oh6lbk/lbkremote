@@ -303,28 +303,71 @@ class Sound(unittest.TestCase):
         y = run(s + noise)[late]; s = s[:n - 1440][late]; g = (y @ s) / (s @ s); self.assertGreater(g, .55); self.assertLess((y - g * s).std() / g, .75 * 300)
         self.assertEqual(np.abs(clean.Clean()(np.zeros(960, np.int16))).max(), 0)
 
+    def test_tone(self):
+        x = np.concatenate([audio.tone(i * 960) for i in range(50)]); f = np.abs(np.fft.rfft(x)); self.assertEqual(int(f.argmax()), 1750)
+
+
+def typed(parts):
+    """Lukijan teksti näytöllä: '\b' pyyhkii edellisen merkin."""
+    out = ''
+    for c in ''.join(parts): out = out[:-1] if c == '\b' else out + c
+    return out
+
+
+class Reading(unittest.TestCase):
+    def test_words_from_uneven_gaps(self):
+        def text(*signs):
+            w = decode.Words(); return typed(w.add(c, g) for c, g in signs)
+        self.assertEqual(text(('D', 9), ('E', .6), ('O', .65), ('H', 1.2), ('6', .6), ('L', .6), ('B', .6), ('K', .6)), 'DE OH6LBK')
+        self.assertEqual(text(('T', 9), ('E', .6), ('S', .7), ('T', .6), ('H', 2), ('W', .7), ('?', .6)), 'TEST HW?')
+        long = [(c, 1.5 if i % 6 == 0 else .6) for i, c in enumerate('OH6LBK' * 15)]; self.assertEqual(text(*long), ' '.join(['OH6LBK'] * 15))
+
     def test_cw_reader(self):
         def read(pcm):
-            r = decode.Reader(civ.MORSE); return ''.join(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960)), r
+            r = decode.Reader(civ.MORSE); return typed(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960)), r
         for w, snr, hz, fade, hand in ((13, 20, 600, 0, 0), (25, 20, 800, 0, 0), (36, 20, 500, 0, 0), (20, -3, 600, 0, 0), (22, 10, 600, .9, 0), (17, 8, 600, 0, .13)):
             got, r = read(sim.morse('CQ DE OH6LBK 599 K', w, snr, hz, fade=fade, hand=hand)); want = 'CQ DE OH6LBK 599 K'; near = min(sum(x != y for x, y in zip(want, got[i:])) for i in range(max(1, len(got) - len(want) + 1))); self.assertLessEqual(near, 1 if fade or snr < 0 else 0, got)     # häipyvästä ja hyvin heikosta saa mennä yksi merkki väärin
             self.assertAlmostEqual(r.wpm, w, delta=2.5)
         self.assertEqual(read((np.random.default_rng(2).normal(size=480000) * 1500).astype(np.int16))[0], '')     # kohina ei tuota tekstiä
         self.assertEqual(read(np.concatenate([audio.tone(i * 960, hz=600) for i in range(400)]))[0].strip(), '')
 
+
+class Reading2(unittest.TestCase):
+    def test_cw_reader_radio_agc_sags_marks(self):
+        """Oikeasta radiosta mitattu: AGC painaa viivan nopeasti neljännekseen, ja merkit kuuluvat pitempinä kuin välit."""
+        dot, e = 3200, [np.zeros(60000)]
+        for w in 'CQ CQ DE OH6LBK OH6LBK PSE K'.split():
+            for c in w:
+                for x in next(k for k, v in civ.MORSE.items() if v == c):
+                    n = int(dot * (1.3 if x == '.' else 3.3)); e += [.24 + .76 * np.exp(-np.arange(n) / 2600), np.zeros(int(dot * .7))]
+                e.append(np.zeros(2 * dot))
+            e.append(np.zeros(3 * dot))
+        e = np.concatenate([*e, np.zeros(96000)]); e = np.convolve(e, np.hanning(480) / np.hanning(480).sum(), 'same'); n = np.arange(len(e))
+        x = (3000 * e * np.sin(2 * np.pi * 596 * n / 48000) + np.random.default_rng(6).normal(size=len(e)) * 500).astype(np.int16)
+        r = decode.Reader(civ.MORSE); got = typed(r(x[i:i + 960]) for i in range(0, len(x) - 959, 960))
+        self.assertIn('DE OH6LBK OH6LBK PSE K', got); self.assertAlmostEqual(r.wpm, 18, delta=2)
+
     def test_cw_reader_narrow_filter_and_neighbour(self):
         def read(pcm):
-            r = decode.Reader(civ.MORSE); return ''.join(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960))
+            r = decode.Reader(civ.MORSE); return typed(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960))
         def narrow(x, lo=475, hi=725):
             f = np.fft.rfft(x); z = np.fft.rfftfreq(len(x), 1 / 48000); f[(z < lo) | (z > hi)] = 0; return np.fft.irfft(f, len(x))
         n = narrow(np.random.default_rng(3).normal(size=48000 * 15)); self.assertEqual(read((n / n.std() * 2500).astype(np.int16)).strip(), '')
         own, other = sim.morse('CQ DE OH6LBK 599 K', 20, 12, 600), sim.morse('TEST G3ABC TEST G3ABC TEST', 26, 20, 850)
         k = min(len(own), len(other)); self.assertIn('CQ DE OH6LBK 599', read((own[:k] * .5 + other[:k] * .7).astype(np.int16)) + read((own * .5).astype(np.int16))[k:])
+        def loose(text, dot=2880):           # käsin annettu: merkkien välissä 4,5 ja sanojen välissä 10 pistettä
+            e = [np.zeros(48000)]
+            for w in text.split():
+                for c in w:
+                    for x in next(k for k, v in civ.MORSE.items() if v == c): e += [np.ones(dot if x == '.' else 3 * dot), np.zeros(dot)]
+                    e.append(np.zeros(int(3.5 * dot)))
+                e.append(np.zeros(int(5.5 * dot)))
+            e = np.concatenate([*e, np.zeros(96000)]); n = np.arange(len(e)); return 6000 * e * np.sin(2 * np.pi * 600 * n / 48000) + np.random.default_rng(4).normal(size=len(e)) * 400
+        self.assertIn('OH6LBK OH6LBK K', read(loose('CQ CQ DE OH6LBK OH6LBK K').astype(np.int16)))
+        own, other = sim.morse('CQ DE OH6LBK 599 K', 20, 12, 600), sim.morse('TEST G3ABC TEST G3ABC TEST', 26, 20, 800); k = min(len(own), len(other))
+        self.assertIn('OH6LBK 599', read((own[:k] * .5 + other[:k] * .7).astype(np.int16)) + read((own * .5).astype(np.int16))[k:])      # 200 Hz:n päässä voimakkaampi
         for hz in (480, 600, 790): self.assertAlmostEqual(decode.tone(sim.morse('CQ DE', 20, 10, hz)[48000:48000 * 3], 600), hz, delta=6)
         self.assertIsNone(decode.tone((n / n.std() * 2500).astype(np.int16)[:72000]))
-
-    def test_tone(self):
-        x = np.concatenate([audio.tone(i * 960) for i in range(50)]); f = np.abs(np.fft.rfft(x)); self.assertEqual(int(f.argmax()), 1750)
 
 
 class Flow(unittest.IsolatedAsyncioTestCase):
@@ -442,6 +485,14 @@ class EndToEnd(Page):
         await self.join(); await self.st.take(); await asyncio.sleep(0.5); self.sv.other = True
         self.assertTrue(await self.until(lambda: self.st.radio is None, 6)); self.assertEqual(self.sv.calls, ['stop'])
 
+    async def test_cw_starts_with_fil1(self):
+        self.f.mode, self.f.fil = 0, 2; ws = await self.join(); await self.st.take(); r = self.st.radio
+        self.assertTrue(await self.until(lambda: r.state.get('mode') == 'LSB' and r.state.get('filter') == 2))
+        await ws.send_json({'a': 'mode', 'v': 'CW'}); self.assertTrue(await self.until(lambda: self.f.mode == 3 and self.f.fil == 1, 3))
+        await ws.send_json({'a': 'fil', 'v': 3}); self.assertTrue(await self.until(lambda: self.f.fil == 3, 3))
+        await ws.send_json({'a': 'mode', 'v': 'CW'}); await asyncio.sleep(.6); self.assertEqual((self.f.fil, r.state['filter']), (3, 3))     # oma valinta pysyy
+        await ws.send_json({'a': 'mode', 'v': 'USB'}); await asyncio.sleep(.5); self.assertEqual(self.f.mode, 1)
+
     async def test_cw_from_page_and_lost_connection(self):
         self.f.mode = 0; ws = await self.join(); await self.st.take(); self.assertTrue(await self.until(lambda: self.st.radio.state.get('mode') == 'LSB'))
         await ws.send_json({'a': 'cw', 'v': '.-'}); await asyncio.sleep(.3); self.assertFalse(self.f.tx)          # vain CW:llä
@@ -520,7 +571,7 @@ class Extras(Page):
 
     async def test_cw_reader(self):
         self.f.mode = 3; self.st.capture.cmd = sim.play_from(sim.morse('CQ DE OH6LBK K', 25)); ws = await self.join(); await self.st.take()
-        text = lambda: ''.join(x['t'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'rd')
+        text = lambda: typed(x['t'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'rd')
         await asyncio.sleep(3); self.assertEqual(text(), ''); self.assertIsNone(self.st.reading.reader)          # kukaan ei ole pyytänyt
         await ws.send_json({'a': 'read', 'v': True}); self.assertTrue(await self.until(lambda: 'DE OH6LBK K' in text(), 25), text())
         await ws.send_json({'a': 'mode', 'v': 'USB'}); self.assertTrue(await self.until(lambda: self.st.radio.state.get('mode') != 'CW')); await asyncio.sleep(.1); self.assertIsNone(self.st.reading.reader)

@@ -25,11 +25,13 @@ $("pinForm").onsubmit=async e=>{e.preventDefault();$("pinErr").textContent="";
 $("logout").onclick=async()=>{hangup();await fetch("/logout",{method:"POST"});location.reload()};
 
 // ---------- yhteys ----------
-let heard=0,lostAt=0;
+let heard=0,lostAt=0,had=false;     // had: radio oli tällä sivulla kuuntelussa, kun yhteys katkesi
 function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws`);ws.binaryType="arraybuffer";
   ws.onmessage=e=>{heard=Date.now();if(typeof e.data!=="string"){const d=new DataView(e.data);if(d.getUint8(0)===1&&!document.hidden){view.push(d.getUint32(1,true),d.getUint32(5,true),new Uint8Array(e.data,9));paint()}return}
     const m=JSON.parse(e.data);
     if(m.k==="hi"){halted=null;boots=false;my=m.id;own=m.own;$("call").textContent=m.call||"LBKREMOTE";retry=0;for(const k in st)delete st[k];Object.assign(st,m.d);m.mem.forEach(x=>mems.set(x.ch,x));prefs();setVol();showOwn();show();showMem();
+      // palvelin käynnistyi uudelleen tai vapautti radion katkon aikana: kuunteleva sivu ottaa sen itse takaisin
+      if(had&&listening&&!own&&lostAt&&Date.now()-lostAt<300000)send("take");had=false;
       if(lostAt){send("back",Math.round((Date.now()-lostAt)/1000),{hidden:document.hidden,listening});lostAt=0}
       if(listening)call();else if(sessionStorage.lbkListen){send("back",0,{loaded:true,discarded:!!document.wasDiscarded||killed});listen()}}
     else if(m.k==="st"){Object.assign(st,m.d);show()}
@@ -44,7 +46,7 @@ function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protoco
     else if(m.k==="cw"){cwShow(m.t);typeSent(m.t)}
     else if(m.k==="rtc"&&pc)pc.setRemoteDescription({type:"answer",sdp:m.sdp}).then(thin).catch(e=>toast(T("Ääni: ")+e.message))};
   ws.onclose=()=>lost(w)}
-function lost(w){if(w!==ws)return;ws=null;w.onmessage=w.onclose=null;w.close();if(!lostAt)lostAt=heard;
+function lost(w){if(w!==ws)return;ws=null;w.onmessage=w.onclose=null;w.close();if(!lostAt)lostAt=heard;if(own)had=true;own=false;
   unkey(true);cw.stop();typeEnd();msgDone();recStop(false);$("net").textContent=T("yhteys poikki, yritetään uudelleen");$("net").className="state";drop();if(!away)again(Math.min(8000,500*2**retry++))}
 // yhteys voi kuolla hiljaa (puhelin nukkui, verkko vaihtui): palvelimelta kuuluu aina jotain 2 sekunnin välein
 const alive=()=>{if(ws&&Date.now()-heard>7000)lost(ws)};setInterval(alive,1000);

@@ -59,7 +59,7 @@ const onExtra={ver:onVer,msgs:m=>{msgs=m;showMsgs()},msg:onMsg,dx:onDx,log:onLog
 // ---------- CW-lukija: Raspberry kirjoittaa kuullun sähkötyksen tekstinä ----------
 let rdText="";
 function showRead(){const on=P.read!==false;$("rdOn").classList.toggle("on",on);$("rdTxt").hidden=$("rdW").hidden=$("rdClr").hidden=!on}
-onExtra.rd=m=>{const b=$("rdTxt");rdText=(rdText+m.t).replace(/ +/g," ").slice(-2000);txt(b,rdText);b.scrollTop=b.scrollHeight;txt($("rdW"),m.w+" WPM")};
+onExtra.rd=m=>{const b=$("rdTxt");for(const c of m.t)rdText=c==="\b"?rdText.slice(0,-1):c===" "&&/ $/.test(rdText)?rdText:rdText+c;rdText=rdText.slice(-2000);txt(b,rdText);b.scrollTop=b.scrollHeight;txt($("rdW"),(m.w||"–")+" WPM")};
 $("rdOn").onclick=()=>{P.read=P.read===false;keep();send("read",P.read);showRead()};
 $("rdClr").onclick=()=>{rdText="";txt($("rdTxt"),"");txt($("rdW"),"")};
 showRead();

@@ -3,6 +3,7 @@
 Merkkejä ei päätetä hetki kerrallaan, vaan muutaman sekunnin pätkästä haetaan todennäköisin jono pisteitä, viivoja
 ja välejä. Siksi häipyminen, kohina ja epätasainen käsi haittaavat vähemmän; teksti tulee noin sekunnin jäljessä."""
 import asyncio
+import re
 
 import numpy as np
 
@@ -14,7 +15,9 @@ LOW, HIGH = 350, 1100               # Hz, mistä CW:n ääntä etsitään
 OPEN, SHUT = 7.0, 4.0               # sävelen pitää erottua kohinasta: pelkkä kohina ei tuota tekstiä
 FADE = 320, 500                     # ms: voimakas asema saa häipyä nopeammin, heikolla kohina sotkisi
 NEAR = 110                          # Hz, kuinka vahvasti viritetyn kohdan asemaa suositaan viereiseen verrattuna
-TURN = 0.4                          # s, laskennan väli
+EDGE = 0.2                          # sävelen raja huipusta, kun asema on voimakas
+TAIL = 7                            # pistettä, jonka verran tuorein ääni odottaa jatkoa
+TURN = 0.3                         # s, laskennan väli
 DOTS = 24 * 1.13 ** np.arange(16)   # ms, kokeiltavat nopeudet 50...7 sanaa minuutissa
 GRID = 5                            # askelia pisteen aikana
 LONG = 8                            # pisin merkki tai väli pisteinä; pidempi tauko lasketaan erikseen
@@ -26,14 +29,21 @@ def costs(ideal, spread, prior):
     return prior + (np.log(d / ideal) / spread) ** 2 / 2
 
 
-DOT, DASH = costs(1, .3, .7), costs(3, .25, .7)
-SAME, CHAR, WORD = costs(1, .35, .5), costs(3, .28, 1.2), costs(7, .3, REST)
-ON = np.minimum(DOT, DASH)[::-1]
-OFF = np.min([SAME, CHAR, WORD], axis=0)[::-1]
+class Costs:
+    """Merkkien ja välien hinnat, kun päälläolo kuuluu skew pistettä pidempänä ja väli lyhyempänä kuin pitäisi."""
+    def __init__(self, skew):
+        self.dot, self.dash = costs(1 + skew, .3, .7), costs(3 + skew, .25, .7)
+        self.same, self.char, self.word = costs(1 - skew, .35, .5), costs(3 - skew, .28, 1.2), costs(7 - skew, .3, REST)
+        self.on = np.minimum(self.dot, self.dash)[::-1]
+        self.off = np.min([self.same, self.char, self.word], axis=0)[::-1]
 
 
-def path(llr):
+COSTS = {k: Costs(k / 10) for k in range(-3, 6)}
+
+
+def path(llr, cost=COSTS[0]):
     """Todennäköisin jono [(alku, loppu, päällä)] ja sen pisteet. llr > 0 puoltaa säveltä."""
+    ON, OFF = cost.on, cost.off
     n, k, far = len(llr), LONG * GRID, 7 * GRID
     c = [0.0] * k + np.concatenate([[0], np.cumsum(llr)]).tolist()      # alussa tyhjää, jotta ikkuna on aina täysi
     # c[i] on kertymä; mark ja gap ovat valmiin merkin / välin pisteet, joihin jatkon kertymä on jo sovitettu
@@ -87,6 +97,95 @@ def tone(pcm, pitch=600):
     return float((s[k] * f[k]).sum() / s[k].sum())
 
 
+# Sähkötyksen tavallisia sanoja: niiden avulla sanaväli löytyy, vaikka käsi olisi epätasainen
+WORDS = set('''CQ DE TEST QRZ QRL QRM QRN QRP QRO QRS QRQ QRT QRU QRV QRX QSB QSK QSL QSO QSP QSX QSY QTH QTR DX ES K KN SK AR BK CL R TU TNX TKS
+THX TXS FER FOR CALL RST RPRT REPORT UR URS NAME OP HR HW HWS CPY COPY CPI FB GM GA GE GN GL GB OM YL XYL DR MNI VY PSE AGN AGE WX TEMP RAIN SUN SUNNY
+CLOUDY SNOW WIND COLD WARM RIG PWR WATTS WATT W ANT DIPOLE DIPOL VERT VERTICAL BEAM YAGI LOOP WIRE INV GP LW EFHW EL ELE HPE HOPE CU CUL CUAGN
+SN SOON BEST BCNU INFO NICE NW NOW NO NR OK ON IN IS IT AT AND THE TO OF MY ME WE HAVE HVE HV WKD WRK WID WITH ALL ABT ABOUT FM FROM TRX TX RX
+PA SIG SIGS STN SRI SORRY BTR BURO LOTW EQSL VIA DIRECT INFO ONLY OLD NEW EX ARMY MODEL KEY BUG PADDLE HAND STRAIGHT HNY HAPPY YEAR XMAS MERRY
+GUD GOOD GD LUCK DAY EVE HPY FAMILY FRIEND HI HIHI SOLID UP DWN DN LID NIL RR CFM CONFIRM YES YRS YEARS HAM RADIO CLUB SOTA POTA WWFF IOTA
+IC ICOM FT KENWOOD YAESU TS ELECRAFT KX K3 HOMEMADE HB HM QTHR LOC LOCATOR TIME UTC GMT MTR MTRS BAND HPE VERY MUCH THANKS PLEASE AGAIN WELL
+73 88 72 55 599 5NN 579 589 559 569 449 339 = ? + ENN NN TT'''.split())
+CALLSIGN = re.compile(r'([A-Z0-9]{1,3}/)?([A-Z]{1,2}|[2-9][A-Z]|[A-Z][2-9])[0-9]{1,2}[A-Z]{1,4}(/[A-Z0-9]{1,3})?')
+
+
+def strange(word, before=''):
+    """Kuinka oudolta sana näyttää: tuttu sana tai kutsu 1, outo sitä enemmän, mitä pidempi se on."""
+    core = word.rstrip('?') or word
+    if CALLSIGN.fullmatch(core):
+        return -0.5 if before in ('DE', 'CQ', 'TU', core) else 1.2
+    if core in WORDS:
+        return 1.0
+    if re.fullmatch('[0-9NT]+', core):
+        return 1.6 + 0.2 * len(core)
+    return 3.0 if len(core) == 1 else 2 + 0.6 * len(core)
+
+
+class Words:
+    """Päättää sanavälit: painavat sekä väli itse että se, syntyykö tuttuja sanoja. Korjaa myös jo näytettyä loppua."""
+    BACK = 18
+
+    def __init__(self):
+        self.signs, self.shown = [], ''                 # [(merkki, sitä edeltävä väli / sanavälin raja)], näytetty teksti
+
+    def add(self, sign, gap):
+        """Palauttaa lisättävän tekstin; '\\b' siinä pyyhkii yhden jo annetun merkin."""
+        self.signs = [*self.signs, (sign, gap)][-60:]
+        n = len(self.signs)
+        first = max(0, n - self.BACK)
+        while first and self.signs[first][1] < 2 and n - first < 30:        # aloitetaan selvästä sanavälistä
+            first -= 1
+        text = self._split(self.signs[first:])
+        if first:
+            head, keep = self.shown, sum(len(x[0]) for x in self.signs[first:-1])
+            i = len(head)
+            while i and keep:
+                i -= 1
+                keep -= head[i] != ' '
+            text = head[:i].rstrip(' ') + ' ' * int(self.signs[first][1] >= 1) + text
+        elif gap >= 1 and n == 1 and self.shown:
+            text = self.shown + text
+        return self._turn(text)
+
+    def space(self):
+        """Väli on jo varmasti sanaväli."""
+        return '' if not self.shown or self.shown[-1] == ' ' else self._turn(self.shown + ' ')
+
+    def _turn(self, text):
+        k = 0
+        for a, b in zip(self.shown, text):
+            if a != b:
+                break
+            k += 1
+        out = '\b' * (len(self.shown) - k) + text[k:]
+        self.shown = text
+        return out
+
+    @staticmethod
+    def _split(signs):
+        n, best = len(signs), [(0.0, 0, '')]
+        # väli muutetaan vain, kun se on lähellä rajaa
+        price = [3 * np.log(max(g, .05)) for _, g in signs]
+        for j in range(1, n + 1):
+            got = (1e9, 0, '')
+            inner = 0.0
+            for i in range(j - 1, max(-1, j - 25), -1):
+                word = ''.join(x[0] for x in signs[i:j])
+                here = 0 if i == 0 else 0.5 - price[i] if price[i] < 0 else 0
+                cost = best[i][0] + inner + here + strange(word, best[i][2])
+                if cost < got[0]:
+                    got = cost, i, word
+                inner += max(0, price[i]) + 0.3 * (price[i] > 0)
+                if inner > 12:
+                    break
+            best.append(got)
+        out, j = [], n
+        while j:
+            out.append(best[j][2])
+            j = best[j][1]
+        return ' '.join(out[::-1])
+
+
 class Reader:
     def __init__(self, table):
         """table: '.-' -> 'A'"""
@@ -97,6 +196,13 @@ class Reader:
         self.done = 0               # näytteen numero, johon asti teksti on annettu
         self.since, self.spaced, self.turn, self.level = 0, True, 0, 0.0
         self.pitch = 600            # Hz, radion CW-sävel: tähän viritetty asema kuuluu
+        self.gaps = [3.0] * 3       # viime merkkivälit pisteinä: jokaisella on oma tapansa
+        self.rank = np.zeros(len(DOTS))
+        self.skew = 0.0             # päälläolon venymä pisteinä: suodatin, AGC ja kaiku pidentävät merkkejä
+        self.trust = 0.0            # viime merkkien sovitus ääneen: epävarmaa tekstiä ei näytetä
+        self.words, self.wait = Words(), 9.0    # edellisen merkin jälkeen kulunut väli / sanavälin raja
+        self.known = {}             # sävel -> tuttu asema: samalla taajuudella vuorottelevat asemat luetaan heti
+        self.tail = False           # merkin jälkeinen väli on vielä kesken
         self.pace = 0.0             # mitattu pisteen pituus nopeusnäyttöön, ms
 
     @property
@@ -122,21 +228,48 @@ class Reader:
         hz = RATE / SPAN
         lo, hi = int(LOW / hz), int(HIGH / hz)
         s = np.convolve(self.spec, np.ones(5) / 5, 'same')
-        fit = s * np.exp(-((np.arange(len(s)) * hz - self.pitch) / NEAR) ** 2 / 2 * 0.5)
-        i, now = lo + int(np.argmax(fit[lo:hi])), int(round(self.freq / hz))
+        fit = s * np.exp(-((np.arange(len(s)) * hz - self.pitch) / NEAR) ** 2 / 2)
+        now = int(round(self.freq / hz))
+        tops = [i for i in range(lo, hi) if s[i] == s[i - 3:i + 4].max() and clear(s, i, hz) > (SHUT if self.open else OPEN)]
+        i = max(tops, key=lambda i: fit[i], default=lo + int(np.argmax(fit[lo:hi])))
         was, self.open = self.open, clear(s, i, hz) > (SHUT if self.open else OPEN)
         if not self.open:
             return False
         if not was or (abs(i - now) > 4 and fit[i] > 3 * fit[now]):         # uusi tai selvästi voimakkaampi asema
-            self.freq, self.dot, self.since, self.level, self.pace = i * hz, 0.0, self.total, 0.0, 0.0
+            if self.dot and self.trust > 11.5:
+                self.known[self.freq] = self.total, self.dot, self.level, self.pace, self.gaps, self.rank, self.skew
+            self.freq, self.since, self.wait = i * hz, self.total, 9.0
+            old = min(self.known, key=lambda f: abs(f - self.freq), default=-99)
+            if abs(old - self.freq) < 12 and self.total - self.known[old][0] < 60 * RATE:
+                _, self.dot, self.level, self.pace, self.gaps, self.rank, self.skew = self.known.pop(old)
+            else:
+                self.dot, self.level, self.pace, self.gaps, self.rank, self.skew = 0.0, 0.0, 0.0, [3.0] * 3, np.zeros(len(DOTS)), 0.0
             self.done = max(self.done, self.total - 2 * RATE)
         elif abs(i - now) <= 4:
             self.freq += 0.3 * (i * hz - self.freq)
         return True
 
+    def _gain(self, x, n):
+        """Radion AGC:n liike. Se painaa myös kohinaa, joten se näkyy aseman vierestä, missä asemaa itseään ei kuulu."""
+        size, hop = 256, 80
+        if len(x) < 20 * size:
+            return 1.0
+        rows = np.lib.stride_tricks.sliding_window_view(x, size)[::hop]
+        p = np.abs(np.fft.rfft(rows * np.hanning(size), axis=1)) ** 2
+        hz = np.arange(p.shape[1]) * RATE / size
+        usual = np.median(p, axis=0) + 1e-6
+        away = (np.abs(hz - self.freq) > 150) & (hz > 200) & (hz < 1500)
+        heard = away & (usual > 0.1 * np.percentile(usual[away], 80))          # suodattimen läpi tuleva kohina
+        if heard.sum() < 6 or usual[heard].max() < 10:
+            return 1.0
+        g = np.median(p[:, heard] / usual[heard], axis=1)
+        g /= np.median(g)
+        g = np.convolve(np.pad(g, 1, 'edge'), [.25, .5, .25], 'valid')
+        return np.interp(np.arange(n) * DEC, np.arange(len(g)) * hop + size // 2, np.clip(1.6 * np.sqrt(g), 0.08, 1))
+
     def _envelope(self, start, dot):
         """Sävelen voimakkuus ja kohina näytteestä start alkaen; suodin on pisteen mittainen."""
-        size = int(np.clip(dot * 0.85, 18, 90) / MS)
+        size = int(np.clip(dot * .85, 18, 90) / MS)
         w = np.hanning(size + 2)[1:-1]
         w /= w.sum()
         x = self.audio[-(self.total - start):]
@@ -147,6 +280,8 @@ class Reader:
         for f in (self.freq, self.freq - side, self.freq + side):
             z = (x * np.exp(-2j * np.pi * f / RATE * n)).reshape(-1, DEC).mean(axis=1)
             out.append(np.abs(np.convolve(z, w, 'same')))
+        gain = self._gain(x, len(out[0]))
+        out = [y / gain for y in out]
         e = out[0]
         noise = np.median([np.median(out[1]) / 1.18, np.median(out[2]) / 1.18, np.percentile(e, 20) / 0.9]) + 1e-6
         # radion AGC nostaa kohinan tauolla: verrataan myös saman hetken kohinaan aseman vieressä
@@ -164,31 +299,65 @@ class Reader:
         top = np.maximum(np.maximum.accumulate(s + h) - h, np.maximum.accumulate((s - h)[::-1])[::-1] + h)
         top = np.maximum(np.exp(top) * 0.95, 3.8 * noise)
         snr = np.minimum((top / noise) ** 2, 40)
-        llr = snr * (e / top - 0.5)
+        # radion AGC painaa viivan loppua alas: voimakkaalla asemalla raja on lähempänä kohinaa kuin huippua
+        edge = np.clip(4 * noise / top, EDGE, 0.5)
+        llr = snr * np.where(e > edge * top, (e / top - edge) * 0.5 / (1 - edge), (e / top - edge) * 0.5 / edge)
         llr = np.clip(llr, -9, 9) * MS / (size * MS * 0.6)              # peräkkäiset arvot riippuvat toisistaan
         t = np.arange(0, len(e), dot / GRID / MS)
         c = np.concatenate([[0], np.cumsum(llr)])
         return np.diff(np.interp(np.append(t, len(e)), np.arange(len(c)), c))
 
     def _speed(self):
-        start = max(self.since - 2 * RATE, self.total - 4 * RATE, self.total - min(KEEP, self.total))
+        """Pisteen pituus: kaikkien nopeuksien pisteet kertyvät muutaman kierroksen ajalta, joten yksi outo merkki ei vaihda nopeutta."""
         self.turn += 1
-        if self.total - self.since < (1.2 if self.dot else 2) * RATE or self.dot and self.turn % 3:
+        if self.total - self.since < (1.2 if self.dot else 2) * RATE or self.dot and self.turn % 2:
             return
-        near = self.dot and self.turn % 12
-        env = self._envelope(start, 35)
-        tries = [d for d in (self.dot * np.array([1, .92, 1.08]) if near else [self.dot, *DOTS]) if 20 < d < 190]
-        got = []
-        for d in tries:
+        full = not self.dot or self.turn % (4 if self.total - self.since < 8 * RATE else 8) == 0
+        env = self._envelope(max(self.since - 2 * RATE, self.total - 4 * RATE, self.total - min(KEEP, self.total)), 35)
+        def score(d, cost):
             llr = self._evidence(*env, d) / 2
-            got.append(path(llr)[1] + llr.sum())                        # paljonko parempi kuin pelkkä hiljaisuus
-        best = int(np.argmax(got))
-        if got[best] < 25:
-            return                                                      # tauko: nopeus pysyy
-        if near:
-            self.dot += 0.5 * (tries[best] - self.dot)
-        elif not self.dot or got[best] > 1.25 * max(got[0], 0) + 10:     # numerosarja voi hetken näyttää toiselta nopeudelta
-            self.dot = tries[best]
+            return path(llr, cost)[1] + llr.sum() - (np.log(d / 58) / 0.5) ** 2 * 5     # parempi kuin hiljaisuus; tavallinen nopeus on todennäköisin
+        if full:
+            got = np.array([score(d, self.cost) for d in DOTS])
+            if not self.dot:
+                wide = np.array([score(d, COSTS[3]) for d in DOTS])
+                if wide.max() > got.max():
+                    got, self.skew = wide, .3
+            if got.max() < 25:
+                return                                                  # tauko: nopeus pysyy
+            self.rank = 0.75 * self.rank + got - got.max()
+            best = int(np.argmax(self.rank))
+            if not self.dot or abs(np.log(DOTS[best] / self.dot)) > 0.15 and self.rank[best] > np.interp(self.dot, DOTS, self.rank) + 4:
+                self.dot = float(DOTS[best])
+                return
+        # tarkennus: luettujen merkkien omista mitoista pisteen pituus ja se, kuinka paljon päälläolo venyy
+        parts = path(self._evidence(*env, self.dot) / 2, self.cost)[0]
+        c, time, units, more, n = self.cost, 0, 0, 0, 0
+        for (a, b, on), (_, e, _) in zip(parts, parts[1:]):
+            if on and b - a <= len(c.dot) and e - b <= len(c.dot) and c.same[e - b - 1] < c.char[e - b - 1]:
+                short = c.dot[b - a - 1] < c.dash[b - a - 1]
+                time, units, n = time + e - a, units + (2 if short else 4), n + 1
+                more += (b - a) - (e - b) - (0 if short else 2 * GRID)
+        if n >= 5:
+            self.dot *= 1 + 0.2 * (np.clip(time / GRID / units, .85, 1.15) - 1)
+            self.skew += 0.15 * (np.clip(more / GRID / n / 2, -.3, .5) - self.skew)
+
+    @property
+    def cost(self):
+        return COSTS[int(np.clip(round(self.skew * 10), -3, 5))]
+
+    def _word(self):
+        """Tätä pidempi väli (pisteinä) on sanaväli. Useimmat välit ovat merkkivälejä, joten keskimmäinen kertoo niiden pituuden."""
+        return float(np.clip(1.6 * np.median(self.gaps), 3.9, 8.5))
+
+    def _signs(self, code, inner):
+        """Merkki, tai jos sellaista ei ole, kaksi yhteen antautunutta merkkiä: ero on pisimmän välin kohdalla."""
+        if code in self.table or len(code) < 2 or len(inner) != len(code) - 1:
+            return [self.table.get(code, '_')]
+        for k in sorted(range(len(inner)), key=lambda k: -inner[k]):
+            if code[:k + 1] in self.table and code[k + 1:] in self.table:
+                return [self.table[code[:k + 1]], self.table[code[k + 1:]]]
+        return ['_']
 
     def _read(self):
         self._speed()
@@ -197,39 +366,66 @@ class Reader:
         start = max(self.done, self.total - min(KEEP, self.total))
         early = max(start - RATE, self.total - min(KEEP, self.total))   # vähän edeltävää ääntä tason arvioon
         env = self._envelope(early, self.dot)
+        ratio = env[0] / env[1]
         step = self.dot / 1000 * RATE / GRID
         skip = int(round((start - early) / step))
-        parts = path(self._evidence(*env, self.dot)[skip:] / 2)[0]
-        end = (self.total - start) / step - 9 * GRID                    # tuoreimmat merkit odottavat jatkoa
-        out, code, at, loud, long = '', '', None, [], 0
+        cost = self.cost
+        proof = self._evidence(*env, self.dot)[skip:]
+        parts = path(proof / 2, cost)[0]
+        sure = np.concatenate([[0], np.cumsum(proof)])
+        end = (self.total - start) / step - TAIL * GRID                 # tuoreimmat merkit odottavat jatkoa
+        out, code, at, loud, long, fit, span, inner = '', '', None, [], 0, 0.0, 0, []
         for a, b, on in parts:
             d = b - a
+            if on or code and d < 2 * GRID:
+                fit, span = fit + (sure[b] - sure[a]) * (1 if on else -1), span + d
             if on:
                 long += d
-                loud.append(env[0][int((a + skip) * self.dot / GRID / MS):][:max(1, int(d * self.dot / GRID / MS))].max())
-                code += '.' if DOT[min(d, len(DOT)) - 1] < DASH[min(d, len(DASH)) - 1] else '-'
+                loud.append(ratio[int((a + skip) * self.dot / GRID / MS):][:max(1, int(d * self.dot / GRID / MS))].max())
+                code += '.' if cost.dot[min(d, len(cost.dot)) - 1] < cost.dash[min(d, len(cost.dot)) - 1] else '-'
                 continue
-            j = min(d, len(SAME)) - 1
-            kind = int(np.argmin([SAME[j], CHAR[j], WORD[j]]))
+            j = min(d, len(cost.same)) - 1
+            kind = int(np.argmin([cost.same[j], cost.char[j], cost.word[j]]))
             if kind == 0 and code:
                 long += d
+                inner.append(d)
                 continue
             if a > end:
                 break
+            if kind:
+                space = d / GRID + self.skew
+                kind = 2 if space > self._word() else 1
+                if (code or self.tail) and b < len(env[0]) * MS * GRID / self.dot - skip - 2:
+                    self.gaps, self.tail = [*self.gaps[-24:], min(space, 12)], False
+                elif code:
+                    self.tail = True
             if code:
                 power = float(np.mean(loud))
                 # tauon kohinasta syntyvä yksinäinen E tai T on selvästi asemaa heikompi; aivan alussa verrataan koko pätkään
                 lone = kind == 2 and self.spaced and not (self.level and power > 0.7 * self.level)
-                if len(code) > 2 or not (lone if self.level else lone or power < 0.6 * np.percentile(env[0], 97)):
-                    out += self.table.get(code, '_')
-                    self.spaced = False
+                if self.level:
+                    false = lone or len(code) == 1 and power < min(0.45 * self.level, 4.5)    # vain kohinan tasoinen piikki
+                else:
+                    false = lone or power < 0.6 * np.percentile(ratio, 97)
+                # sovitus ääneen: selvä merkki 14-17, kohina ja liian heikko asema 3-11
+                fit *= GRID / span
+                false = len(code) < 3 and false
+                if not false:
+                    self.trust += 0.6 * (fit - self.trust) if self.trust else fit
+                false = false or self.trust < 11.5 or fit < (7 if len(code) < 3 else 5)
+                if not false:
+                    for k, x in enumerate(self._signs(code, inner)):
+                        out += self.words.add(x, 0.6 if k else self.wait)
+                    self.spaced, self.wait = False, 0.0
                     if len(code) > 1:
                         units = sum(2 if x == '.' else 4 for x in code) - 1
                         self.pace += (0.15 if self.pace else 1) * (long * self.dot / GRID / units - self.pace)
-                    self.level += (0.15 if self.level else 1) * (power - self.level)
-                code, loud, long = '', [], 0
+                    self.level += (0.25 if self.level else 1) * (power - self.level)
+                code, loud, long, fit, span, inner = '', [], 0, 0.0, 0, []
+            if kind:
+                self.wait = max(self.wait, space / self._word())
             if kind == 2 and not self.spaced:
-                out, self.spaced = out + ' ', True
+                out, self.spaced = out + self.words.space(), True
             at = b if b < end else a + 1
         if at:
             self.done = int(start + at * step)
@@ -254,6 +450,12 @@ class Listener:
 
     def stop(self):
         self.reader, self.blocks = None, []
+
+    def fresh(self):
+        """Taajuus vaihtui: uuden aseman nopeus ja tapa opitaan alusta."""
+        if self.reader:
+            self.stop()
+            self.tell(' ', 0)
 
     async def _run(self, reader):
         blocks, self.blocks = self.blocks, []
