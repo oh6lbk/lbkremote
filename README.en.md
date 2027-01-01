@@ -1,20 +1,25 @@
-# LBKREMOTE – Icom IC-7300 remote control for Raspberry Pi
+# LBKREMOTE – Icom IC-7300 remote control for Raspberry Pi or Windows
 
 *[Suomeksi](README.md) · [Website](https://oh6lbk.github.io/lbkremote/en.html)*
 
-### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.13/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
+### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.14/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
 
-> **Test version 0.9.13.** The program has been tried with only one IC-7300.
+> **Test version 0.9.14.** The program has been tried with only one IC-7300.
 > Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
 Remote control of the Icom IC-7300 with the web browser of a phone or computer. The radio is connected by USB to a
-Raspberry Pi, and the phone opens a page from it. The phone only needs Tailscale; there is also an
+Raspberry Pi or a Windows computer, and the phone opens a page from it. The phone only needs Tailscale; there is also an
 optional [Android app](#android-app).
 On an iPhone or iPad it should work in Safari, but this has not been tested yet. Let us know if you try it!
 
-<img src="kuvat/vesiputous.jpg" width="250" alt="Frequency, spectrum and 3D waterfall on a phone"> <img src="kuvat/cw.jpg" width="250" alt="CW keys and CW reader on a phone"> <img src="kuvat/cw-kirjoitus.jpg" width="250" alt="Sending CW by typing: large keyboard and CW reader">
+<img src="kuvat/en-tietokone.jpg" width="760" alt="LBKREMOTE on a computer: display, 3D waterfall and large tuning knob">
 
+<img src="kuvat/en-pysty.jpg" width="250" alt="Phone upright: spectrum, tuning knob, bands and PTT"> <img src="kuvat/en-cw.jpg" width="250" alt="CW keys and CW reader on a phone"> <img src="kuvat/en-cw-kirjoitus.jpg" width="250" alt="Sending CW by typing: large keyboard and CW reader">
+
+<img src="kuvat/en-vaaka.jpg" width="760" alt="Phone on its side: PTT on the left, display in the middle, tuning knob on the right">
+
+- A view that resembles the front panel of the radio, for computers, tablets and phones, upright and sideways. The earlier view can still be chosen (*Set* → *Program*)
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW in three ways: iambic (mode A), bug or straight key; the radio's own keyer sends the characters
 - CW reader shows received Morse code as text (experimental), in a small or large window
@@ -48,7 +53,7 @@ There is no warranty. Transmission ends by itself if the connection is lost (1 s
 ## You need
 
 - Icom IC-7300 (other models have not been tried) and a USB cable
-- Raspberry Pi 4 or newer with Raspberry Pi OS (Debian 13), or a [Linux computer](#a-linux-computer-instead-of-a-raspberry-pi) (untested)
+- Raspberry Pi 4 or newer with Raspberry Pi OS (Debian 13), or a [Linux computer](#a-linux-computer-instead-of-a-raspberry-pi) (untested), or a [Windows computer](#a-windows-computer-instead-of-a-raspberry-pi) (trial version)
 - A [Tailscale](https://tailscale.com) account. You can make it during the installation
 
 ## Installing
@@ -131,11 +136,35 @@ The Raspberry Pi and the program start by themselves when the power returns. Bef
 
 The installation has been tried with an empty card (Raspberry Pi 4, 64 GB). Please tell in [Issues](https://github.com/oh6lbk/lbkremote/issues) if something does not match.
 
+### A Windows computer instead of a Raspberry Pi
+
+> **Trial version.** Tried with one Windows 11 computer and an IC-7300. Start with low power and a dummy load, and tell how it went in [Issues](https://github.com/oh6lbk/lbkremote/issues).
+
+The radio is connected to the computer, and you can use it on the same computer, a phone or another computer. You need 64-bit Windows 10 or 11. Parts A–C are not needed.
+
+1. To use the radio from elsewhere, first install [Tailscale](https://tailscale.com/download) on the computer and log in. Install it on the phone with the same account too.
+2. Press the Windows key, type `powershell` and open *Windows PowerShell*. Copy this, paste it with the right mouse button and press Enter:
+
+   ```powershell
+   irm https://raw.githubusercontent.com/oh6lbk/lbkremote/main/windows/asenna.ps1 | iex
+   ```
+
+3. Connect the USB cable of the radio and start **LBKREMOTE** from the desktop icon. The page opens in the browser. **Choose a PIN right away** and take the radio into use.
+4. The address for the phone is shown at the end of the installation. Continue from [D](#d-phone-and-radio).
+
+- **Keep the black window of the program open.** Closing it releases the radio and ends remote use. The computer does not go to sleep by itself while the program runs, but do not close the lid of a laptop.
+- The program does not start by itself when the computer starts.
+- **If the received sound is distorted**, press *Set* → *Listening* → *Correct the level*. Windows often amplifies the sound of the radio too much.
+- **Do not choose the radio (*USB Audio CODEC*) as the default speaker in Windows.** Otherwise the sounds of the computer can be heard in your transmission.
+- If the radio is not found, install the Icom USB driver from Icom's website and close other radio programs.
+- To update, run the same command again. Close the program first. Settings and PIN are kept.
+- To remove, delete the folder `LBKREMOTE` in your user folder and the desktop icon. Your own data is in `.config\lbkremote`. If you use Tailscale: `tailscale serve --https=8443 off`.
+
 ### A Linux computer instead of a Raspberry Pi
 
 > **This has not been tried on a real computer and radio.** Start with low power and a dummy load, and tell how it went in [Issues](https://github.com/oh6lbk/lbkremote/issues).
 
-The radio can also be connected to a Linux computer. It needs Debian 13, Ubuntu 26.04 or newer. Ubuntu 24.04 and Linux Mint 22 are too old; the installation says so and changes nothing. The program does not run on Windows.
+The radio can also be connected to a Linux computer. It needs Debian 13, Ubuntu 26.04 or newer. Ubuntu 24.04 and Linux Mint 22 are too old; the installation says so and changes nothing.
 
 Skip A and B, open a terminal on the computer and continue from C. Also note:
 
@@ -188,7 +217,7 @@ Optional. It shows the same page as the browser, and in addition:
 
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi.
 
-1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.13/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
+1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.14/lbkremote-1.2.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
 2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 

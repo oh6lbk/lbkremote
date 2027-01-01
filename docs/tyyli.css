@@ -46,3 +46,4 @@ footer{border-top:1px solid var(--line);padding-block:2rem 3rem}
 footer .in{display:grid;gap:.5rem}
 @media(max-width:46rem){.hero .in,.cw{grid-template-columns:1fr}.hero .in{gap:2rem;padding-block:1rem 2.5rem}.hero .say{padding-top:1rem}.hero .shot{width:min(100%,17rem);margin-inline:auto}.hero canvas{height:26%}.need div{grid-template-columns:1fr}.btn{flex:1 1 100%;text-align:center}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.wide{border-radius:14px}.side{max-width:46rem}

@@ -1,19 +1,24 @@
-# LBKREMOTE – Icom IC-7300:n etäohjaus Raspberry Pi:llä
+# LBKREMOTE – Icom IC-7300:n etäohjaus Raspberry Pi:llä tai Windowsilla
 
 *[In English](README.en.md) · [Esittelysivu](https://oh6lbk.github.io/lbkremote/)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.13/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.14/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
 
-> **Testiversio 0.9.13.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.14.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
-Icom IC-7300:n etäohjaus puhelimen tai tietokoneen selaimella. Radio on USB-kaapelilla kiinni Raspberry Pissä,
-ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille on halutessa myös [sovellus](#android-sovellus).
+Icom IC-7300:n etäohjaus puhelimen tai tietokoneen selaimella. Radio on USB-kaapelilla kiinni Raspberry Pissä
+tai Windows-tietokoneessa, ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille on halutessa myös [sovellus](#android-sovellus).
 iPhonella ja iPadilla ohjelman pitäisi toimia Safarissa, mutta sitä ei ole vielä kokeiltu. Kerro, jos kokeilet!
 
-<img src="kuvat/vesiputous.jpg" width="250" alt="Taajuus, spektri ja 3D-vesiputous puhelimessa"> <img src="kuvat/cw.jpg" width="250" alt="CW-painikkeet ja CW-lukija puhelimessa"> <img src="kuvat/cw-kirjoitus.jpg" width="250" alt="CW:n lähetys kirjoittamalla: iso näppäimistö ja CW-lukija">
+<img src="kuvat/tietokone.jpg" width="760" alt="LBKREMOTE tietokoneella: näyttö, 3D-vesiputous ja iso viritysnuppi">
 
+<img src="kuvat/pysty.jpg" width="250" alt="Puhelin pystyssä: spektri, viritysnuppi, bandit ja PTT"> <img src="kuvat/cw.jpg" width="250" alt="CW-painikkeet ja CW-lukija puhelimessa"> <img src="kuvat/cw-kirjoitus.jpg" width="250" alt="CW:n lähetys kirjoittamalla: iso näppäimistö ja CW-lukija">
+
+<img src="kuvat/vaaka.jpg" width="760" alt="Puhelin vaakatasossa: PTT vasemmalla, näyttö keskellä, viritysnuppi oikealla">
+
+- Radion etupaneelia muistuttava näkymä tietokoneelle, tabletille ja puhelimelle, pystyssä ja vaakatasossa. Entinen näkymä jää valittavaksi (*Säädöt* → *Ohjelma*)
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
 - CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu); lukuikkunan saa suureksi
@@ -43,7 +48,7 @@ varmista silti, että saat radion sammutettua muullakin tavalla.
 ## Tarvitset
 
 - Icom IC-7300 (muita malleja ei ole kokeiltu) ja USB-kaapelin
-- Raspberry Pi 4 tai uudemman ja siihen Raspberry Pi OS:n (Debian 13), tai [Linux-tietokoneen](#linux-tietokone-raspberryn-sijasta) (kokeilematon)
+- Raspberry Pi 4 tai uudemman ja siihen Raspberry Pi OS:n (Debian 13), tai [Linux-tietokoneen](#linux-tietokone-raspberryn-sijasta) (kokeilematon), tai [Windows-tietokoneen](#windows-tietokone-raspberryn-sijasta) (kokeiluversio)
 - [Tailscale](https://tailscale.com)-tunnuksen. Sen voi tehdä asennuksen aikana
 
 ## Asennus
@@ -126,11 +131,35 @@ Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajoh
 
 Asennus on kokeiltu tyhjällä kortilla (Raspberry Pi 4, 64 Gt). Kerro kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues), jos jokin kohta ei täsmää.
 
+### Windows-tietokone Raspberryn sijasta
+
+> **Kokeiluversio.** Ohjelmaa on kokeiltu yhdellä Windows 11 -tietokoneella ja IC-7300:lla. Kokeile ensin pienellä teholla ja keinokuormalla, ja kerro tuloksesta kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues).
+
+Radio kytketään tietokoneeseen, ja sitä voi käyttää samalla koneella, puhelimella tai toisella tietokoneella. Tarvitset 64-bittisen Windows 10:n tai 11:n. Kohtia A–C ei tarvita.
+
+1. Jos haluat käyttää radiota muualta, asenna koneeseen ensin [Tailscale](https://tailscale.com/download) ja kirjaudu. Asenna se myös puhelimeen samalla tilillä.
+2. Paina Windows-näppäintä, kirjoita `powershell` ja avaa *Windows PowerShell*. Kopioi tämä, liitä se hiiren oikealla painikkeella ja paina Enter:
+
+   ```powershell
+   irm https://raw.githubusercontent.com/oh6lbk/lbkremote/main/windows/asenna.ps1 | iex
+   ```
+
+3. Kytke radion USB-kaapeli ja käynnistä **LBKREMOTE** työpöydän kuvakkeesta. Sivu avautuu selaimeen. **Valitse PIN heti** ja paina *Ota radio käyttöön*.
+4. Puhelimelle osoite näkyy asennuksen lopussa. Jatka kohdasta [D](#d-puhelin-ja-radio).
+
+- **Pidä ohjelman musta ikkuna auki.** Kun suljet sen, radio vapautuu ja etäkäyttö loppuu. Kone ei mene itsestään lepotilaan, kun ohjelma on käynnissä, mutta kannettavan kantta ei saa sulkea.
+- Ohjelma ei käynnisty itsestään, kun tietokone käynnistyy.
+- **Jos kuuntelu särkyy**, paina *Säädöt* → *Kuuntelu* → *Korjaa äänitaso*. Windows vahvistaa radion ääntä usein liikaa.
+- **Älä valitse radiota (*USB Audio CODEC*) Windowsin oletuskaiuttimeksi.** Muuten tietokoneen äänet voivat kuulua lähetyksessä.
+- Jos radiota ei löydy, asenna Icomin USB-ajuri Icomin sivuilta ja sulje muut radio-ohjelmat.
+- Päivitys on sama komento uudelleen. Sulje ohjelma ensin. Asetukset ja PIN säilyvät.
+- Poisto: poista kansio `LBKREMOTE` käyttäjäkansiostasi ja kuvake työpöydältä. Omat tiedot ovat kansiossa `.config\lbkremote`. Jos Tailscale on käytössä: `tailscale serve --https=8443 off`.
+
 ### Linux-tietokone Raspberryn sijasta
 
 > **Tätä ei ole kokeiltu oikealla tietokoneella ja radiolla.** Kokeile ensin pienellä teholla ja keinokuormalla, ja kerro tuloksesta kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues).
 
-Radion voi kytkeä myös Linux-tietokoneeseen. Järjestelmän pitää olla Debian 13, Ubuntu 26.04 tai uudempi. Ubuntu 24.04 ja Linux Mint 22 ovat liian vanhoja; asennus kertoo sen eikä muuta silloin mitään. Windowsissa ohjelma ei toimi.
+Radion voi kytkeä myös Linux-tietokoneeseen. Järjestelmän pitää olla Debian 13, Ubuntu 26.04 tai uudempi. Ubuntu 24.04 ja Linux Mint 22 ovat liian vanhoja; asennus kertoo sen eikä muuta silloin mitään.
 
 Ohita kohdat A ja B, avaa tietokoneen *Pääte* ja jatka kohdasta C. Ota lisäksi huomioon:
 
@@ -183,7 +212,7 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.13/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.14/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 
