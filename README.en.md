@@ -1,6 +1,6 @@
 # LBKREMOTE – Icom IC-7300 remote control for Raspberry Pi
 
-*[Suomeksi](README.md)*
+*[Suomeksi](README.md) · [Website](https://oh6lbk.github.io/lbkremote/en.html)*
 
 ### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.13/lbkremote-1.2.apk) · 💻 [Install on the Raspberry Pi](#installing)
 

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LBKREMOTE – remote control for the Icom IC-7300</title>
+<meta name="description" content="Free program for using an Icom IC-7300 from a phone or computer through a Raspberry Pi. Spectrum, 3D waterfall, voice and CW."><meta name="theme-color" content="#0b181e">
+<meta property="og:title" content="LBKREMOTE – remote control for the Icom IC-7300"><meta property="og:description" content="Free program for using an Icom IC-7300 from a phone or computer through a Raspberry Pi. Spectrum, 3D waterfall, voice and CW."><meta property="og:type" content="website">
+<meta property="og:image" content="https://oh6lbk.github.io/lbkremote/kuvat/vesiputous.jpg">
+<link rel="alternate" hreflang="fi" href="index.html"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="tyyli.css">
+</head>
+<body>
+<header><div class="in"><span class="name">LBKREMOTE</span><a href="index.html" lang="fi">Suomeksi</a></div></header>
+<main>
+<div class="hero"><canvas aria-hidden="true"></canvas><div class="in">
+<div class="say"><h1>Your IC-7300, on your phone</h1><p class="lead">LBKREMOTE is a free program for using your Icom IC-7300 at home from anywhere. The radio connects to a Raspberry Pi by USB cable, and you open it on a phone or computer.</p>
+<div class="go"><a class="btn main" href="https://github.com/oh6lbk/lbkremote/blob/main/README.en.md">Installation guide</a><a class="btn" href="https://github.com/oh6lbk/lbkremote/releases/download/v0.9.13/lbkremote-1.2.apk">Download the Android app</a></div><p class="small">Test version 0.9.13. The app is optional: the same page works in a browser.</p></div>
+<img class="shot" src="kuvat/vesiputous.jpg" width="488" height="1055" alt="LBKREMOTE on a phone: frequency, spectrum, 3D waterfall, tuning knob and PTT"></div></div>
+<section><div class="in"><h2>What you can do</h2><div class="list">
+<div><h3>Listen and talk</h3><p>PTT is on the screen: hold it, or lock it with a tap. You can also use the phone's volume button or a Bluetooth microphone (tested with the Inrico B01).</p></div>
+<div><h3>See the band</h3><p>Spectrum and waterfall, in 3D if you like. Tap a station to tune to it.</p></div>
+<div><h3>Scan bands and memories</h3><p>The radio goes through the band and stays to listen when it finds speech.</p></div>
+<div><h3>Adjust the radio</h3><p>Power, MIC GAIN, filters, NR, NB, notch, RIT, split and antenna tuner. You can also turn the radio on and off.</p></div>
+<div><h3>Save what you heard</h3><p>One press keeps the last 30 seconds.</p></div>
+<div><h3>DX list and log</h3><p>Callsigns appear on the spectrum, and contacts export as an ADIF file.</p></div>
+</div></div></section>
+<section><div class="in cw"><div class="say"><h2>CW with a key or a keyboard</h2><p>The buttons on the screen work as an iambic, bug or straight key. The radio's own keyer forms the characters, so the rhythm stays even on a slow connection.</p><p>You can also type text and send it all at once or letter by letter. The CW reader shows received Morse as text. The reader is still experimental and needs a clear signal.</p></div>
+<div class="pair"><img class="shot" src="kuvat/cw.jpg" width="488" height="1055" alt="CW keys and CW reader" loading="lazy"><img class="shot" src="kuvat/cw-kirjoitus.jpg" width="488" height="1055" alt="Sending CW by typing" loading="lazy"></div></div></section>
+<section><div class="in"><h2>What you need</h2><dl class="need">
+<div><dt>Radio</dt><dd>Icom IC-7300 and a USB cable. Other models have not been tested.</dd></div>
+<div><dt>Raspberry Pi</dt><dd>Model 4 or newer and a memory card of at least 8 GB.</dd></div>
+<div><dt>Connection</dt><dd>A free Tailscale account. No router ports to open.</dd></div>
+<div><dt>Phone or computer</dt><dd>An Android phone with the app, or any device with a regular browser.</dd></div>
+</dl></div></section>
+<section><div class="in"><h2>Installation</h2><p>The guide also suits people who have never used a Raspberry Pi. Allow about an hour.</p><ol><li>Write the Raspberry Pi system to a memory card.</li><li>Connect to the Raspberry Pi from your computer.</li><li>Give one install command. It installs the program and Tailscale.</li><li>Open the address on your phone and try the radio.</li></ol><div class="go"><a class="btn main" href="https://github.com/oh6lbk/lbkremote/blob/main/README.en.md">Open the step-by-step guide</a></div></div></section>
+<section class="note"><div class="in"><h2>Before you transmit</h2><p>This is a test version, tried with one IC-7300. Test it first next to the radio, at low power and into a dummy load.</p><p>Transmission ends by itself if the connection is lost, SWR goes above 3 or it lasts over three minutes. Still make sure you can switch the radio off some other way.</p><p>Transmitting requires an amateur radio licence. The program does not stop you from choosing a frequency you are not licensed to use.</p></div></section>
+</main>
+<footer><div class="in"><p class="small">Questions and faults: <a href="https://github.com/oh6lbk/lbkremote/issues">GitHub Issues</a>. Do not post your radio's address or PIN there.</p><p class="small">Open <a href="https://github.com/oh6lbk/lbkremote">source code</a>, MIT licence. Made with the help of Claude AI.</p><p class="small">Not affiliated with Icom. The pictures show the Finnish version; the program is also in English. 73 de OH6LBK</p></div></footer>
+<script>
+"use strict";
+// Otsikon taustan vesiputous. Keksittyjä signaaleja, ei oikeaa vastaanottoa.
+(()=>{const c=document.querySelector("canvas"),g=c.getContext("2d"),ROWS=26,N=180,rows=[];let t=0,last=0,seen=true;
+const still=matchMedia("(prefers-reduced-motion:reduce)");
+const sig=[[.07,.012,.7,1.3],[.2,.03,.55,.6],[.37,.008,.95,2.1],[.52,.035,.6,.9],[.69,.009,.85,1.7],[.83,.03,.65,.5],[.95,.01,.6,1.1]];
+const row=()=>{const r=new Float32Array(N);for(let i=0;i<N;i++){const x=i/(N-1);let v=.03+Math.random()*.035;
+  for(const [p,w,a,s] of sig){const d=(x-p)/w;v+=a*Math.exp(-d*d)*(.55+.45*Math.sin(t*s+p*40))*(w>.02?.55+Math.random()*.45:1)}r[i]=v}t+=.16;return r};
+for(let i=0;i<ROWS;i++)rows.unshift(row());
+function draw(){const k=Math.min(2,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}
+  g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,w,h);
+  const hue=g.createLinearGradient(0,-h*.42,0,0);hue.addColorStop(0,"#ff7466");hue.addColorStop(.35,"#f2c14e");hue.addColorStop(.7,"#4fe0ac");hue.addColorStop(1,"#1d4a58");
+  for(let j=ROWS-1;j>=0;j--){const z=j/ROWS,y=h*(1-.62*z)-6,s=1-.3*z,x0=w*(1-s)/2-w*.06*(1-z),ww=w-2*x0;
+    g.save();g.translate(0,y);g.beginPath();rows[j].forEach((v,i)=>{const x=x0+ww*i/(N-1),q=-v*h*.36*s;i?g.lineTo(x,q):g.moveTo(x,q)});
+    const edge=new Path2D();rows[j].forEach((v,i)=>edge[i?"lineTo":"moveTo"](x0+ww*i/(N-1),-v*h*.36*s));
+    g.lineTo(x0+ww,10);g.lineTo(x0,10);g.closePath();g.fillStyle="#0b181e";g.fill();      // edempi rivi peittää takana olevat
+    g.globalAlpha=.16+.6*(1-z);g.lineWidth=1.4;g.strokeStyle=hue;g.stroke(edge);g.restore()}}
+function step(n){if(seen&&!document.hidden&&n-last>110){last=n;rows.pop();rows.unshift(row());draw()}if(!still.matches)requestAnimationFrame(step)}
+draw();addEventListener("resize",draw);if("IntersectionObserver" in window)new IntersectionObserver(e=>{seen=e[0].isIntersecting}).observe(c);
+if(!still.matches)requestAnimationFrame(step)})();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # LBKREMOTE – Icom IC-7300:n etäohjaus Raspberry Pi:llä
 
-*[In English](README.en.md)*
+*[In English](README.en.md) · [Esittelysivu](https://oh6lbk.github.io/lbkremote/)*
 
 ### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.13/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus)
 
