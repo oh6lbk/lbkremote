@@ -187,6 +187,7 @@ class Station:
         self.tasks, self.tone_task = [], None
         self.cw_heard, self.capture.on_level = [], self._cw_level
         self.quiet_until, self.capture.quiet = 0.0, self._quiet
+        self.tape_lock, self.tape_task, self.capture.on_tape = asyncio.Lock(), None, self._tape
         self.reading, self.capture.on_pcm = decode.Listener(civ.MORSE, self._heard), self._read
 
     # --- radion otto ja palautus ---
@@ -218,6 +219,7 @@ class Station:
             await self.playback.stop()
             await asyncio.to_thread(r.stop)
             await self.capture.stop()
+            await self.tape_end()
             if start_other:
                 await self.sv.start_other()
         self.tell_owner()
@@ -534,13 +536,41 @@ class Station:
     async def keep(self, c, a, v):
         if a == 'keepdel' and isinstance(v, int):
             self.keeps.remove(v)
-        elif a == 'keep':
-            st, blocks = self.radio.state if self.radio else {}, list(self.capture.past)
-            if not st.get('freq') or not await asyncio.to_thread(self.keeps.save, blocks, st['freq'], '' if st.get('data') else st.get('mode')):
-                c.send({'k': 'err', 't': 'Kuuntele ensin hetki, niin on mitä tallentaa'})
+            self.broadcast(self.keeps.state())
+        elif a == 'keep' and v is False:
+            await self.tape_end()
+        elif a == 'keep' and not self.keeps.tape:
+            st = self.radio.state if self.radio else {}
+            if not st.get('freq'):
+                c.send({'k': 'err', 't': 'Ota ensin radio käyttöön'})
+            elif not self.keeps.start(list(self.capture.past), st['freq'], '' if st.get('data') else st.get('mode')):
+                c.send({'k': 'err', 't': 'Muistikortilla ei ole tilaa nauhoitukselle'})
+            else:
+                self.broadcast(self.keeps.now())
+
+    def _tape(self, pcm):
+        t = self.keeps.tape
+        if t:
+            t.add(pcm)
+            if t.over and not self.tape_task:
+                self.tape_task = asyncio.create_task(self.tape_end())
+
+    async def tape_end(self):
+        """Sulkee nauhoituksen. Se jatkuu, vaikka puhelimen yhteys katkeaa, ja loppuu viimeistään, kun radio vapautetaan."""
+        async with self.tape_lock:
+            t = self.keeps.tape
+            if not t:
                 return
-            c.send({'k': 'kept', 's': len(blocks) * audio.BLOCK // audio.RATE})
+            s = await asyncio.to_thread(self.keeps.stop)
+            self.tape_task = None
+        self.broadcast(self.keeps.now())
         self.broadcast(self.keeps.state())
+        if t.over == 'vika':
+            self.broadcast({'k': 'err', 't': 'Nauhoitus katkesi vikaan'})
+        elif not s:
+            self.broadcast({'k': 'err', 't': 'Nauhoitus oli liian lyhyt'})
+        else:
+            self.broadcast({'k': 'kept', 's': s, 'why': t.over})
 
     # --- viestit ja loki ---
     def note(self, c, a, v, m):
@@ -902,8 +932,8 @@ def make_app(station, pin):
         x = station.keeps.find(int(req.match_info['n']))
         if not x:
             raise web.HTTPNotFound()
-        name = 'lbkremote-%s-%dkHz-%s.wav' % (time.strftime('%Y%m%d-%H%M', time.gmtime(x[0])), x[1] // 1000, x[2])
-        return web.FileResponse(x[3], headers={'Cache-Control': 'no-store', 'Content-Type': 'audio/wav',
+        name = 'lbkremote-%s-%dkHz-%s%s' % (time.strftime('%Y%m%d-%H%M', time.gmtime(x[0])), x[1] // 1000, x[2], x[3].suffix)
+        return web.FileResponse(x[3], headers={'Cache-Control': 'no-store', 'Content-Type': 'audio/mpeg' if x[3].suffix == '.mp3' else 'audio/wav',
                                                **({'Content-Disposition': 'attachment; filename="%s"' % name} if 'lataa' in req.query else {})})
 
     async def socket(req):
@@ -921,6 +951,7 @@ def make_app(station, pin):
         c.send(station.msgs.state())
         c.send(station.log.state())
         c.send(station.keeps.state())
+        c.send(station.keeps.now())
         c.send(station.scan.state())
         c.send({'k': 'fml', 'v': station.fm_level()})
         c.send(station.updates.state())
@@ -974,7 +1005,7 @@ def make_app(station, pin):
     app.router.add_get('/ws', socket)
     app.router.add_get('/loki.adi', adif)
     app.router.add_get('/puhe/{n:[1-3]}.wav', speech)
-    app.router.add_get(r'/nauha/{n:\d{9,11}}.wav', kept)
+    app.router.add_get(r'/nauha/{n:\d{9,11}}.{x:wav|mp3}', kept)
     app.router.add_static('/', WEB)
     async def fresh(req, res):
         res.headers.setdefault('Cache-Control', 'no-cache')     # päivitys näkyy heti puhelimessa

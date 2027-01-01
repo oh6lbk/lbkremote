@@ -1,12 +1,17 @@
 """Viestimuistit, loki ja DX-vihjeet. Tiedostot ovat käyttäjän asetuskansiossa, eivät koskaan ohjelman mukana."""
 import asyncio
+import fractions
 import json
 import logging
 import os
 import pathlib
+import queue
 import re
+import shutil
+import threading
 import time
 
+import av
 import numpy as np
 from aiohttp import ClientSession, ClientTimeout
 
@@ -183,29 +188,108 @@ class Log:
         return ''.join(out)
 
 
+class Tape:
+    """Kuunnellun äänen nauhoitus MP3-tiedostoon (noin 14 Mt tunnissa). Pakkaus ja levylle kirjoitus ovat omassa
+    säikeessään, joten hidas muistikortti ei viivytä radion ohjausta. Virtakatkossa talteen jää jo kirjoitettu osa."""
+    MAX_S, RATE, BITS = 7200, 16000, 32000
+    SPARE = 300 * 1024 * 1024           # näin paljon kortille jätetään aina vapaata
+
+    def __init__(self, path, past):
+        self.path, self.n, self.over = path, 0, None
+        self.q = queue.SimpleQueue()
+        for pcm in past:
+            self.add(pcm)
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    @property
+    def seconds(self):
+        return self.n * audio.BLOCK // audio.RATE
+
+    def add(self, pcm):
+        """Kun over on asetettu, nauhoitus on päättynyt itsestään: täynnä, tila loppui tai vika."""
+        if not self.over:
+            self.n += 1
+            self.q.put(pcm)
+            if self.seconds >= self.MAX_S:
+                self.over = 'pituus'
+
+    def close(self):
+        self.q.put(None)
+        self.thread.join(20)
+
+    def _run(self):
+        try:
+            with av.open(str(self.path), 'w', format='mp3') as out:
+                s = out.add_stream('libmp3lame', rate=self.RATE)
+                s.bit_rate, s.layout, s.format = self.BITS, 'mono', 's16p'
+                small, heap, sec = av.AudioResampler('s16p', 'mono', self.RATE), [], 0
+                at = 0
+                while True:
+                    pcm = self.q.get()
+                    if pcm is not None:
+                        heap.append(pcm)
+                        if len(heap) < 50:
+                            continue
+                    if heap:
+                        f = av.AudioFrame.from_ndarray(np.concatenate(heap).reshape(1, -1), format='s16', layout='mono')
+                        f.sample_rate, f.pts, f.time_base, heap = audio.RATE, at, fractions.Fraction(1, audio.RATE), []
+                        at += f.samples
+                        for x in small.resample(f):
+                            out.mux(s.encode(x))
+                    if pcm is None:
+                        break
+                    sec += 1
+                    if sec % 30 == 0 and shutil.disk_usage(self.path.parent).free < self.SPARE:
+                        self.over = self.over or 'tila'
+                for x in small.resample(None):
+                    out.mux(s.encode(x))
+                out.mux(s.encode(None))
+            with open(self.path, 'rb') as f:
+                os.fsync(f.fileno())
+        except Exception:
+            log.exception('nauhoitus')
+            self.over = self.over or 'vika'
+
+
 class Keeps:
-    """Talteen otetut pätkät kuunnellusta äänestä. Tiedoston nimessä on aika, taajuus ja lähetelaji."""
-    MAX = 20
-    NAME = re.compile(r'(\d{9,11})_(\d{1,9})_([A-Z-]{1,8})\.wav')
+    """Nauhoitukset kuunnellusta äänestä. Tiedoston nimessä on aika, taajuus ja lähetelaji. Vanhat ovat WAV-tiedostoja.
+    Ohjelma ei poista niitä itse: vain käyttäjä poistaa, ja kortin täyttyessä uutta ei aloiteta."""
+    NAME = re.compile(r'(\d{9,11})_(\d{1,9})_([A-Z-]{1,8})\.(?:wav|mp3)')
 
     def __init__(self, home):
-        self.dir = pathlib.Path(home) / 'nauhat'
+        self.dir, self.tape = pathlib.Path(home) / 'nauhat', None
 
     def files(self):
+        """Valmiit nauhoitukset vanhimmasta uusimpaan; kesken oleva ei ole mukana."""
         try:
-            return sorted(((int(m[1]), int(m[2]), m[3], p) for p in self.dir.iterdir() if (m := self.NAME.fullmatch(p.name))), key=lambda x: x[0])
+            return sorted(((int(m[1]), int(m[2]), m[3], p) for p in self.dir.iterdir()
+                           if (m := self.NAME.fullmatch(p.name)) and not (self.tape and p == self.tape.path)), key=lambda x: x[0])
         except OSError:
             return []
 
-    def save(self, blocks, hz, mode):
-        if len(blocks) < audio.RATE // audio.BLOCK:
+    def start(self, past, hz, mode):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(self.dir).free < Tape.SPARE:
             return False
-        old = self.files()
-        t = max([int(time.time()), *(x[0] + 1 for x in old[-1:])])
-        write(self.dir / ('%d_%d_%s.wav' % (t, hz, mode or 'DATA')), audio.wav(audio.third(np.concatenate(blocks)), audio.RATE // 3))
-        for x in old[:max(0, len(old) + 1 - self.MAX)]:
-            x[3].unlink(missing_ok=True)
+        t = max([int(time.time()), *(x[0] + 1 for x in self.files()[-1:])])
+        self.tape = Tape(self.dir / ('%d_%d_%s.mp3' % (t, hz, mode or 'DATA')), past)
         return True
+
+    def stop(self):
+        """Pituus sekunteina, tai 0, jos mitään ei jäänyt talteen."""
+        t = self.tape
+        if not t:
+            return 0
+        t.close()
+        self.tape = None
+        try:
+            if t.seconds < 1 or not t.path.stat().st_size:
+                t.path.unlink()
+                return 0
+        except OSError:
+            return 0
+        return t.seconds
 
     def find(self, t):
         return next((x for x in self.files() if x[0] == t), None)
@@ -216,7 +300,13 @@ class Keeps:
             x[3].unlink(missing_ok=True)
 
     def state(self):
-        return {'k': 'keeps', 'l': [{'id': t, 'hz': hz, 'mode': mode, 's': round((p.stat().st_size - 44) / 2 / (audio.RATE // 3))} for t, hz, mode, p in self.files()]}
+        def secs(p):
+            n = p.stat().st_size
+            return round(n * 8 / Tape.BITS if p.suffix == '.mp3' else (n - 44) / 32000)
+        return {'k': 'keeps', 'l': [{'id': t, 'hz': hz, 'mode': mode, 's': secs(p), 'x': p.suffix[1:]} for t, hz, mode, p in self.files()]}
+
+    def now(self):
+        return {'k': 'tape', 'on': bool(self.tape), 's': self.tape.seconds if self.tape else 0}
 
 
 class Spots:

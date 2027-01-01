@@ -186,13 +186,6 @@ def wav(pcm, rate=RATE):
     return struct.pack('<4sI8sIHHIIHH4sI', b'RIFF', 36 + size, b'WAVEfmt ', 16, 1, 1, rate, rate * 2, 2, 16, b'data', size) + pcm.astype('<i2').tobytes()
 
 
-def third(pcm):
-    """48 kHz -> 16 kHz: tiedosto on kolmasosan kokoinen, ja radion ääni mahtuu siihen kokonaan."""
-    n = np.arange(-60, 61)
-    h = np.sinc(n * 0.3) * np.hamming(121)
-    return np.clip(np.convolve(pcm.astype(np.float32), (h / h.sum()).astype(np.float32), 'same')[::3], -32768, 32767).astype(np.int16)
-
-
 class RadioTrack(MediaStreamTrack):
     """Radion vastaanottoääni yhdelle kuuntelijalle. Jono on lyhyt: vanha ääni pudotetaan, viive ei kasva."""
     kind = 'audio'
@@ -233,6 +226,7 @@ class Capture:
         self.on_level = lambda level: None
         self.on_pcm = lambda pcm: None
         self.past = collections.deque(maxlen=PAST_S * RATE // BLOCK)     # viimeiset sekunnit nauhoitusta varten, vain muistissa
+        self.on_tape = lambda pcm: None
         self.quiet = lambda: False      # CW:n aikana kuuntelijalle hiljaisuutta
 
     def start(self):
@@ -259,6 +253,7 @@ class Capture:
                     if self.quiet():
                         pcm = SILENCE
                     self.past.append(pcm)
+                    self.on_tape(pcm)
                     if any(t.clean for t in self.tracks):       # lasketaan kerran, vaikka kuuntelijoita olisi monta
                         self.cleaner = self.cleaner or Clean()
                         soft = self.cleaner(pcm)

@@ -25,7 +25,7 @@ iPhonella ja iPadilla ohjelman pitäisi toimia Safarissa, mutta sitä ei ole vie
 - CW- ja puheviestit yhdellä painalluksella
 - DX-lista ja kutsut spektrissä, yhteysloki ja ADIF-tiedosto
 - Selaus: radio käy bandin tai muistit läpi, etsii puheen spektristä ja jää kuuntelemaan (*Viritys* → *Selaa bandia*)
-- Kuuntelun viimeisten 30 sekunnin tallennus (*● 30 s* spektrin alla; kuuntelu välilehdellä *Loki*)
+- Kuuntelun nauhoitus enintään 2 tuntia kerrallaan (*● REC* spektrin alla). Mukaan tulevat myös edelliset 30 sekuntia. Kuuntelu ja lataus (MP3, noin 14 Mt tunnissa) välilehdellä *Loki*; nauhoitukset säilyvät, kunnes poistat ne
 - Raspberryn sammutus ja uudelleenkäynnistys sivulta (*Säädöt* → *Ohjelma*)
 - CW-harjoittelu: avain ja sivuääni toimivat, mutta mitään ei lähetetä
 - Säästötila hitaaseen verkkoon; suomi ja englanti; kaksi ulkoasua

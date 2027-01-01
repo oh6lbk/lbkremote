@@ -22,6 +22,7 @@ header{display:flex;align-items:center;gap:8px}
 .meter{grid-column:1/-1;display:flex;gap:10px;align-items:center}.meter canvas{flex:1;min-width:0;height:30px}.meter b{width:62px;text-align:right;font-variant-numeric:tabular-nums}
 .scope{position:relative;flex:1 1 180px;min-height:166px;border-radius:14px;overflow:hidden;background:#06141a}
 .scope canvas{position:absolute;inset:0;width:100%;height:calc(100% - 42px);touch-action:none}
+.over button.on i{border-radius:2px;animation:rec 1s steps(2,jump-none) infinite alternate}@keyframes rec{to{opacity:.25}}.over #tapeTxt{font-variant-numeric:tabular-nums;font-weight:inherit}input.seek{width:100%;margin:2px 0 8px}
 .over i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--tx);margin-right:6px}.over{position:absolute;left:0;right:0;bottom:0;height:42px;background:var(--card);display:grid;grid-template-columns:1fr minmax(84px,auto) 1fr 1fr 1.35fr;padding:3px;align-items:center;text-align:center;gap:4px;color:#e8f3f0;font-size:13px;font-weight:600}
 .over button{min-height:36px;min-width:38px;padding:0 9px;background:#17343d;color:#e8f3f0;border-radius:10px}.over button.on{background:#4fe0b0;color:#0a1a20}.over span{background:rgba(6,20,26,.7);padding:3px 6px;border-radius:7px}
 #quick{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;flex:none}#quick button{flex:1 0 auto;min-width:50px;padding:0 9px}

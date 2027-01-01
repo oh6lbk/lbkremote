@@ -26,7 +26,7 @@ On an iPhone or iPad it should work in Safari, but this has not been tested yet.
 - CW and voice messages with one tap
 - DX list with calls on the spectrum, contact log and ADIF file
 - Scanning: the radio goes through the band or the memories, finds speech in the spectrum and stays to listen (*Tune* → *Scan the band*)
-- Keeping the last 30 seconds of what you heard (*● 30 s* below the spectrum; play it on the *Log* tab)
+- Recording what you hear, up to 2 hours at a time (*● REC* below the spectrum). The previous 30 seconds are included. Play and download (MP3, about 14 MB per hour) on the *Log* tab; recordings are kept until you delete them
 - Shutting down and restarting the Raspberry Pi from the page (*Set* → *Program*)
 - CW practice: the key and sidetone work, but nothing is transmitted
 - Data saver for slow networks; Finnish and English; two looks

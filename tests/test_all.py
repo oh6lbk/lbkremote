@@ -1,5 +1,6 @@
 import struct
 import asyncio
+import io
 import json
 import os
 import pathlib
@@ -696,19 +697,39 @@ class More(Tools):
             self.assertTrue(await self.until(lambda: self.last('fml').get('v') == 20)); self.assertAlmostEqual(level(), .06, delta=.01)
             self.assertTrue(await self.until(lambda: os.path.exists(settings.PATH) and settings.load(settings.PATH)['fm_level'] == '20')); pb.q.clear()
 
-    async def test_keep_last_seconds(self):
-        ws = await self.join(); await ws.send_json({'a': 'keep'}); self.assertTrue(await self.until(lambda: self.last('err'))); await self.st.take()
-        self.assertTrue(await self.until(lambda: len(self.st.capture.past) > 150 and self.st.radio.state.get('mode'), 9)); await ws.send_json({'a': 'keep'})
-        self.assertTrue(await self.until(lambda: self.last('keeps').get('l'))); k = self.last('keeps')['l'][0]; self.assertEqual((k['hz'], k['mode']), (3699000, 'LSB')); u = self.url + '/nauha/%d.wav' % k['id']
-        async with self.s.get(u) as x: b = await x.read(); self.assertEqual(x.headers['Content-Type'], 'audio/wav')
-        async with self.s.get(u + '?lataa') as x: self.assertIn('-3699kHz-LSB.wav', x.headers['Content-Disposition'])
+    async def test_recording(self):
+        import av
+        def sound(data):
+            with av.open(io.BytesIO(data)) as f: return f.streams.audio[0].rate, np.concatenate([x.to_ndarray().ravel() for x in f.decode(audio=0)])
+        ws = await self.join(); await ws.send_json({'a': 'keep', 'v': True}); self.assertTrue(await self.until(lambda: self.last('err'))); self.assertFalse(self.last('tape')['on']); await self.st.take()
+        self.assertTrue(await self.until(lambda: len(self.st.capture.past) > 100 and self.st.radio.state.get('mode'), 9)); await ws.send_json({'a': 'keep', 'v': True})
+        self.assertTrue(await self.until(lambda: self.last('tape').get('on'))); self.assertGreaterEqual(self.last('tape')['s'], 2); self.assertEqual(self.st.keeps.state()['l'], [])
+        first = self.st.keeps.tape; await ws.send_json({'a': 'keep', 'v': True}); await asyncio.sleep(1.5); self.assertIs(self.st.keeps.tape, first)
+        await ws.send_json({'a': 'keep', 'v': False}); self.assertTrue(await self.until(lambda: self.last('keeps').get('l'))); self.assertTrue(await self.until(lambda: self.last('kept'))); self.assertFalse(self.last('tape')['on'])
+        k = self.last('keeps')['l'][0]; self.assertEqual((k['hz'], k['mode'], k['x']), (3699000, 'LSB', 'mp3')); self.assertGreaterEqual(k['s'], 3); self.assertAlmostEqual(k['s'], self.last('kept')['s'], delta=1); u = self.url + '/nauha/%d.mp3' % k['id']
+        async with self.s.get(u) as x: d = await x.read(); self.assertEqual(x.headers['Content-Type'], 'audio/mpeg')
+        async with self.s.get(u, headers={'Range': 'bytes=100-199'}) as x: self.assertEqual((x.status, len(await x.read())), (206, 100))
+        async with self.s.get(u + '?lataa') as x: self.assertIn('-3699kHz-LSB.mp3', x.headers['Content-Disposition'])
         async with ClientSession() as s:
             async with s.get(u) as x: self.assertEqual(x.status, 403)
-        self.assertEqual((b[:4], int.from_bytes(b[24:28], 'little')), (b'RIFF', 16000)); y = np.frombuffer(b[44:], '<i2').astype(float); self.assertGreater(len(y), 16000 * 2.9)
-        self.assertAlmostEqual(np.abs(np.fft.rfft(y)).argmax() * 16000 / len(y), 440, delta=2); self.assertAlmostEqual(np.abs(y[200:-200]).max(), 8000, delta=250)
+        rate, y = sound(d); y = y.astype(float); self.assertEqual(rate, 16000); self.assertAlmostEqual(len(y) / 16000, first.n * .02, delta=.2); y = y[4000:-4000]
+        self.assertAlmostEqual(np.abs(np.fft.rfft(y)).argmax() * 16000 / len(y), 440, delta=2); self.assertAlmostEqual(np.sqrt(2 * np.mean(y * y)) * (1 if np.abs(y).max() > 2 else 32768), 8000, delta=500)
         await ws.send_json({'a': 'keepdel', 'v': k['id']}); self.assertTrue(await self.until(lambda: self.last('keeps')['l'] == []))
-        for _ in range(23): self.st.keeps.save([np.zeros(960, np.int16)] * 60, 7100000, '')
-        self.assertEqual(len(self.st.keeps.files()), 20); await self.st.give(); self.assertEqual(len(self.st.capture.past), 0)
+        # enimmäispituus lopettaa itse, ja radion vapautus tallentaa kesken olevan
+        with mock.patch.object(extras.Tape, 'MAX_S', 4): await ws.send_json({'a': 'keep', 'v': True}); self.assertTrue(await self.until(lambda: self.last('kept').get('why') == 'pituus', 8))
+        await ws.send_json({'a': 'keep', 'v': True}); self.assertTrue(await self.until(lambda: self.st.keeps.tape)); await ws.close(); await asyncio.sleep(.3); self.assertTrue(self.st.keeps.tape)
+        await self.st.give(); self.assertIsNone(self.st.keeps.tape); self.assertEqual((len(self.st.keeps.files()), len(self.st.capture.past)), (2, 0))
+
+    async def test_recording_limits(self):
+        k, one = self.st.keeps, [np.zeros(960, np.int16)] * 60
+        for _ in range(25): self.assertTrue(k.start(one, 7100000, '')); self.assertEqual(k.stop(), 1)
+        self.assertEqual(len(k.files()), 25); self.assertTrue(k.start(one[:20], 7100000, 'USB')); self.assertEqual(k.stop(), 0); self.assertEqual(len(k.files()), 25)
+        (k.dir / '1700000000_7100000_LSB.wav').write_bytes(audio.wav(np.zeros(32000, np.int16), 16000)); x = k.state()['l'][0]; self.assertEqual((x['s'], x['x']), (2, 'wav'))
+        with mock.patch.object(extras.Tape, 'SPARE', 1 << 60): self.assertFalse(k.start(one, 7100000, ''))
+        # tunnin keskustelu: koko ja laskenta pysyvät pieninä
+        with mock.patch.object(extras.Tape, '_run', lambda self: None): t = extras.Tape(k.dir / 'x', []); noise = np.random.default_rng(1).integers(-9000, 9000, 960).astype(np.int16); [t.add(noise) for _ in range(50 * 7300)]
+        self.assertEqual((t.seconds, t.over), (7200, 'pituus'))
+        at = time.process_time(); self.assertTrue(k.start([noise] * 3000, 7100000, 'LSB')); p = k.tape.path; self.assertEqual(k.stop(), 60); self.assertAlmostEqual(p.stat().st_size, 240000, delta=4000); self.assertLess(time.process_time() - at, 6)
 
     async def test_log_backup_and_known_station(self):
         g = self.st.log; g.add('OH2BB', 3700000, 'LSB'); g.add('SM/OH2BB/P', 14200000, 'USB'); ws = await self.join(); self.assertTrue(await self.until(lambda: self.last('log').get('new') == 2))

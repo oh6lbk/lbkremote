@@ -39,7 +39,7 @@
 
   <section class="scope">
     <canvas id="view"></canvas>
-    <div class="over"><button id="spanDn" aria-label="Kapeampi">−</button><span id="spanTxt">–</span><button id="spanUp" aria-label="Leveämpi">+</button><button id="v3d">3D</button><button id="keepQuick" aria-label="Tallenna viimeiset 30 s"><i></i>30 s</button></div>
+    <div class="over"><button id="spanDn" aria-label="Kapeampi">−</button><span id="spanTxt">–</span><button id="spanUp" aria-label="Leveämpi">+</button><button id="v3d">3D</button><button id="keepQuick" aria-label="Nauhoita"><i></i><b id="tapeTxt"></b></button></div>
     <div id="idle" class="idle" hidden><p id="idleTxt"></p><button id="takeBtn" class="main">Ota radio käyttöön</button></div>
   </section>
 
@@ -67,7 +67,7 @@
   </section>
   <section class="panel" id="p-mem"><div class="head"><b>Lähetettävät viestit</b><button id="msgEdit" class="chip"></button></div><div id="msgs"></div><p id="msgHelp" class="none"></p><div class="chips wrap"><button id="memLoad">Hae muistit</button><button id="memSave">Tallenna muistiin…</button></div><div id="mems"></div></section>
   <section class="panel" id="p-dx"><div class="chips"><button id="dxOn">DX näkyviin</button><button id="dxBand">Vain tämä bandi</button></div><div id="dxs"></div></section>
-  <section class="panel" id="p-log"><form id="qForm" autocomplete="off"><label class="wide"><span>Kutsu</span><input id="qCall" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" required></label><label><span>Annettu</span><input id="qSent" maxlength="8" inputmode="numeric"></label><label><span>Saatu</span><input id="qGot" maxlength="8" inputmode="numeric"></label><label class="wide"><span>Huomautus</span><input id="qNote" maxlength="80"></label><button class="main">Tallenna</button></form><p id="qInfo" class="none" role="status"></p><div class="head"><b>Nauhoitukset</b><button id="keepBtn" class="chip">Tallenna viimeiset 30 s</button></div><div id="keeps"></div><div class="head"><span id="logN"></span><a id="adif" class="chip" href="/loki.adi" download>Lataa ADIF</a></div><p id="logNew" class="none" hidden></p><div id="logs"></div></section>
+  <section class="panel" id="p-log"><form id="qForm" autocomplete="off"><label class="wide"><span>Kutsu</span><input id="qCall" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" required></label><label><span>Annettu</span><input id="qSent" maxlength="8" inputmode="numeric"></label><label><span>Saatu</span><input id="qGot" maxlength="8" inputmode="numeric"></label><label class="wide"><span>Huomautus</span><input id="qNote" maxlength="80"></label><button class="main">Tallenna</button></form><p id="qInfo" class="none" role="status"></p><div class="head"><b>Nauhoitukset</b><button id="keepBtn" class="chip">Nauhoita</button></div><div id="keeps"></div><div class="head"><span id="logN"></span><a id="adif" class="chip" href="/loki.adi" download>Lataa ADIF</a></div><p id="logNew" class="none" hidden></p><div id="logs"></div></section>
   <section class="panel" id="p-met"><div id="meters"></div></section>
 
   <div id="fix" hidden><p id="fixTxt"></p><div class="chips"><button id="fixBtn" class="main">Korjaa radion asetukset</button><button id="fixNo">Ei nyt</button></div></div>

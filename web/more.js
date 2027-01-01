@@ -18,22 +18,30 @@ $("fmLv").oninput=e=>{fmAt=Date.now();txt($("fmTxt"),e.target.value);clearTimeou
 onExtra.fml=m=>{if(Date.now()-fmAt>900){$("fmLv").value=m.v;txt($("fmTxt"),String(m.v))}};
 setInterval(()=>{$("fmRow").hidden=st.mode!=="FM"},300);
 
-// ---------- nauhoitus: palvelin muistaa viimeiset 30 sekuntia ----------
+// ---------- nauhoitus: palvelin nauhoittaa, ja mukaan tulevat myös jo kuullut 30 sekuntia ----------
 let keeps=[],tape=null,allKeeps=false;
-$("keepBtn").onclick=$("keepQuick").onclick=()=>send("keep");
-onExtra.kept=m=>toast(T("Tallennettu: viimeiset {0} s. Kuuntele välilehdellä Loki.",m.s));
+let tapeOn=0;     // nauhoituksen alkuhetki tämän laitteen kellossa, 0 = ei käynnissä
+const dur=s=>{const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(Math.floor(s%60)).padStart(2,"0");return h?h+":"+String(m).padStart(2,"0")+":"+x:m+":"+x};
+$("keepBtn").onclick=$("keepQuick").onclick=()=>send("keep",!tapeOn);
+function showTape(){txt($("tapeTxt"),tapeOn?dur((Date.now()-tapeOn)/1000):"REC");txt($("keepBtn"),T(tapeOn?"Lopeta nauhoitus":"Nauhoita"));$("keepQuick").setAttribute("aria-label",T(tapeOn?"Lopeta nauhoitus":"Nauhoita"));for(const id of ["keepBtn","keepQuick"])$(id).classList.toggle("on",!!tapeOn)}
+setInterval(()=>{if(tapeOn)showTape()},500);
+onExtra.tape=m=>{const was=tapeOn;tapeOn=m.on?Date.now()-m.s*1000:0;if(tapeOn&&!was&&m.s<40)toast(T("Nauhoitus alkoi. Mukana ovat myös edelliset {0} s.",m.s));showTape()};
+onExtra.kept=m=>toast((m.why==="pituus"?T("Enimmäispituus 2 tuntia tuli täyteen.")+" ":m.why==="tila"?T("Muistikortti on melkein täynnä.")+" ":"")+T("Nauhoitus tallennettu: {0}. Kuuntele välilehdellä Loki.",dur(m.s)));
 onExtra.keeps=m=>{keeps=m.l;if(tape&&!keeps.some(k=>k.id===tape.id))tapeStop();showKeeps()};
 function tapeStop(){if(!tape)return;const a=tape.a;tape=null;a.onended=a.onerror=null;a.pause();if(!tx)$("rx").muted=false;showKeeps()}
-function tapePlay(id){if(tape&&tape.id===id){tapeStop();return}tapeStop();if(tx||playing!==null||recording!==null)return;const a=new Audio("/nauha/"+id+".wav");a.volume=$("rx").volume;tape={id,a};a.onended=tapeStop;a.onerror=()=>{tapeStop();toast(T("Nauhoitusta ei voitu toistaa"))};
+const tapeUrl=k=>"/nauha/"+k.id+"."+(k.x||"wav");
+function tapePlay(k){const id=k.id;if(tape&&tape.id===id){tapeStop();return}tapeStop();if(tx||playing!==null||recording!==null)return;const a=new Audio(tapeUrl(k));a.volume=$("rx").volume;tape={id,a};a.onended=tapeStop;a.onerror=()=>{tapeStop();toast(T("Nauhoitusta ei voitu toistaa"))};
   $("rx").muted=true;a.play().catch(()=>{if(tape&&tape.a===a)a.onerror()});showKeeps()}
-function showKeeps(){const b=$("keeps");b.textContent="";if(!keeps.length){b.append(el("p","none",T("Kuulitko jotain tärkeää? Paina nappia, niin viimeiset 30 sekuntia jäävät talteen.")));return}
+function showKeeps(){const b=$("keeps");b.textContent="";if(!keeps.length){b.append(el("p","none",T("Kuulitko jotain kiinnostavaa? Paina Nauhoita. Mukaan tulevat myös edelliset 30 sekuntia.")));return}
   for(const k of keeps.slice(allKeeps?0:-3).reverse()){const x=el("div","mem spot keep"),t=new Date(k.id*1000).toISOString(),on=tape&&tape.id===k.id,p=el("button","chip"+(on?" on":""),on?"■":"▶"),d=el("span"),g=el("a","chip","↓"),r=el("button","chip","×");
-    p.setAttribute("aria-label",T(on?"Lopeta":"Toista"));p.onclick=()=>tapePlay(k.id);
-    d.append(el("strong","",(k.hz/1e6).toFixed(3)+" "+k.mode),el("small","",t.slice(8,10)+"."+t.slice(5,7)+". "+t.slice(11,16)+"Z · "+k.s+" s"));
-    g.href="/nauha/"+k.id+".wav?lataa";g.setAttribute("download","");g.setAttribute("aria-label",T("Lataa"));
-    r.setAttribute("aria-label",T("Poista"));r.onclick=()=>{if(confirm(T("Poistetaanko nauhoitus?")))send("keepdel",k.id)};x.append(p,d,g,r);b.append(x)}
-  if(keeps.length>3){const m=el("button","chip",allKeeps?T("Näytä vain uusimmat"):T("Näytä kaikki {0}",keeps.length));m.onclick=()=>{allKeeps=!allKeeps;showKeeps()};const h=el("div","head");h.append(el("span","none",T("Uusimmat 20 säilyvät.")),m);b.append(h)}}
-showKeeps();
+    p.setAttribute("aria-label",T(on?"Lopeta":"Toista"));p.onclick=()=>tapePlay(k);
+    d.append(el("strong","",(k.hz/1e6).toFixed(3)+" "+k.mode),el("small","",t.slice(8,10)+"."+t.slice(5,7)+". "+t.slice(11,16)+"Z · "+dur(k.s)));
+    g.href=tapeUrl(k)+"?lataa";g.setAttribute("download","");g.setAttribute("aria-label",T("Lataa"));
+    r.setAttribute("aria-label",T("Poista"));r.onclick=()=>{if(confirm(T("Poistetaanko nauhoitus?")))send("keepdel",k.id)};x.append(p,d,g,r);b.append(x);
+    if(on){const a=tape.a,q=el("input","seek");q.type="range";q.min=0;q.max=k.s;q.step=1;q.value=a.currentTime;q.setAttribute("aria-label",T("Kohta nauhoituksessa"));let drag=false;     // kelaus
+      q.oninput=()=>{drag=true};q.onchange=()=>{drag=false;a.currentTime=Math.min(+q.value,Math.max(0,k.s-1))};a.ontimeupdate=()=>{if(!drag)q.value=a.currentTime};b.append(q)}}
+  if(keeps.length>3){const m=el("button","chip",allKeeps?T("Näytä vain uusimmat"):T("Näytä kaikki {0}",keeps.length));m.onclick=()=>{allKeeps=!allKeeps;showKeeps()};const h=el("div","head");h.append(el("span","none",T("Nauhoitukset säilyvät, kunnes poistat ne.")),m);b.append(h)}}
+showKeeps();showTape();
 
 // ---------- CW-harjoittelu: avain toimii ja teksti näkyy, mutta mitään ei lähetetä ----------
 function showTrain(){$("train").classList.toggle("on",!!P.train);document.querySelector("footer").classList.toggle("train",!!P.train);$("cwOut").dataset.empty=T(P.train?"Ei lähetä":"")}
