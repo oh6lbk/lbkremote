@@ -125,7 +125,7 @@ If the page does not open, first check that Tailscale is on in the phone and use
 
 **To update**, run the command in part C again. Settings and PIN are kept. The *Set* tab tells when there is a new version (off: `update_check = no`).
 
-The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, press *Set* → *Program* → *Shut down the Raspberry Pi* and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
+The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, press *Set* → *Program* → *Shut down the Raspberry Pi*, type `SHUTDOWN` and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
 
 The installation has been tried with an empty card (Raspberry Pi 4, 64 GB). Please tell in [Issues](https://github.com/oh6lbk/lbkremote/issues) if something does not match.
 

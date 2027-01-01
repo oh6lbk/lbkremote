@@ -42,5 +42,6 @@ showTrain();
 
 // ---------- Raspberryn sammutus ja uudelleenkäynnistys ----------
 onExtra.halt=m=>{halted=m.how;boots=halted==="boot";if(halted)hangup();showOwn()};
-$("haltBtn").onclick=()=>{if(confirm(T("Sammutetaanko Raspberry? Kaikkien yhteys katkeaa. Et saa sitä päälle etänä: jonkun pitää käydä kytkemässä virta uudelleen. Radio jää päälle.")))send("halt","off")};
+// sammutus vaatii kirjoitetun sanan: Raspberryä ei saa takaisin päälle etänä, joten vahinkopainallus ei saa riittää
+$("haltBtn").onclick=()=>{const v=prompt(T("Et saa Raspberryä päälle etänä: jonkun pitää käydä kytkemässä virta uudelleen. Radio jää päälle. Jos olet varma, kirjoita SAMMUTA"));if(v===null)return;if(v.trim().toUpperCase()===T("SAMMUTA"))send("halt","off");else toast(T("Raspberryä ei sammutettu"))};
 $("bootBtn").onclick=()=>{if(confirm(T("Käynnistetäänkö Raspberry uudelleen? Kaikkien yhteys katkeaa pariksi minuutiksi.")))send("halt","boot")};

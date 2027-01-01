@@ -120,7 +120,7 @@ Jos sivu ei aukea, tarkista ensin, että puhelimessa on Tailscale päällä ja s
 
 **Päivitys** on kohdan C komento uudelleen. Asetukset ja PIN säilyvät. Ohjelma kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`).
 
-Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista paina *Säädöt* → *Ohjelma* → *Sammuta Raspberry* ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
+Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista paina *Säädöt* → *Ohjelma* → *Sammuta Raspberry*, kirjoita `SAMMUTA` ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
 
 Asennus on kokeiltu tyhjällä kortilla (Raspberry Pi 4, 64 Gt). Kerro kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues), jos jokin kohta ei täsmää.
 
