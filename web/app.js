@@ -190,8 +190,10 @@ const turn=n=>tune(snap(now())+n*P.step);
   c.onkeydown=e=>{const n={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(n){e.preventDefault();turn(n)}};
   for(const b of document.querySelectorAll("#vfo button,#tyTune [data-n]")){let t;const n=+b.dataset.n,stop=()=>clearTimeout(t);b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}turn(n);const go=()=>{turn(n);t=setTimeout(go,90)};stop();t=setTimeout(go,400)};
     b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop;b.oncontextmenu=e=>e.preventDefault();b.onkeydown=e=>{if(e.key==="Enter")turn(n)};addEventListener("blur",stop)}}
+let rigDial=null;   // IC-7300-näkymän oma nuppi (rig.js)
 function knob(){const c=$("knob"),W=c.clientWidth;if(!W)return;const D=devicePixelRatio||1;if(c.width!==Math.round(W*D))c.width=c.height=Math.round(W*D);const g=c.getContext("2d"),s=getComputedStyle(document.documentElement),V=n=>s.getPropertyValue(n),R=W/2,rot=(now()/P.step%30)*Math.PI/15-Math.PI/2;
   g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,W);g.translate(R,R);const disc=(r,f)=>{g.fillStyle=f;g.beginPath();g.arc(0,0,r,0,7);g.fill()};
+  if(rigDial){rigDial(g,R,rot);return}
   disc(R,V("--card"));g.strokeStyle=V("--soft");g.lineWidth=1.5;for(let i=0;i<30;i++){const a=rot+i*Math.PI/15;g.beginPath();g.moveTo(Math.cos(a)*(R-7),Math.sin(a)*(R-7));g.lineTo(Math.cos(a)*(R-2),Math.sin(a)*(R-2));g.stroke()}
   disc(R-11,V("--raise"));g.strokeStyle=V("--line");g.stroke();g.fillStyle=V("--mint");g.beginPath();g.arc(Math.cos(rot)*(R-28),Math.sin(rot)*(R-28),10,0,7);g.fill()}
 
@@ -215,7 +217,7 @@ const watts=r=>Math.round(r<=143?r/143*50:50+(r-143)/70*50);
 let ms=0;
 function meter(){const c=$("sm"),W=c.clientWidth;if(!W)return;const D=devicePixelRatio||1;if(c.width!==Math.round(W*D)){c.width=Math.round(W*D);c.height=30*D}const g=c.getContext("2d"),s=getComputedStyle(document.documentElement),V=n=>s.getPropertyValue(n);
   g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,30);const v=st.tx?(st.po||0)/213:(st.s||0)/241;ms=Math.min(1,Math.max(v,ms-.02));const n=Math.floor(W/7);
-  for(let i=0;i<n;i++){const u=i/n;g.fillStyle=u<ms?V(st.tx||u>.5?"--tx":"--mint"):V("--raise");g.fillRect(i*7,0,5,14)}
+  for(let i=0;i<n;i++){const u=i/n;g.fillStyle=u<ms?V(st.tx||u>.5?"--tx":rigDial?"--lit":"--mint"):V("--raise");g.fillRect(i*7,0,5,14)}
   g.fillStyle=V("--soft");g.font="11px system-ui";g.textAlign="center";(st.tx?[[25,72],[50,143],[75,178],[100,213]].map(([t,r])=>[t+" W",r/213]):[["1",13],["3",40],["5",67],["7",93],["9",120],["+20",160],["+40",201]].map(([t,r])=>[t,r/241])).forEach(([t,x])=>x*W<W-14&&g.fillText(t,x*W,27));
   $("smTxt").textContent=st.link?(st.tx?watts(st.po||0)+" W":sTxt(st.s||0)):"–"}
 setInterval(()=>{if(!document.hidden&&own)paint()},100);
