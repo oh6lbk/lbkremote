@@ -1,4 +1,5 @@
 """Radion USB-sarjaportti Windowsissa (pyserial). Samat funktiot kuin tiedostossa port.py."""
+import time
 import winreg
 
 import serial
@@ -63,8 +64,15 @@ def set_speed(p, speed):
 
 
 def drain(p):
-    p.flush()
+    """Odottaa lähtevät komennot enintään puoli sekuntia; pyserialin flush jäisi jumiin, jos radion USB katosi."""
+    end = time.monotonic() + 0.5
+    while p.out_waiting and time.monotonic() < end:
+        time.sleep(0.01)
 
 
 def close(p):
+    try:
+        p.reset_output_buffer()         # jumiin jäänyt kirjoitus ei hidasta uudelleen avaamista
+    except OSError:
+        pass
     p.close()

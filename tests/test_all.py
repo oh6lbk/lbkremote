@@ -202,6 +202,31 @@ class RadioThread(unittest.TestCase):
         def gone(): raise FileNotFoundError
         r = radio.Radio(lambda d: None, lambda *a: None, self.ev.append, gone); r.start(); self.assertTrue(wait(lambda: r.state['why'] == 'cable')); r.stop()
 
+    def test_usb_drop_while_transmitting(self):
+        # USB katoaa kesken lähetyksen (voimakas lähete kaapelissa): lopetuskäsky menee perille heti, kun yhteys palaa
+        real, gone = radio.port.write, [False]
+        def write(fd, data):
+            if gone[0]: raise OSError('Write timeout')
+            real(fd, data)
+        def opener():
+            if gone[0]: raise FileNotFoundError('radiota ei löydy')
+            return self.f.open()
+        self.r.opener = opener
+        with mock.patch.object(radio.port, 'write', write):
+            for released in (False, True):          # True: PTT ehdittiin vapauttaa, mutta radio ei kuullut sitä
+                self.ev.clear(); self.assertTrue(wait(lambda: self.r.state['link'] and self.r.press('a') is None, 5)); self.assertTrue(wait(lambda: self.f.tx and self.r.state['tx'], 1))
+                gone[0] = True
+                if released: self.r.release('a')
+                self.assertTrue(wait(lambda: self.ev == ['usb'], 1)); time.sleep(1.5); self.assertTrue(self.f.tx); self.assertIsNotNone(self.r.press('a'))
+                gone[0] = False; t = time.monotonic(); self.assertTrue(wait(lambda: not self.f.tx, 1)); self.assertLess(time.monotonic() - t, .3)
+                self.assertTrue(wait(lambda: self.r.state['link'] and self.r.lost_at is None, 3)); self.assertEqual(self.ev, ['usb'])
+                if not released: self.assertEqual(self.r.press('a'), 'Vapauta PTT ensin'); self.r.release('a')
+
+    def test_silent_radio_ends_tx_soon(self):
+        self.r.press('a'); self.assertTrue(wait(lambda: self.r.state['tx'])); self.f.mute = True; t = time.monotonic()
+        while time.monotonic() - t < 2 and self.f.tx: self.r.hold('a'); time.sleep(.05)
+        self.assertFalse(self.f.tx); self.assertLess(time.monotonic() - t, 1.5); self.assertEqual(self.ev, ['usb'])
+
     def test_link_lost_refuses_ptt(self):
         self.f.mute = True; self.assertTrue(wait(lambda: not self.r.state['link'], 4)); self.assertEqual(self.r.press('a'), 'Radio ei vastaa')
 

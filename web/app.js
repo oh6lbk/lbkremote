@@ -8,7 +8,7 @@ const txt=(e,s)=>{if(e.textContent!==s)e.textContent=s};   // samaa tekstiä ei 
 const keep=()=>localStorage.setItem("lbk",JSON.stringify(P));
 let ws,my,own=false,pc,mic,tx=false,lvl={rx:0,tx:0},mems=new Map(),busy=false,retry=0;
 const send=(a,v,x)=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify({a,v,...x}));return true}return false};
-let toastT;function toast(t){$("toast").textContent=t;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.remove("on"),3500)}
+let toastT;function toast(t){$("toast").textContent=t;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.remove("on"),Math.max(3500,t.length*100))}
 
 // ---------- kirjautuminen ----------
 let beginT;const again=ms=>{clearTimeout(beginT);beginT=setTimeout(begin,ms)};
@@ -38,7 +38,7 @@ function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protoco
     else if(m.k==="busy"){busy=true;showOwn()}
     else if(m.k==="mem"){mems.set(m.m.ch,m.m);showMem()}
     else if(m.k==="who"){if(m.id!==my)unkey(true)}
-    else if(m.k==="cut"){unkey();cwCut();toast(T({swr:"Lähetys lopetettiin: SWR on yli 3. Tarkista antenni.",aika:"Lähetys lopetettiin: 3 minuuttia tuli täyteen.",yhteys:"Lähetys lopetettiin: yhteys katkesi hetkeksi."}[m.why]))}
+    else if(m.k==="cut"){unkey();cwCut();toast(T({swr:"Lähetys lopetettiin: SWR on yli 3. Tarkista antenni.",aika:"Lähetys lopetettiin: 3 minuuttia tuli täyteen.",yhteys:"Lähetys lopetettiin: yhteys katkesi hetkeksi.",usb:"Radion USB-yhteys katkesi lähetyksen aikana. Jos radio jäi lähettämään, sammuta se virtanapista. Pienennä tehoa."}[m.why]))}
     else if(m.k==="err"){unkey();cwCut();toast(T(m.t));showOwn()}
     else if(onExtra[m.k])onExtra[m.k](m)
     else if(m.k==="cw"){cwShow(m.t);typeSent(m.t)}

@@ -21,6 +21,8 @@ SWR_MIN_PO = 12     # SWR-lukema on luotettava vasta, kun tehoa lähtee
 ANSWER_S = 0.12     # radion vastausta odotetaan enintään näin kauan ennen seuraavaa komentoa
 CW_LEAD_S = 0.2     # radio vaihtuu ensin lähetykselle; muuten ensimmäinen piste venyy pitkäksi
 CW_HANG_S = 0.2     # lähetys jatkuu näin kauan viimeisen CW-merkin jälkeen, ellei avainta paineta
+MUTE_TX_S = 1.0     # lähetys loppuu, jos radio ei sen aikana vastaa: USB-yhteys voi olla katkennut
+RUSH_S = 60         # katkon jälkeen porttia yritetään avata tiheästi näin kauan, kunnes lähetys on varmasti loppunut
 SILENT_S = 8        # radio on tämän verran hiljaa: portti avataan uudelleen
 SCOPE_S = 3         # spektrikuvaa ei tule: se pyydetään uudelleen (radio unohtaa pyynnön sammuessaan)
 LATE_S = 0.6        # käyttäjän juuri muuttamaa arvoa ei korvata vanhalla vastauksella
@@ -106,6 +108,7 @@ class Radio(threading.Thread):
         self.cw_end = None        # milloin radio on lähettänyt annetut CW-merkit; None = ei CW-lähetystä
         self.cw_from = 0.0
         self.unkey_at = None      # seuraava lähetyksen lopetuskomento, kunnes radio kuittaa vastaanoton
+        self.lost_at = None       # yhteys katkesi lähetyksen aikana eikä radio ole vielä vahvistanut vastaanottoa
         self.off = False          # käyttäjä sammutti radion
 
     # --- kutsut muista säikeistä ---
@@ -206,7 +209,7 @@ class Radio(threading.Thread):
         if new.get('tx') is False:
             with self.lock:
                 if not self.keyer.on:
-                    self.unkey_at = None
+                    self.unkey_at = self.lost_at = None
         if new:
             self._merge(new)
         if 'swr' in new or 'po' in new:
@@ -221,6 +224,22 @@ class Radio(threading.Thread):
         if why and not done:
             log.warning('lähetys lopetettu: %s', why)
             self.on_event(why)
+
+    def _lost(self):
+        """Yhteys radioon katkesi. Jos radio oli lähettämässä, lopetuskäsky yritetään saada perille mahdollisimman pian."""
+        with self.lock:
+            if self.lost_at or self.off or not (self.keyer.on or self.state['tx']):
+                return
+            self.lost_at = time.monotonic()
+            if self.keyer.on:
+                self.keyer.owner, self.keyer.locked = None, 'usb'
+            self._unkey()
+        log.warning('yhteys radioon katkesi lähetyksen aikana')
+        self.on_event('usb')
+
+    def _pause(self, length):
+        rush = self.lost_at and time.monotonic() - self.lost_at < RUSH_S
+        time.sleep(0.05 if rush else length)
 
     def _write(self, data):
         port.write(self.fd, data)
@@ -245,7 +264,7 @@ class Radio(threading.Thread):
                 if not self.known:
                     self._merge({'why': 'cable' if isinstance(e, FileNotFoundError) else 'silent'})
                 self._guard(time.monotonic())
-                time.sleep(0.5)
+                self._pause(0.5)
                 continue
             try:
                 heard = self._session(silent_since)
@@ -255,6 +274,8 @@ class Radio(threading.Thread):
             except Exception:       # ohjelmavirhe ei saa pysäyttää ohjausta; lähetys on jo lopetettu
                 log.exception('ohjaus')
                 heard = self.heard
+            if self.run_flag:
+                self._lost()
             if not heard and not self.known and self.run_flag:
                 self._merge({'why': 'speed' if self._slower() else 'silent'})
             self._close()
@@ -270,7 +291,7 @@ class Radio(threading.Thread):
                     log.warning('pyyntö epäonnistui: %s', e)
                 time.sleep(3)
             elif self.run_flag:
-                time.sleep(0.2)
+                self._pause(0.2)
 
     def _slower(self):
         """Vastaako radio jollakin muulla nopeudella? Kysyy vain taajuutta, joten mikään ei muutu radiossa."""
@@ -296,7 +317,8 @@ class Radio(threading.Thread):
         # Uusi yhteys alkaa aina vastaanotolla, myös katkon jälkeen
         self._write(civ.TX_OFF + civ.CW_STOP)
         with self.lock:
-            self.keyer.release()
+            if self.keyer.on:
+                self.keyer.release()
             self.queue = collections.deque(f for f in self.queue if f != civ.TX_ON)
             self.queue.extend(civ.SCOPE_ON)
             self.unkey_at = opened + 0.15
@@ -306,6 +328,8 @@ class Radio(threading.Thread):
             while self.run_flag:
                 now = time.monotonic()
                 self._guard(now)
+                if self.keyer.on and self.heard and now - max(self.heard, self.keyer.since) > MUTE_TX_S:
+                    self._lost()
                 with self.lock:
                     if self.unkey_at and now >= self.unkey_at:
                         self.queue.appendleft(civ.TX_READ)
