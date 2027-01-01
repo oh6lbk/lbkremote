@@ -25,7 +25,7 @@ else{
   globalThis.mediaKey=(k,f)=>{if(!kind||k==="play"){f();return}note("soitin "+k);if(performance.now()-brokeAt<4000)return;const was=linked;setTimeout(()=>{if(!was||linked)f()},2500)};
   const reader=()=>{const p=new PttText(),h=new PttHold();return b=>{const all=p.feed(b);
     raw(b);
-    for(const d of all){const a=h.step(d,performance.now());if(a==="up"){up();text("Mikrofonin painike on yhdistetty")}else if(a==="down"){if(!document.hidden&&(!tx||tailT)){key();mine=tx}text("Mikrofonin painike: painettu")}}}};
+    for(const d of all){const a=h.step(d,performance.now());if(a==="up"){up();text("Mikrofonin painike toimii")}else if(a==="down"){if(!document.hidden&&(!tx||tailT)){key();mine=tx}text("Mikrofonin painike: painettu")}}}};
   const lost=(n,why)=>{if(n!==turn)return;if(linked||why)note(linked?"katkesi":String(why).slice(0,120));if(linked)brokeAt=performance.now();linked=false;stop=null;up();text("Mikrofonin painike katosi, yritetään uudelleen");later(n,Math.min(30000,3000*2**tries++))};
   // mikrofoni voi olla toisen puhelimen käytössä: yritetään vain, kun tällä laitteella kuunnellaan, ja yhä harvemmin
   let tries=0;
@@ -34,14 +34,14 @@ else{
   // mikrofoni tuli puhelimen luetteloon: yritetään heti
   if(navigator.mediaDevices)navigator.mediaDevices.addEventListener("devicechange",()=>{if(kind&&!linked&&!window.LbkApp&&tries>1){tries=0;later(turn,1500)}});   // toinen sallittu mikrofoni voi olla se, joka on nyt päällä
   async function serial(port,n){await port.open({baudRate:9600});if(n!==turn){port.close().catch(()=>{});return}
-    const r=port.readable.getReader(),got=reader();linked=true;tries=0;note("yhdistetty spp");if(port.setSignals)port.setSignals({dataTerminalReady:true,requestToSend:true}).catch(()=>{});stop=()=>r.cancel().catch(()=>{});text("Mikrofonin painike on yhdistetty");
+    const r=port.readable.getReader(),got=reader();linked=true;tries=0;note("yhdistetty spp");if(port.setSignals)port.setSignals({dataTerminalReady:true,requestToSend:true}).catch(()=>{});stop=()=>r.cancel().catch(()=>{});text("Yhteys auki, paina PTT:tä kokeeksi");
     try{for(;;){const {value,done}=await r.read();if(done)break;if(n===turn)got(value)}}catch(_){}
     try{r.releaseLock()}catch(_){}await port.close().catch(()=>{});lost(n)}
   let port=null,dev=null;
   async function ble(d,n){const srv=await d.gatt.connect();if(n!==turn){srv.disconnect();return}
     const c=await(await srv.getPrimaryService(0xffe0)).getCharacteristic(0xffe1),got=reader();
     const on=()=>{if(n===turn)got(new Uint8Array(c.value.buffer,c.value.byteOffset,c.value.byteLength))},gone=()=>{c.removeEventListener("characteristicvaluechanged",on);d.removeEventListener("gattserverdisconnected",gone);lost(n)};
-    c.addEventListener("characteristicvaluechanged",on);d.addEventListener("gattserverdisconnected",gone);await c.startNotifications();if(n!==turn){srv.disconnect();return}stop=()=>srv.disconnect();linked=true;tries=0;note("yhdistetty ble "+d.name);text("Mikrofonin painike on yhdistetty")}
+    c.addEventListener("characteristicvaluechanged",on);d.addEventListener("gattserverdisconnected",gone);await c.startNotifications();if(n!==turn){srv.disconnect();return}stop=()=>srv.disconnect();linked=true;tries=0;note("yhdistetty ble "+d.name);text("Yhteys auki, paina PTT:tä kokeeksi")}
   async function again(){const n=turn;try{if(kind==="spp"&&port)await serial(port,n);else if(kind==="ble"&&dev)await ble(dev,n)}catch(e){lost(n,e)}}
   function off(){turn++;clearTimeout(retryT);up();if(stop)stop();stop=null;kind=null;linked=false;delete P.bt;keep();text("")}
   let pick=async k=>{if(kind){const same=kind===k&&linked;off();if(same)return}   // painike on jo käytössä: pois; muuten valitaan mikrofoni uudelleen
@@ -55,7 +55,7 @@ else{
   let appRead=null;
   if(window.LbkApp){btn.ble.hidden=true;pick=async()=>{if(kind&&linked){off();LbkApp.btOff();return}LbkApp.btPick()};
     window.appBt=s=>{if(s==="wait"){if(P.mic&&!/bluetooth/i.test(P.mic))delete P.mic;clearTimeout(retryT);up();turn++;kind="spp";linked=false;P.bt="app";keep();unknown=0;appRead=reader();text("Yhdistetään mikrofonin painikkeeseen")}
-      else if(kind&&s==="linked"){linked=true;appRead=reader();note("yhdistetty sovellus");text("Mikrofonin painike on yhdistetty")}
+      else if(kind&&s==="linked"){linked=true;appRead=reader();note("yhdistetty sovellus");text("Yhteys auki, paina PTT:tä kokeeksi")}
       else if(kind){up();if(linked){brokeAt=performance.now();note("katkesi")}linked=false;text("Mikrofonin painike katosi, yritetään uudelleen")}};
     // muut reitit (kuulokekomento, mediapainike): kirjataan lokiin, ja tuttu +PTT-teksti toimii niidenkin kautta
     let seen=0;const hunt=$("btHunt");hunt.hidden=!LbkApp.btHunt;hunt.onclick=()=>{if(!tx)LbkApp.btHunt()};
