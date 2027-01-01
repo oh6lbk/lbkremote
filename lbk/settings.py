@@ -11,6 +11,7 @@ DEFAULTS = {
     'audio_card': 'usb-Burr-Brown_from_TI_USB_Audio_CODEC-00.analog-stereo',
     'audio_in': '',
     'audio_out': '',
+    'audio_fix': '',
     'other_service': '',
     'other_ports': '',
     'usb_restart_file': '',

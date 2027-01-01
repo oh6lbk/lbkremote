@@ -70,6 +70,18 @@ def _cool():
     winlevel.level(_pick('input')[0], 'input', 0.0)
 
 
+def _keep():
+    """Windows palauttaa tason joskus itsestään. Kun käyttäjä on kerran korjannut sen, se pidetään oikeana."""
+    try:
+        name = _pick('input')[0]
+        db = winlevel.level(name, 'input')
+        if S['audio_fix'] and db and db > 3:
+            winlevel.level(name, 'input', 0.0)
+            log.info('kuuntelutaso oli %s dB, korjattu', db)
+    except OSError as e:
+        log.info('äänitaso: %s', e)
+
+
 async def state():
     return await _do(_state)
 
@@ -117,10 +129,15 @@ class In:
                 loop.call_soon_threadsafe(me.q.put_nowait, b)
             except RuntimeError:            # ohjelma on sulkeutumassa
                 pass
+        await _do(_keep)
+        me.n = 0
         me.s = await _do(_open, sd.RawInputStream, 'input', samplerate=rate, blocksize=block, callback=got)
         return me
 
     async def read(self):
+        self.n += 1
+        if self.n % 250 == 0:           # 5 s välein
+            asyncio.get_running_loop().run_in_executor(POOL, _keep)
         return await self.q.get()
 
     async def close(self):

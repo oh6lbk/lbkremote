@@ -544,6 +544,7 @@ class Station:
         m = await audio.winaudio.state()
         if a == 'cool':
             await audio.winaudio.cool()
+            await asyncio.to_thread(save, 'audio_fix', '1')
         else:
             key, name = (v or {}).get('key'), (v or {}).get('name')
             if key not in ('audio_in', 'audio_out') or name and name not in m[key]['l']:
