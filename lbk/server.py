@@ -818,7 +818,10 @@ class Station:
         c.track.clean = c.clean
         sender = pc.addTrack(c.track)
         if c.save:
-            sender._RTCRtpSender__encoder = audio.LowOpus()
+            try:
+                sender._RTCRtpSender__encoder = audio.LowOpus()
+            except Exception:                           # kirjasto muuttunut: ääni kulkee silti, vain tiivistämättä
+                log.exception('säästötilan ääni')
         self.capture.tracks.add(c.track)
 
         @pc.on('track')

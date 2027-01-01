@@ -416,8 +416,20 @@ class LowOpus(OpusEncoder):
         if hasattr(self, 'cdata'):
             self.whole = self.cdata
             self.cdata = self.whole[0:60]
-        else:                               # uudempi aiortc (esim. Ubuntu 26.04)
-            self.codec.bit_rate = 24000
+        else:                               # uudempi aiortc (Ubuntu 26.04, Windows)
+            self._low()
+
+    def _low(self):
+        if self.codec is None:              # uusin aiortc loisi pakkaajan vasta ensimmäisellä äänellä, täydellä nopeudella
+            self.application = 'voip'
+            self.codec = c = av.CodecContext.create('libopus', 'w')
+            c.format, c.layout, c.sample_rate = 's16', 'stereo', RATE
+            c.options, c.time_base = {'application': 'voip'}, fractions.Fraction(1, RATE)
+        self.codec.bit_rate = 24000
+
+    def reset(self):
+        super().reset()
+        self._low()
 
 
 def to_mono(frame):
