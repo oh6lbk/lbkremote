@@ -1,18 +1,18 @@
 """Ajetaan palvelun pysähtyessä, myös kaatumisen jälkeen: radio vastaanotolle ja vapaaksi toiselle ohjelmalle."""
-import os
 import subprocess
 
-from . import civ, radio
+from . import civ, port
 from .settings import S
 
 OTHER = S['other_service']
 
 if not OTHER or subprocess.run(['systemctl', 'is-active', '-q', OTHER]).returncode:
     try:
-        fd = radio.open_serial(radio.find_port() or '/dev/ei-radiota')
+        fd = port.open_serial(port.find_port())
         for _ in range(3):
-            os.write(fd, civ.TX_OFF + civ.CW_STOP)
-        os.close(fd)
+            port.write(fd, civ.TX_OFF + civ.CW_STOP)
+        port.drain(fd)
+        port.close(fd)
     except OSError as e:
         print('radio:', e)
     if OTHER:

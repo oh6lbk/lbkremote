@@ -245,7 +245,7 @@ class Tape:
                 for x in small.resample(None):
                     out.mux(s.encode(x))
                 out.mux(s.encode(None))
-            with open(self.path, 'rb') as f:
+            with open(self.path, 'r+b') as f:       # Windows vaatii kirjoitusluvan
                 os.fsync(f.fileno())
         except Exception:
             log.exception('nauhoitus')

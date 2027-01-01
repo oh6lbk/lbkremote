@@ -1024,6 +1024,8 @@ def main():
     logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')
     for name in ('aiohttp.access', 'aioice'):
         logging.getLogger(name).setLevel(logging.WARNING)
+    if os.name == 'nt':
+        audio.winaudio.fast_clock()
     station = Station(home=pathlib.Path(a.config).parent)
     station.updates.on = S['update_check'].lower() not in ('no', 'ei', '0', 'off', 'false')
     serve(station, Pin(a.config), a.port)

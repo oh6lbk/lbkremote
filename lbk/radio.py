@@ -4,17 +4,12 @@ Lähetys on päällä vain niin kauan kuin käyttäjän laite vahvistaa sen (hol
 kuin sarjaportti, joten ne toimivat, vaikka muu ohjelma jumittuisi.
 """
 import collections
-import fcntl
-import glob
 import logging
 import os
-import select
-import struct
-import termios
 import threading
 import time
 
-from . import civ
+from . import civ, port
 from .settings import S
 
 log = logging.getLogger('radio')
@@ -27,34 +22,9 @@ ANSWER_S = 0.12     # radion vastausta odotetaan enintään näin kauan ennen se
 CW_LEAD_S = 0.2     # radio vaihtuu ensin lähetykselle; muuten ensimmäinen piste venyy pitkäksi
 CW_HANG_S = 0.2     # lähetys jatkuu näin kauan viimeisen CW-merkin jälkeen, ellei avainta paineta
 SILENT_S = 8        # radio on tämän verran hiljaa: portti avataan uudelleen
-SPEEDS = (termios.B19200, termios.B9600, termios.B57600, termios.B38400, termios.B4800)
 SCOPE_S = 3         # spektrikuvaa ei tule: se pyydetään uudelleen (radio unohtaa pyynnön sammuessaan)
 LATE_S = 0.6        # käyttäjän juuri muuttamaa arvoa ei korvata vanhalla vastauksella
 USB_ASK = os.path.expanduser(S['usb_restart_file'])   # valinnainen: erillinen valvoja käynnistää radion USB:n tästä
-
-
-def find_port():
-    if S['serial_port']:
-        return S['serial_port'] if os.path.exists(S['serial_port']) else None
-    hits = sorted(glob.glob('/dev/serial/by-id/*IC-7300*'))
-    return os.path.realpath(hits[0]) if hits else None
-
-
-def open_serial(path):
-    fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-    try:
-        # RTS ja DTR heti alas: joillakin asetuksilla ne avaisivat lähetyksen
-        fcntl.ioctl(fd, termios.TIOCMBIC, struct.pack('I', termios.TIOCM_RTS | termios.TIOCM_DTR))
-        a = termios.tcgetattr(fd)
-        a[0] = a[1] = a[3] = 0
-        a[2] = termios.CS8 | termios.CLOCAL | termios.CREAD
-        a[4] = a[5] = termios.B115200
-        termios.tcsetattr(fd, termios.TCSANOW, a)
-        termios.tcflush(fd, termios.TCIOFLUSH)
-    except BaseException:
-        os.close(fd)
-        raise
-    return fd
 
 
 class Keyer:
@@ -123,7 +93,7 @@ class Radio(threading.Thread):
     def __init__(self, on_state, on_scope, on_event, opener=None):
         super().__init__(daemon=True, name='radio')
         self.on_state, self.on_scope, self.on_event = on_state, on_scope, on_event
-        self.opener = opener or (lambda: open_serial(find_port() or '/dev/ei-radiota'))
+        self.opener = opener or (lambda: port.open_serial(port.find_port()))
         self.lock = threading.Lock()
         self.queue = collections.deque()
         self.keyer = Keyer()
@@ -253,17 +223,12 @@ class Radio(threading.Thread):
             self.on_event(why)
 
     def _write(self, data):
-        end = time.monotonic() + 0.5
-        while data:
-            left = end - time.monotonic()
-            if left <= 0 or not select.select([], [self.fd], [], left)[1]:
-                raise OSError('sarjaportti ei ota komentoja vastaan')
-            data = data[os.write(self.fd, data):]
+        port.write(self.fd, data)
 
     def _close(self):
         if self.fd is not None:
             try:
-                os.close(self.fd)
+                port.close(self.fd)
             except OSError:
                 pass
         self.fd = None
@@ -296,7 +261,7 @@ class Radio(threading.Thread):
             if heard:
                 silent_since, asks = heard, 0
             quiet = time.monotonic() - silent_since
-            if USB_ASK and self.run_flag and not self.off and quiet > 10 * 2 ** asks and asks < 3 and find_port():
+            if USB_ASK and self.run_flag and not self.off and quiet > 10 * 2 ** asks and asks < 3 and port.find_port():
                 asks += 1
                 log.warning('radio ei vastaa: pyydetään USB:n uudelleenkäynnistys')
                 try:
@@ -310,17 +275,16 @@ class Radio(threading.Thread):
     def _slower(self):
         """Vastaako radio jollakin muulla nopeudella? Kysyy vain taajuutta, joten mikään ei muutu radiossa."""
         try:
-            a = termios.tcgetattr(self.fd)
-            for speed in SPEEDS:
-                a[4] = a[5] = speed
-                termios.tcsetattr(self.fd, termios.TCSAFLUSH, a)
+            for speed in port.OTHER_SPEEDS:
+                port.set_speed(self.fd, speed)
                 split = civ.Splitter()
                 self._write(civ.frame(0x03))
                 end = time.monotonic() + 0.4
                 while self.run_flag and time.monotonic() < end:
-                    if select.select([self.fd], [], [], 0.05)[0] and split.feed(os.read(self.fd, 4096)):
+                    data = port.read(self.fd, 0.05)
+                    if data and split.feed(data):
                         return True
-        except (OSError, termios.error) as e:
+        except OSError as e:
             log.info('nopeuden haku: %s', e)
         return False
 
@@ -372,10 +336,8 @@ class Radio(threading.Thread):
                 if cmd:
                     self._write(cmd)
                     wait_until = now + ANSWER_S
-                if select.select([self.fd], [], [], 0.01)[0]:
-                    data = os.read(self.fd, 4096)
-                    if not data:
-                        raise OSError('radio irtosi')
+                data = port.read(self.fd, 0.01)
+                if data:
                     for msg in split.feed(data):
                         self.heard = time.monotonic()
                         pic = scope.feed(msg)
@@ -401,6 +363,6 @@ class Radio(threading.Thread):
             # Portti ei koskaan sulkeudu niin, että radio jäisi lähettämään
             try:
                 self._write(civ.TX_OFF + civ.CW_STOP)
-                termios.tcdrain(self.fd)
-            except (OSError, termios.error):
+                port.drain(self.fd)
+            except OSError:
                 pass

@@ -1,9 +1,9 @@
 """Ääni: radion USB-äänikortti <-> WebRTC. Kaikki 48 kHz, 16 bittiä."""
 import asyncio
 import collections
-import fcntl
 import fractions
 import logging
+import os
 import struct
 import time
 
@@ -14,6 +14,11 @@ from aiortc.codecs.opus import OpusEncoder
 
 from .clean import Clean
 from .settings import S
+
+if os.name == 'nt':
+    from . import winaudio
+else:
+    import fcntl
 
 log = logging.getLogger('aani')
 
@@ -216,11 +221,55 @@ class RadioTrack(MediaStreamTrack):
         return f
 
 
+class PipeIn:
+    """Radion ääni toisesta ohjelmasta (pw-record)."""
+
+    def __init__(self, p):
+        self.p = p
+
+    async def read(self):
+        return await self.p.stdout.readexactly(BLOCK * 2)
+
+    async def close(self):
+        await end(self.p)
+
+
+class PipeOut:
+    """Lähetysääni toiselle ohjelmalle (pw-play)."""
+
+    def __init__(self, p):
+        self.p = p
+        try:
+            fcntl.fcntl(p.stdin.transport.get_extra_info('pipe'), fcntl.F_SETPIPE_SZ, 8192)   # lyhyt putki, jotta viive ei kasva
+        except OSError:
+            pass
+
+    def write(self, data):
+        t = self.p.stdin.transport
+        if self.p.returncode is None and not t.is_closing() and t.get_write_buffer_size() <= BLOCK * 2 * 4:
+            self.p.stdin.write(data)                      # jono täynnä: pudotetaan, ei viivytetä
+
+    async def close(self):
+        await end(self.p)
+
+
+async def open_in(cmd):
+    if os.name == 'nt':
+        return await winaudio.In.open(RATE, BLOCK)
+    return PipeIn(await asyncio.create_subprocess_exec(*cmd or record_cmd(), stdout=asyncio.subprocess.PIPE))
+
+
+async def open_out(cmd):
+    if os.name == 'nt':
+        return await winaudio.Out.open(RATE, BLOCK)
+    return PipeOut(await asyncio.create_subprocess_exec(*cmd or play_cmd(), stdin=asyncio.subprocess.PIPE))
+
+
 class Capture:
     """Lukee radion ääntä ja jakaa sen kuuntelijoille; käynnistyy itse uudelleen, jos kortti katoaa."""
 
     def __init__(self, cmd=None):
-        self.cmd = cmd or record_cmd()
+        self.cmd = cmd
         self.tracks, self.task, self.level = set(), None, 0
         self.cleaner = None
         self.on_level = lambda level: None
@@ -242,10 +291,15 @@ class Capture:
 
     async def _run(self):
         while True:
-            p = await asyncio.create_subprocess_exec(*self.cmd, stdout=asyncio.subprocess.PIPE)
+            try:
+                p = await open_in(self.cmd)
+            except OSError as e:
+                log.warning('%s', e)
+                await asyncio.sleep(3)
+                continue
             try:
                 while True:
-                    data = await asyncio.wait_for(p.stdout.readexactly(BLOCK * 2), 2)
+                    data = await asyncio.wait_for(p.read(), 2)
                     pcm = np.frombuffer(data, np.int16)
                     self.level = int(np.max(np.abs(pcm.astype(np.int32))))
                     self.on_level(self.level)
@@ -265,7 +319,7 @@ class Capture:
                 log.warning('äänen luku loppui, avataan uudelleen')
                 self.level = 0
             finally:
-                await end(p)
+                await p.close()
             await asyncio.sleep(0.5)
 
 
@@ -279,7 +333,7 @@ class Playback:
     """Lähetysääni radioon. Toisto on käynnissä vain lähetyksen ajan."""
 
     def __init__(self, cmd=None):
-        self.cmd = cmd or play_cmd()
+        self.cmd = cmd
         self.p, self.t0, self.level, self.limit = None, 0.0, 0, Limiter()
         self.hush, self.wind = Hush(), Wind()
         self.wind._tables(BLOCK)
@@ -289,12 +343,7 @@ class Playback:
     async def start(self):
         await self.stop()
         self.limit = Limiter()
-        p = await asyncio.create_subprocess_exec(*self.cmd, stdin=asyncio.subprocess.PIPE)
-        pipe = p.stdin.transport.get_extra_info('pipe')
-        try:
-            fcntl.fcntl(pipe, fcntl.F_SETPIPE_SZ, 8192)   # lyhyt putki, jotta viive ei kasva
-        except OSError:
-            pass
+        p = await open_out(self.cmd)
         self.p, self.t0 = p, time.monotonic()
         self._write(np.zeros(BLOCK * 3, np.int16))
         self.q.clear()
@@ -323,12 +372,8 @@ class Playback:
             await asyncio.sleep(max(0, due - time.monotonic()))
 
     def _write(self, pcm):
-        p = self.p
-        if not p or p.returncode is not None or p.stdin.transport.is_closing():
-            return
-        if p.stdin.transport.get_write_buffer_size() > BLOCK * 2 * 4:
-            return                                        # jono täynnä: pudotetaan, ei viivytetä
-        p.stdin.write(pcm.tobytes())
+        if self.p:
+            self.p.write(pcm.tobytes())
 
     def mic(self, pcm):
         """Puhe selaimesta (int16 mono 48 kHz)."""
@@ -356,7 +401,7 @@ class Playback:
         if t:
             t.cancel()
         if p:
-            await end(p)
+            await p.close()
 
 
 class LowOpus(OpusEncoder):
