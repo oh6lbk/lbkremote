@@ -1,6 +1,7 @@
 #!/bin/sh
 # LBKREMOTE: koko asennus yhdellä komennolla / the whole installation with one command
 #   curl -fsSL https://raw.githubusercontent.com/oh6lbk/lbkremote/main/asennus/aloita.sh | sh
+# Oma verkko Tailscalen sijasta, esim. ZeroTier / your own network instead of Tailscale:  … | sh -s -- 10.147.17.20
 # Asentaa puuttuvat ohjelmat, Tailscalen ja LBKREMOTEn. Saman voi ajaa uudelleen: se päivittää. / Safe to run again: it updates.
 set -e
 
@@ -23,8 +24,14 @@ main() {
   dpkg -s git curl qrencode >/dev/null 2>&1 || { sudo apt-get update; sudo apt-get install -y git curl qrencode; }
 
   step "2/3 Tailscale"
-  command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
-  if ! tailscale status >/dev/null 2>&1; then
+  own=$1
+  [ -n "$own" ] || own=$(sed -n 's/^listen[[:space:]]*=[[:space:]]*//p' "$HOME/.config/lbkremote/asetukset.ini" 2>/dev/null || true)
+  if [ -n "$own" ]; then
+    echo "Ei tarvita: käytössä on oma verkko / not needed: your own network $own"
+  else
+    command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
+  fi
+  if [ -z "$own" ] && ! tailscale status >/dev/null 2>&1; then
     echo "Lue ruutu puhelimen kameralla tai avaa linkki, ja kirjaudu. / Scan the code or open the link, and log in."
     sudo tailscale up --qr
   fi
@@ -32,7 +39,7 @@ main() {
   step "3/3 LBKREMOTE"
   d="$HOME/lbkremote-lataus"
   if [ -d "$d/.git" ]; then git -C "$d" pull --ff-only; else git clone --depth 1 https://github.com/oh6lbk/lbkremote.git "$d"; fi
-  sh "$d/asennus/asenna.sh"
+  sh "$d/asennus/asenna.sh" $own
 }
 
-main </dev/null      # vasta tässä: katkennut lataus ei aja puolikasta ohjelmaa
+main "${1:-}" </dev/null      # vasta tässä: katkennut lataus ei aja puolikasta ohjelmaa

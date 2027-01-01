@@ -138,6 +138,22 @@ Ohita kohdat A ja B, avaa tietokoneen *Pääte* ja jatka kohdasta C. Ota lisäks
 - Sivulta ei voi sammuttaa tietokonetta eikä käynnistää sitä uudelleen.
 - Jos radiota ei löydy, näppäinlukuohjelma `brltty` voi varata portin: `sudo apt remove brltty`. Älä poista sitä, jos käytät pistenäyttöä.
 
+### Oma verkko Tailscalen sijasta (ZeroTier)
+
+> Osaavalle käyttäjälle. **Kokeiltu vain testiohjelmalla, ei oikeassa ZeroTier-verkossa.** Kerro tuloksesta kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues).
+
+Jos laitteesi ovat jo ZeroTierissä, WireGuardissa tai muussa suojatussa verkossa, Tailscalea ei tarvita. Liitä Raspberry ensin verkkoosi ja aja kohdan C komennon sijasta tämä. Vaihda loppuun **Raspberryn oma osoite siinä verkossa**:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/oh6lbk/lbkremote/main/asennus/aloita.sh | sh -s -- 10.147.17.20
+```
+
+- Avaa sitten `https://10.147.17.20:8443` omalla osoitteellasi. Mikrofoni vaatii https-yhteyden, joten ohjelma tekee varmenteen itse, ja **selain varoittaa siitä**. Hyväksy varoitus vain omassa verkossasi.
+- Varoitus häviää, kun asennat laitteeseesi varmenteen `~/.config/lbkremote/oma-….crt` tai annat oman varmenteen asetuksissa `cert` ja `cert_key`.
+- **Android-sovellus ja luultavasti myös iPhone** eivät hyväksy itse tehtyä varmennetta. Niihin tarvitaan oma verkkonimi ja yleisesti luotettu varmenne (esim. Let's Encrypt). Androidin Chromella pääsee alkuun.
+- Valitse PIN heti: verkon ensimmäinen avaaja valitsee sen. Kaikki samassa verkossa olevat näkevät kirjautumissivun.
+- Julkinen osoite ei kelpaa. Osoitteen voi vaihtaa tai poistaa tiedostossa `~/.config/lbkremote/asetukset.ini` (`listen`), ja muutos tulee voimaan komennolla `sudo systemctl restart lbkremote`.
+
 ## Radion asetukset
 
 Ohjelma tarkistaa nämä, kun otat radion käyttöön (tai *Säädöt* → *Radio* → *Tarkista radion asetukset*), ja korjaa ne, kun painat *Korjaa radion asetukset*.

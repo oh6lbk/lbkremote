@@ -3,6 +3,8 @@ import asyncio
 import json
 import os
 import pathlib
+import socket
+import ssl
 import sys
 import tempfile
 import termios
@@ -15,7 +17,7 @@ from aiohttp import ClientSession, WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from lbk import VERSION, audio, civ, clean, decode, extras, radio, server, settings, scan
+from lbk import VERSION, audio, civ, clean, decode, extras, ownnet, radio, server, settings, scan
 from tests import sim
 
 
@@ -520,7 +522,7 @@ class Extras(Page):
         await asyncio.sleep(1); self.assertTrue(self.f.tx); await do('type', 'KX', n=4); await do('type', 'K', n=4)          # jatkoa kesken lähetyksen ja yksi pois
         self.assertTrue(await self.until(lambda: self.f.text.startswith('TU ^AAK'), 4), self.f.text)
         self.assertTrue(await self.until(lambda: not self.f.tx and not self.st.msg_task, 5)); self.assertEqual(acks().replace('X', ''), 'TU ÄK'); self.f.text = ''
-        ends = lambda: [x['done'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'msg' and x['n'] is None]; self.assertEqual(ends(), [True])
+        ends = lambda: [x['done'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'msg' and x['n'] is None]; await self.until(lambda: ends(), 2); self.assertEqual(ends(), [True])
         c = next(iter(self.st.clients.values())); await do('type', 'CQ ' * 20, n=0, go=True); self.assertTrue(await self.until(lambda: c.typed_n > 3 and self.f.tx))
         k = c.typed_n; await do('type', ('CQ ' * 20)[k - 2:20], n=k - 2); await asyncio.sleep(.15); self.assertEqual('CQ ' * 6 + 'CQ', (acks()[5 + ('X' in acks()):] + c.typed)[:20])      # myöhässä ollut sivu ei kahdenna merkkejä
         await do('msgstop'); self.assertTrue(await self.until(lambda: not self.f.tx, .6)); await asyncio.sleep(.6); self.assertEqual(ends(), [True, False]); self.assertFalse(self.f.tx); self.assertIsNone(self.st.msg_task)
@@ -732,6 +734,40 @@ class Closing(unittest.IsolatedAsyncioTestCase):
             p.terminate(); await asyncio.sleep(.05)
             if p.returncode is None: p.terminate()
             await asyncio.wait_for(p.wait(), 8)
+
+
+class OwnNet(Page):
+    def test_only_private_addresses(self):
+        for a in ('10.147.17.20', '192.168.191.5', '172.22.0.9', '100.64.1.2', 'fd80:56c2:e21c::1'): self.assertEqual(ownnet.address(' %s ' % a), a)
+        for a in ('', '0.0.0.0', '::', '127.0.0.1', '::1', '8.8.8.8', '2a00:1450::1', '224.0.0.1', '169.254.1.1', 'kissa', '10.0.0.0/8'): self.assertIsNone(ownnet.address(a), a)
+        self.assertEqual((ownnet.url('10.1.1.1', 8443), ownnet.url('fd80::1', 8443)), ('https://10.1.1.1:8443', 'https://[fd80::1]:8443'))
+
+    async def test_page_over_own_network(self):
+        home, target = pathlib.Path(tempfile.mkdtemp()), int(self.url.rsplit(':', 1)[1])
+        with socket.socket() as x: x.bind(('127.0.0.1', 0)); port = x.getsockname()[1]
+        S = {'listen': '10.147.17.20', 'listen_port': str(port), 'cert': '', 'cert_key': ''}
+        t = asyncio.create_task(ownnet.run(S, home, target, .1)); await asyncio.sleep(1); self.assertFalse(t.done())      # verkko ei ole ylhäällä: yritetään yhä
+        t.cancel()
+        self.assertIsNone(await asyncio.wait_for(ownnet.run({**S, 'listen': '8.8.8.8'}, home, target), 1)); self.assertIsNone(await asyncio.wait_for(ownnet.run({**S, 'listen': ''}, home, target), 1))
+        with mock.patch.object(ownnet, 'address', lambda a: '127.0.0.1'):
+            t = asyncio.create_task(ownnet.run(S, home, target, .1)); u = 'https://127.0.0.1:%d' % port
+            async def up():
+                try:
+                    async with self.s.get(u + '/me', ssl=False) as r: return await r.json()
+                except OSError: return None
+            for _ in range(60):
+                if (got := await up()): break
+                await asyncio.sleep(.1)
+            self.assertEqual(got, {'set': True, 'in': True}); key = home / 'oma-127.0.0.1.key'; self.assertEqual(oct(os.stat(key).st_mode & 0o777), '0o600')
+            ctx = ssl.create_default_context(cafile=str(home / 'oma-127.0.0.1.crt'))         # varmenne kelpaa, kun se on hyväksytty
+            async with ClientSession() as new:
+                async with new.post(u + '/login', json={'pin': '123456'}, headers={'Origin': u}, ssl=ctx) as r: self.assertEqual(r.status, 200); self.assertIn('Secure', r.headers['Set-Cookie'])
+                async with new.post(u + '/login', json={'pin': '123456'}, headers={'Origin': 'https://paha.example'}, ssl=ctx) as r: self.assertEqual(r.status, 403)
+            ws = await self.s.ws_connect(u + '/ws', ssl=ctx, headers={'Origin': u}); self.assertEqual(json.loads((await ws.receive()).data)['k'], 'hi')
+            await ws.send_json({'a': 'take'}); await self.until(lambda: self.st.radio and self.st.radio.state['link']); await ws.send_json({'a': 'ptt', 'v': True}); await ws.close()
+            self.assertTrue(await self.until(lambda: not self.st.clients)); self.assertFalse(self.f.tx)
+            t.cancel(); await asyncio.gather(t, return_exceptions=True)
+            with self.assertRaises(OSError): await asyncio.open_connection('127.0.0.1', port)
 
 
 if __name__ == '__main__': unittest.main()

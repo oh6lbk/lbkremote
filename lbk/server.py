@@ -18,7 +18,7 @@ from aiohttp import WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from . import audio, civ, decode, extras, scan
+from . import audio, civ, decode, extras, ownnet, scan
 from .radio import Radio
 from .settings import S, save
 
@@ -821,7 +821,12 @@ class Station:
 def serve(station, pin, port):
     """Sulkeutuu aina: radio pysäytetään, vaikka siisti sulkeminen keskeytyisi."""
     try:
-        web.run_app(make_app(station, pin), host='127.0.0.1', port=port, print=None)
+        app = make_app(station, pin)
+
+        async def own(app):
+            station.tasks.append(asyncio.create_task(ownnet.run(S, pin.path.parent, port)))
+        app.on_startup.append(own)
+        web.run_app(app, host='127.0.0.1', port=port, print=None)
     except Exception:
         log.exception("palvelin")
     finally:
@@ -864,7 +869,7 @@ def make_app(station, pin):
             return web.json_response({'ok': False, 'locked': ok == 'lukossa'}, status=403)
         res = web.json_response({'ok': True})
         res.set_cookie('lbk', pin.new_session(), max_age=SESSION_S, httponly=True, samesite='Strict',
-                       secure=req.headers.get('X-Forwarded-Proto') == 'https')
+                       secure=req.headers.get('X-Forwarded-Proto') == 'https' or req.headers.get('Origin', '').startswith('https://'))
         return res
 
     async def logout(req):

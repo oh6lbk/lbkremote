@@ -143,6 +143,22 @@ Skip A and B, open a terminal on the computer and continue from C. Also note:
 - The page cannot shut down or restart the computer.
 - If the radio is not found, the braille program `brltty` may hold the port: `sudo apt remove brltty`. Keep it if you use a braille display.
 
+### Your own network instead of Tailscale (ZeroTier)
+
+> For experienced users. **Tried only with a test program, not in a real ZeroTier network.** Tell how it went in [Issues](https://github.com/oh6lbk/lbkremote/issues).
+
+If your devices are already in ZeroTier, WireGuard or another private network, Tailscale is not needed. Join the Raspberry Pi to your network first and run this instead of the command in C. Put **the address of the Raspberry Pi in that network** at the end:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/oh6lbk/lbkremote/main/asennus/aloita.sh | sh -s -- 10.147.17.20
+```
+
+- Then open `https://10.147.17.20:8443` with your own address. The microphone needs https, so the program makes a certificate itself and **the browser warns about it**. Accept the warning only in your own network.
+- The warning goes away when you install the certificate `~/.config/lbkremote/oma-….crt` on your device, or set your own with `cert` and `cert_key` in the settings file.
+- **The Android app, and probably the iPhone too,** do not accept a self-made certificate. They need a name of your own and a publicly trusted certificate (e.g. Let's Encrypt). Chrome on Android gets you started.
+- Choose the PIN at once: the first one to open the page chooses it. Everybody in the same network sees the login page.
+- A public address is refused. Change or remove the address in `~/.config/lbkremote/asetukset.ini` (`listen`), then run `sudo systemctl restart lbkremote`.
+
 ## Radio settings
 
 The program checks these when you take the radio (or *Set* → *Radio* → *Check the radio settings*) and corrects them when you press *Correct the radio settings*.

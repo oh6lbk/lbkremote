@@ -14,6 +14,10 @@ DEFAULTS = {
     'usb_restart_file': '',
     'update_check': 'yes',
     'fm_level': '50',
+    'listen': '',
+    'listen_port': '8443',
+    'cert': '',
+    'cert_key': '',
 }
 
 
