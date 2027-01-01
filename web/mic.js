@@ -28,6 +28,12 @@ $("voiceBtn").onclick=async()=>{const n=micName();if(tx||micBusy||!n)return;P.mv
 $("micBtn").onclick=async()=>{if(tx||micBusy)return;if(!listening||!mic){toast(T("Paina ensin Kuuntele"));return}
   const l=await micList();if(l.length<2){toast(T("Vain yksi mikrofoni on käytettävissä"));return}
   P.mic=l[(l.findIndex(d=>d.label===micName())+1)%l.length].label;keep();await swapMic()};
+// Bluetooth otettiin pois käytöstä: laitteen oma mikrofoni käyttöön, jolloin puhelin siirtää kuunteluäänenkin takaisin.
+// Jos lähetys on vielä päällä, checkMic vaihtaa sen jälkeen.
+async function homeMic(){const own=(await micList()).filter(d=>!/bluetooth/i.test(d.label)),d=own.find(d=>/speaker/i.test(d.label))||own[0];
+  if(!d){if(/bluetooth/i.test(P.mic||"")){delete P.mic;keep()}return}
+  if(!/bluetooth/i.test(micName()+(P.mic||"")))return;
+  P.mic=d.label;keep();micTry=0;await swapMic()}
 // Bluetooth-mikrofoni voi yhdistyä tai kadota kesken kuuntelun. Puhelimen Chrome ei aina kerro siitä, joten
 // tilanne katsotaan myös muutaman sekunnin välein; epäonnistunutta vaihtoa ei toisteta heti.
 async function checkMic(){if(!listening||tx||micBusy||!mic)return;

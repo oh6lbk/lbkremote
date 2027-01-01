@@ -44,7 +44,7 @@ else{
     c.addEventListener("characteristicvaluechanged",on);d.addEventListener("gattserverdisconnected",gone);await c.startNotifications();if(n!==turn){srv.disconnect();return}stop=()=>srv.disconnect();linked=true;tries=0;note("yhdistetty ble "+d.name);text("Yhteys auki, paina PTT:tä kokeeksi")}
   async function again(){const n=turn;try{if(kind==="spp"&&port)await serial(port,n);else if(kind==="ble"&&dev)await ble(dev,n)}catch(e){lost(n,e)}}
   function off(){turn++;clearTimeout(retryT);up();if(stop)stop();stop=null;kind=null;linked=false;delete P.bt;keep();text("")}
-  let pick=async k=>{if(kind){const same=kind===k&&linked;off();if(same)return}   // painike on jo käytössä: pois; muuten valitaan mikrofoni uudelleen
+  let pick=async k=>{if(kind){const same=kind===k&&linked;off();if(same){homeMic().catch(()=>{});return}}   // painike on jo käytössä: pois; muuten valitaan mikrofoni uudelleen
     const api=k==="spp"?navigator.serial:navigator.bluetooth;if(!api){toast(T("Tämä selain ei tue painiketta. Päivitä Chrome."));return}
     try{if(k==="spp")port=await api.requestPort({filters:[{bluetoothServiceClassId:SPP}]});
       else dev=await api.requestDevice({filters:["B0","PTT","Inrico"].map(namePrefix=>({namePrefix})),optionalServices:[0xffe0]})}
@@ -53,7 +53,7 @@ else{
     turn++;kind=k;P.bt=k;keep();unknown=0;tries=0;text("Yhdistetään mikrofonin painikkeeseen");again()};
   // LBKREMOTE-sovelluksessa yhteyden hoitaa sovellus, ja sivu saa siltä tilan ja tavut
   let appRead=null;
-  if(window.LbkApp){btn.ble.hidden=true;pick=async()=>{if(kind&&linked){off();LbkApp.btOff();return}LbkApp.btPick()};
+  if(window.LbkApp){btn.ble.hidden=true;pick=async()=>{if(kind&&linked){off();LbkApp.btOff();homeMic().catch(()=>{});return}LbkApp.btPick()};
     window.appBt=s=>{if(s==="wait"){if(P.mic&&!/bluetooth/i.test(P.mic))delete P.mic;clearTimeout(retryT);up();turn++;kind="spp";linked=false;P.bt="app";keep();unknown=0;appRead=reader();text("Yhdistetään mikrofonin painikkeeseen")}
       else if(kind&&s==="linked"){linked=true;appRead=reader();note("yhdistetty sovellus");text("Yhteys auki, paina PTT:tä kokeeksi")}
       else if(kind){up();if(linked){brokeAt=performance.now();note("katkesi")}linked=false;text("Mikrofonin painike katosi, yritetään uudelleen")}};
