@@ -29,6 +29,7 @@ ja puhelin avaa siltä sivun. Puhelimeen tarvitaan vain Tailscale; Androidille o
 - CW-harjoittelu: avain ja sivuääni toimivat, mutta mitään ei lähetetä
 - Säästötila hitaaseen verkkoon; suomi ja englanti; kaksi ulkoasua
 - Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Mikrofoni* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin
+- PTT-lukitus: yksi napautus aloittaa lähetyksen ja toinen lopettaa sen (*Säädöt* → *Mikrofoni*)
 - Taustamelun ja tuulen vaimennus puheesta
 
 ## Vastuu

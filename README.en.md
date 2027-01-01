@@ -30,6 +30,7 @@ optional [Android app](#android-app).
 - CW practice: the key and sidetone work, but nothing is transmitted
 - Data saver for slow networks; Finnish and English; two looks
 - PTT button of a Bluetooth microphone: *Set* → *Microphone* → *Bluetooth PTT* (Android, recent Chrome). Tried with the Inrico B01; close Zello first
+- PTT lock: one tap starts transmitting and another stops it (*Set* → *Microphone*)
 - Background noise and wind reduction for speech
 
 The user interface is in English or Finnish: *Set → Program → Suomeksi / Säädöt → Ohjelma → In English*.

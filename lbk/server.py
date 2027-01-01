@@ -705,7 +705,8 @@ class Station:
 
     async def unkey(self, c, r):
         if r.keyer.owner == c.id:
-            await asyncio.sleep(0.25)         # viimeinen tavu ehtii matkalta ja varastosta radioon
+            # viimeinen tavu ehtii matkalta ja varastosta radioon; huonolla verkolla varasto on kasvanut
+            await asyncio.sleep(0.25 + 0.02 * max(0, self.playback.hold - 4))
         r.release(c.id)
         if not r.keyer.on:
             if self.playback.p:

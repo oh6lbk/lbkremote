@@ -83,19 +83,29 @@ function hangup(){unkey();recStop(false);listening=false;delete sessionStorage.l
 $("hear").onclick=()=>listening?hangup():listen();
 
 // ---------- lähetys ----------
-let holdT,micT;
-function key(){if(msgStop())return;recStop(false);tapeStop();if(tx||!own||!st.link||isCw())return;
+let holdT,micT,tailT=null,txAt=0;
+function key(){if(tailT){clearTimeout(tailT);tailT=null;return}   // painettiin heti uudelleen: sama lähetys jatkuu
+  if(msgStop())return;recStop(false);tapeStop();if(tx||!own||!st.link||isCw())return;
   if(!mic){toast(T("Paina ensin Kuuntele ja salli mikrofoni"));return}
   $("rx").muted=true;   // kaiutin hiljaa heti, mikrofoni auki vasta kun kaiuttimen loppuääni on vaiennut
-  if(!send("ptt",true))return;tx=true;clearTimeout(micT);micT=setTimeout(()=>{if(tx&&mic)mic.getAudioTracks()[0].enabled=true},350);holdT=setInterval(()=>send("hold"),200);showTx();if(navigator.vibrate)navigator.vibrate(25)}
-function unkey(quiet){if(!tx){return}tx=false;clearInterval(holdT);clearTimeout(micT);if(!quiet)send("ptt",false);
+  if(!send("ptt",true))return;tx=true;txAt=Date.now();clearTimeout(micT);micT=setTimeout(()=>{if(tx&&mic)mic.getAudioTracks()[0].enabled=true},350);holdT=setInterval(()=>{send("hold");if(P.lock)showTx()},200);showTx();if(navigator.vibrate)navigator.vibrate(25)}
+// painikkeen vapautus: Bluetooth-mikrofonin ääni tulee myöhässä, joten lähetys jatkuu sen verran. Kaikki muu lopettaa heti (unkey)
+const TAIL_BT=350;
+function release(){if(!tx||tailT)return;if(/bluetooth/i.test(micName()))tailT=setTimeout(unkey,TAIL_BT);else unkey()}
+function unkey(quiet){clearTimeout(tailT);tailT=null;if(!tx){return}tx=false;clearInterval(holdT);clearTimeout(micT);if(!quiet)send("ptt",false);
   if(mic)setTimeout(()=>{if(!tx&&mic)mic.getAudioTracks()[0].enabled=false},150);setTimeout(()=>{if(!tx)$("rx").muted=false},250);showTx()}
-function showTx(){const m=playing!==null;$("ptt").classList.toggle("on",tx||m);$("pttTxt").textContent=m?T("VIESTI"):tx?T("LÄHETÄT"):"PTT";$("pttSub").textContent=T(m?"napauta lopettaaksesi":tx?"vapauta lopettaaksesi":"pidä painettuna")}
-{const b=$("ptt");b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}key()};
-  for(const n of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(n,()=>unkey());b.oncontextmenu=e=>e.preventDefault();
+function showTx(){const m=playing!==null;$("ptt").classList.toggle("on",tx||m);$("pttTxt").textContent=m?T("VIESTI"):tx?T("LÄHETÄT"):"PTT";const s=Math.floor((Date.now()-txAt)/1000);
+  txt($("pttSub"),P.lock&&tx&&!m?T("napauta lopettaaksesi")+" · "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):T(m?"napauta lopettaaksesi":tx?"vapauta lopettaaksesi":P.lock?"napauta aloittaaksesi":"pidä painettuna"))}
+// PTT-lukitus: napautus aloittaa ja toinen lopettaa. Heti perään tullut toinen napautus on vahinko, eikä se lopeta
+function tap(){if(!tx)key();else if(Date.now()-txAt>400)release()}
+{const b=$("ptt");b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}P.lock?tap():key()};
+  for(const n of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(n,()=>{if(!P.lock)release()});b.oncontextmenu=e=>e.preventDefault();
   const typing=e=>e.target.closest&&e.target.closest("input,button");
-  addEventListener("keydown",e=>{if(e.code==="Space"&&!typing(e)){e.preventDefault();if(!e.repeat)key()}});addEventListener("keyup",e=>{if(e.code==="Space")unkey()});
+  addEventListener("keydown",e=>{if(e.code==="Space"&&!typing(e)){e.preventDefault();if(!e.repeat)P.lock?tap():key()}});addEventListener("keyup",e=>{if(e.code==="Space"&&!P.lock)release()});
+  $("lockBtn").onclick=()=>{if(tx)return;P.lock=!P.lock;keep();showLock();toast(T(P.lock?"PTT-lukitus: napautus aloittaa lähetyksen ja toinen lopettaa sen":"PTT lähettää vain, kun pidät sitä painettuna"))};
   addEventListener("blur",()=>unkey());document.addEventListener("visibilitychange",()=>{if(document.hidden)unkey()});addEventListener("pagehide",()=>unkey())}
+
+function showLock(){$("lockBtn").classList.toggle("on",!!P.lock);showTx()}
 
 // ---------- CW ----------
 const isCw=()=>st.mode==="CW"||st.mode==="CW-R";
