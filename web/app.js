@@ -171,7 +171,7 @@ function showRit(){$("ritBtn").classList.toggle("on",!!st.rit_on);$("ritBar").hi
 // kuuntelun säädöt: jokainen painallus vaihtaa seuraavaan
 const width=()=>{const w=st.width;return w===undefined||st.mode==="FM"?0:st.mode==="AM"?200+200*w:w<10?50+50*w:600+(w-10)*100};
 const FRONT=[["off","pois"],["amp1","P.AMP 1"],["amp2","P.AMP 2"],["att","ATT 20 dB"]],front=()=>st.att?3:st.amp||0;
-$("filBtn").onclick=()=>send("fil",(st.filter||1)%3+1);$("frontBtn").onclick=()=>send("front",FRONT[(front()+1)%4][0]);$("notchBtn").onclick=()=>send("notch",!st.notch);$("agcBtn").onclick=()=>send("agc",(st.agc||0)%3+1);
+$("zeroBtn").onclick=()=>{if(tx||st.tx)return;send("zero")};$("filBtn").onclick=()=>send("fil",(st.filter||1)%3+1);$("frontBtn").onclick=()=>send("front",FRONT[(front()+1)%4][0]);$("notchBtn").onclick=()=>send("notch",!st.notch);$("agcBtn").onclick=()=>send("agc",(st.agc||0)%3+1);
 const QUICK=[["filBtn",()=>["FIL"+(st.filter||"–")]],["frontBtn",()=>[["P.AMP","P.AMP1","P.AMP2","ATT"][front()],front()]],["nr",()=>["NR",st.nr]],["nb",()=>["NB",st.nb]],["notchBtn",()=>["NOTCH",st.notch]],["agcBtn",()=>["AGC-"+["–","F","M","S"][st.agc||0]]],["comp",()=>["COMP",st.comp]]].map(([id,f])=>{const b=document.createElement("button");b.className="chip";b.onclick=()=>$(id)?$(id).click():send(id,!st[id]);$("quick").append(b);return [b,id,f]});
 function showRx(){const set=(id,x,on)=>{txt($(id).lastChild,x);$(id).classList.toggle("on",!!on)},w=width();
   set("filBtn","FIL"+(st.filter||"–")+(w?" "+(w<1000?w:(w/1000).toLocaleString(P.en?"en":"fi")+"k"):""));set("frontBtn",T(FRONT[front()][1]),front());set("notchBtn",T(st.notch?"päällä":"pois"),st.notch);set("agcBtn",st.agc?T(["","nopea","keski","hidas"][st.agc]):"–");

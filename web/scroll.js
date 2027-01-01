@@ -2,7 +2,7 @@
 // Vierityspalkki, josta voi vetää sormella, ja liukusäätimet, jotka eivät liiku vahingossa
 {const bar=document.createElement("div"),knob=document.createElement("i");bar.id="sbar";bar.append(knob);bar.setAttribute("aria-hidden","true");$("app").append(bar);
   let p=null,id=null,y0,s0;
-  const place=()=>{p=document.querySelector(".panel.on");if(!p||!p.clientHeight){bar.hidden=true;return}
+  const place=()=>{p=[...document.querySelectorAll(".panel.on,#rigP.on")].find(e=>e.clientHeight);if(!p){bar.hidden=true;return}
     const over=p.scrollHeight-p.clientHeight;if(over>4)p.classList.add("scr");else if(over<=0&&p.classList.contains("scr")&&p.lastElementChild.getBoundingClientRect().bottom<p.getBoundingClientRect().bottom-50)p.classList.remove("scr");
     bar.hidden=over<=4;if(bar.hidden)return;const r=p.getBoundingClientRect(),h=Math.max(44,r.height*r.height/p.scrollHeight);
     bar.style.top=r.top+"px";bar.style.left=r.right-26+"px";bar.style.height=r.height+"px";knob.style.height=h+"px";knob.style.transform=`translateY(${(r.height-h)*p.scrollTop/over}px)`};

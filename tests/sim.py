@@ -20,7 +20,7 @@ class FakeRadio(threading.Thread):
         self.slave_name = os.ttyname(slave)
         self.keep = slave
         self.freq, self.mode, self.tx, self.swr, self.mute = 3699000, 0, False, 20, False
-        self.levels = {c: 128 for c in civ.LEVELS.values()}
+        self.levels = {c: 128 for c in (*civ.LEVELS.values(), 9)}
         self.switches = {c: 0 for c in civ.SWITCHES.values()}
         self.data, self.tuner, self.span, self.ignore_off = 0, 0, 100000, 0
         self.leads, self.tx_at = [], 0

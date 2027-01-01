@@ -191,6 +191,8 @@ class Station:
         self.cw_heard, self.capture.on_level = [], self._cw_level
         self.quiet_until, self.capture.quiet = 0.0, self._quiet
         self.tape_lock, self.tape_task, self.capture.on_tape = asyncio.Lock(), None, self._tape
+        self.cw_past, self.zero_task = collections.deque(maxlen=75), None      # CW-haku: viime äänet
+        self.cw_side, self.cw_sure = -1, False                                  # mihin suuntaan viritys siirtää säveltä, onko varmistettu
         self.reading, self.capture.on_pcm = decode.Listener(civ.MORSE, self._heard), self._read
 
     # --- radion otto ja palautus ---
@@ -317,11 +319,68 @@ class Station:
     def _read(self, pcm):
         """CW-lukija kuuntelee vain vastaanottoa ja vain, kun joku haluaa tekstin."""
         r = self.radio
-        if (r and r.state.get('mode') in ('CW', 'CW-R') and not r.state.get('tx') and not self._quiet()
-                and any(c.read for c in self.clients.values())):
+        on = r and r.state.get('mode') in ('CW', 'CW-R') and not r.state.get('tx') and not self._quiet()
+        if on:
+            self.cw_past.append(pcm)
+        else:
+            self.cw_past.clear()
+        if on and any(c.read for c in self.clients.values()):
+            self.reading.pitch = r.state.get('pitch') or 600
             self.reading.feed(pcm)
         else:
             self.reading.stop()
+
+    async def _tone(self, pitch, fresh=False, wait=3.0):
+        """Kuuluvan CW-aseman sävel; fresh: vain tästä hetkestä eteenpäin tulleesta äänestä."""
+        if fresh:
+            await asyncio.sleep(0.25)               # taajuuden vaihto ehtii kuulua
+            self.cw_past.clear()
+        end = time.monotonic() + wait
+        while True:
+            if len(self.cw_past) >= 50:
+                hz = await asyncio.to_thread(decode.tone, np.concatenate(self.cw_past), pitch)
+                if hz or time.monotonic() > end:
+                    return hz
+            elif time.monotonic() > end:
+                return None
+            await asyncio.sleep(0.15)
+
+    async def zero(self, c, r):
+        """Virittää kuuluvan CW-aseman kohdalleen, kuten radion AUTO TUNE."""
+        pitch, start, mode = r.state.get('pitch') or 600, r.state.get('freq'), r.state.get('mode')
+        hz, place = await self._tone(pitch), start
+        if not hz or not start:
+            return c.send({'k': 'err', 't': 'CW-asemaa ei kuulu'})
+        off = hz - pitch
+
+        def free():                                 # käyttäjä ei ole ehtinyt tehdä muuta
+            return r is self.radio and not r.keyer.on and (r.state.get('freq'), r.state.get('mode')) == (place, mode)
+
+        for side in (self.cw_side, -self.cw_side) if abs(off) > 12 else ():
+            if not free():
+                return
+            turn = side * (1 if mode == 'CW' else -1)
+            place = round((start + turn * off) / 10) * 10
+            r.send(civ.set_freq(place), freq=place)
+            hz = await self._tone(pitch, fresh=True)
+            if not free():
+                return
+            left = hz - pitch if hz else None
+            if left is not None and abs(left) < abs(off) / 2 + 8 or left is None and self.cw_sure:
+                self.cw_side, self.cw_sure = side, left is not None     # jos asema katosi, suunta varmistetaan ensi kerralla
+                if left is None:
+                    return c.send({'k': 'err', 't': 'Taajuus siirretty, asema ei enää kuulu'})
+                if left and abs(left) > 12:
+                    place = round((place + turn * left) / 10) * 10
+                    r.send(civ.set_freq(place), freq=place)
+                break
+            # sävel meni poispäin tai katosi: radiossa voi olla valittuna toinen CW-sivunauha
+        else:
+            if place != start:
+                place = start
+                r.send(civ.set_freq(start), freq=start)
+                return c.send({'k': 'err', 't': 'CW-asemaa ei kuulu'})
+        c.send({'k': 'err', 't': 'Asema on kohdallaan'})
 
     def _heard(self, text, wpm):
         for c in self.clients.values():
@@ -474,6 +533,9 @@ class Station:
         elif a == 'tone':
             if not self.tone_task or self.tone_task.done():
                 self.tone_task = asyncio.create_task(self.tone(c, r))
+        elif a == 'zero' and r.state.get('mode') in ('CW', 'CW-R') and not r.keyer.on:
+            if not self.zero_task or self.zero_task.done():
+                self.zero_task = asyncio.create_task(self.zero(c, r))
         elif a == 'freq' and isinstance(v, int) and LIMITS['freq'][0] <= v <= LIMITS['freq'][1]:
             if not r.keyer.on:
                 if r.state.get('split') and abs(v - r.state.get('tx_freq', v)) > SPLIT_MAX:

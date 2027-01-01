@@ -45,7 +45,7 @@
     if(P.tab==="tune"||s&&P.tab==="met"||!$("p-"+P.tab))tab("tune");else tab(P.tab);document.querySelector("meta[name=theme-color]").content="#131416"}
   // pystyssä alarivi on sivun oma, joten CW-näppäimet ja kirjoitus toimivat kuten tavallisessa näkymässä
   function upright(){rig.replaceChildren(lcd,box);lcd.append(top);box.append(ctl,row,bandBox,scanR);move(top,tags,$("net"),$("ownBtn"));move(lcd,document.querySelector(".dial"),$("scanBar"),document.querySelector(".scope"),$("tabs"));
-    ctl.append(rotV,rotR);move(ctl,$("vfo"));move(row,$("ritBtn"),$("splitBtn"));row.append(ab);move(row,$("keyIn"));move(box,$("steps"),$("modes"));box.append(scanR);move(bandBox,$("bands"));bandBox.append(scanB);move(scanR,$("scanBand"),$("scanMem"));box.append(bandBox);
+    ctl.append(rotV,rotR);move(ctl,$("vfo"));move(row,$("ritBtn"),$("splitBtn"));row.append(ab);move(row,$("keyIn"));move(box,$("steps"),$("modes"));move(box,$("quick"));$("quick").hidden=false;box.append(scanR);move(bandBox,$("bands"));bandBox.append(scanB);move(scanR,$("scanBand"),$("scanMem"));box.append(bandBox);
     move(rig,...["set","mem","dx","log","met"].map(x=>$("p-"+x)),document.querySelector("footer"));ready2(false)}
   function leave(){on="";rigDial=null;for(const [e,c] of [...homes].reverse())c.replaceWith(e);homes.clear();for(const b of [softBand,softMode,softCw,pBand,pMode,info,tags,clock])b.remove();for(const b of [L,M,R,lcd,top,cwBox,rowA,rowB,keysR,scanR,box,ctl,row,bandBox])b.replaceChildren();
     txt($("tabs").querySelector("[data-t=tune]"),T("Viritys"));rig.hidden=true;root.classList.remove("rig","rigl","rigs","rigp","rigcw");$("wideCss").disabled=false;look();tab($("p-"+P.tab)?P.tab:"tune")}
@@ -60,7 +60,7 @@
     g.fillStyle=grad(-R*.15,-R*.38,R*1.25,[[0,"#50555a"],[.45,"#27292c"],[1,"#141618"]]);g.beginPath();g.arc(0,0,R-w,0,7);g.fill();g.strokeStyle="#5f6469";g.lineWidth=1;g.stroke();
     const x=Math.cos(rot)*R*.56,y=Math.sin(rot)*R*.56,r=R*.21;g.fillStyle=grad(x,y+r*.5,r*1.3,[[0,"#45494e"],[1,"#08090a"]]);g.beginPath();g.arc(x,y,r,0,7);g.fill();g.strokeStyle="#6b7075";g.stroke()}
 
-  function draw(){if(!on)return;const l=[[st.mode?st.mode+(st.data?"-D":""):"–",1],[width()?"FIL"+(st.filter||"–"):"",1],[st.agc?"AGC-"+["","F","M","S"][st.agc]:"",0],[st.att?"ATT":st.amp?"P.AMP"+st.amp:"",0],[st.nb?"NB":"",0],[st.nr?"NR":"",0],[st.notch?"NOTCH":"",0],[st.comp?"COMP":"",0]].filter(x=>x[0]),key=l.join();
+  function draw(){if(!on)return;const l=[[st.mode?st.mode+(st.data?"-D":""):"–",1],[width()?"FIL"+(st.filter||"–")+(isCw()?" "+width():""):"",1],[st.agc?"AGC-"+["","F","M","S"][st.agc]:"",0],[st.att?"ATT":st.amp?"P.AMP"+st.amp:"",0],[st.nb?"NB":"",0],[st.nr?"NR":"",0],[st.notch?"NOTCH":"",0],[st.comp?"COMP":"",0]].filter(x=>x[0]),key=l.join();
     if(tags._k!==key){tags._k=key;tags.textContent="";for(const [s,m] of l){const e=E("span","",s);if(m)e.className="m";tags.append(e)}}
     txt(clock,new Date().toISOString().slice(11,16)+" UTC");root.classList.toggle("rigcw",isCw());softCw.classList.toggle("on",isCw());tuner.classList.toggle("on",st.tuner>0);ab.disabled=power.disabled=!own;txt(power,T(st.link?"Radio pois":"Radio päälle"));
     const q=P.step<1000?P.step+" Hz":(P.step/1000).toLocaleString(P.en?"en":"fi")+" kHz";txt(step,q);box.classList.toggle("on",P.tab==="tune");

@@ -12,7 +12,8 @@ KEEP = 10 * RATE                    # ääntä muistissa 10 s
 SPAN = 4096                         # taajuuden haku noin 0,5 s:n paloista
 LOW, HIGH = 350, 1100               # Hz, mistä CW:n ääntä etsitään
 OPEN, SHUT = 7.0, 4.0               # sävelen pitää erottua kohinasta: pelkkä kohina ei tuota tekstiä
-FADE = 500                          # ms
+FADE = 320, 500                     # ms: voimakas asema saa häipyä nopeammin, heikolla kohina sotkisi
+NEAR = 110                          # Hz, kuinka vahvasti viritetyn kohdan asemaa suositaan viereiseen verrattuna
 TURN = 0.4                          # s, laskennan väli
 DOTS = 24 * 1.13 ** np.arange(16)   # ms, kokeiltavat nopeudet 50...7 sanaa minuutissa
 GRID = 5                            # askelia pisteen aikana
@@ -63,6 +64,29 @@ def path(llr):
     return out[::-1], max(ends)
 
 
+def clear(s, i, hz):
+    """Kuinka paljon kohta i erottuu vierestään. Kapean suodattimen ulkopuolella on hiljaista, joten kohina mitataan läheltä."""
+    a, b = int(15 / hz), int(110 / hz)
+    return s[i] / max(np.median(s[i - b:i - a]), np.median(s[i + a:i + b]))
+
+
+def tone(pcm, pitch=600):
+    """CW-aseman sävel 48 kHz:n äänestä, Hz; None, jos asemaa ei kuulu. Lähellä sävelkorkeutta pitch oleva voittaa."""
+    x = pcm.astype(np.float64)[:len(pcm) // 6 * 6].reshape(-1, 6).mean(axis=1)
+    if len(x) < SPAN:
+        return None
+    w, hz = np.hanning(SPAN), RATE / SPAN
+    s = sum(np.abs(np.fft.rfft(x[i:i + SPAN] * w)) ** 2 for i in range(0, len(x) - SPAN + 1, SPAN // 4)) + 1e-9
+    s = np.convolve(s, np.ones(5) / 5, 'same')
+    f = np.arange(len(s)) * hz
+    lo, hi = int(200 / hz), int(1400 / hz)
+    i = lo + int(np.argmax((s * np.exp(-((f - pitch) / 200) ** 2 / 2))[lo:hi]))
+    if clear(s, i, hz) < OPEN:
+        return None
+    k = slice(i - 4, i + 5)
+    return float((s[k] * f[k]).sum() / s[k].sum())
+
+
 class Reader:
     def __init__(self, table):
         """table: '.-' -> 'A'"""
@@ -72,6 +96,7 @@ class Reader:
         self.freq, self.open, self.dot = 0.0, False, 0.0
         self.done = 0               # näytteen numero, johon asti teksti on annettu
         self.since, self.spaced, self.turn, self.level = 0, True, 0, 0.0
+        self.pitch = 600            # Hz, radion CW-sävel: tähän viritetty asema kuuluu
         self.pace = 0.0             # mitattu pisteen pituus nopeusnäyttöön, ms
 
     @property
@@ -97,12 +122,12 @@ class Reader:
         hz = RATE / SPAN
         lo, hi = int(LOW / hz), int(HIGH / hz)
         s = np.convolve(self.spec, np.ones(5) / 5, 'same')
-        i, now = lo + int(np.argmax(s[lo:hi])), int(round(self.freq / hz))
-        clear = s[i] / np.median(s[lo:hi])
-        was, self.open = self.open, clear > (SHUT if self.open else OPEN)
+        fit = s * np.exp(-((np.arange(len(s)) * hz - self.pitch) / NEAR) ** 2 / 2 * 0.5)
+        i, now = lo + int(np.argmax(fit[lo:hi])), int(round(self.freq / hz))
+        was, self.open = self.open, clear(s, i, hz) > (SHUT if self.open else OPEN)
         if not self.open:
             return False
-        if not was or (abs(i - now) > 4 and s[i] > 3 * s[now]):         # uusi tai selvästi voimakkaampi asema
+        if not was or (abs(i - now) > 4 and fit[i] > 3 * fit[now]):         # uusi tai selvästi voimakkaampi asema
             self.freq, self.dot, self.since, self.level, self.pace = i * hz, 0.0, self.total, 0.0, 0.0
             self.done = max(self.done, self.total - 2 * RATE)
         elif abs(i - now) <= 4:
@@ -124,12 +149,18 @@ class Reader:
             out.append(np.abs(np.convolve(z, w, 'same')))
         e = out[0]
         noise = np.median([np.median(out[1]) / 1.18, np.median(out[2]) / 1.18, np.percentile(e, 20) / 0.9]) + 1e-6
+        # radion AGC nostaa kohinan tauolla: verrataan myös saman hetken kohinaan aseman vieressä
+        k = int(400 / MS)
+        if len(e) >= 2 * k:
+            m = len(e) // k
+            near = np.min([np.median(y[:m * k].reshape(m, k), axis=1) for y in out[1:]], axis=0) / 1.18
+            noise = np.maximum(noise, np.interp(np.arange(len(e)), (np.arange(m) + .5) * k, near))
         return e, noise, size
 
     def _evidence(self, e, noise, size, dot):
         """Kuinka vahvasti kukin hetki puoltaa säveltä (+) tai hiljaisuutta (-)."""
         # häipyminen: taso on lähin voimakas kohta kumpaankin suuntaan, ja se unohtuu FADE ms:ssa
-        s, h = np.log(e + 1e-6), np.arange(len(e)) * MS / FADE
+        s, h = np.log(e + 1e-6), np.arange(len(e)) * MS / FADE[int(np.percentile(e, 95) < 8 * np.median(noise))]
         top = np.maximum(np.maximum.accumulate(s + h) - h, np.maximum.accumulate((s - h)[::-1])[::-1] + h)
         top = np.maximum(np.exp(top) * 0.95, 3.8 * noise)
         snr = np.minimum((top / noise) ** 2, 40)
@@ -187,8 +218,9 @@ class Reader:
                 break
             if code:
                 power = float(np.mean(loud))
-                # tauon kohinasta syntyvä yksinäinen E tai T on selvästi asemaa heikompi
-                if kind != 2 or not self.spaced or len(code) > 2 or self.level and power > 0.7 * self.level:
+                # tauon kohinasta syntyvä yksinäinen E tai T on selvästi asemaa heikompi; aivan alussa verrataan koko pätkään
+                lone = kind == 2 and self.spaced and not (self.level and power > 0.7 * self.level)
+                if len(code) > 2 or not (lone if self.level else lone or power < 0.6 * np.percentile(env[0], 97)):
                     out += self.table.get(code, '_')
                     self.spaced = False
                     if len(code) > 1:
@@ -211,12 +243,13 @@ class Listener:
 
     def __init__(self, table, tell):
         self.table, self.tell = table, tell
-        self.reader, self.blocks, self.task = None, [], None
+        self.reader, self.blocks, self.task, self.pitch = None, [], None, 600
 
     def feed(self, pcm):
         self.blocks = [*self.blocks[-100:], pcm]        # jos laskenta jää jälkeen, vanhin ääni ohitetaan
         if len(self.blocks) >= 5 and not self.task:
             self.reader = self.reader or Reader(self.table)
+            self.reader.pitch = self.pitch
             self.task = asyncio.create_task(self._run(self.reader))
 
     def stop(self):

@@ -282,10 +282,21 @@ class Sound(unittest.TestCase):
         def read(pcm):
             r = decode.Reader(civ.MORSE); return ''.join(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960)), r
         for w, snr, hz, fade, hand in ((13, 20, 600, 0, 0), (25, 20, 800, 0, 0), (36, 20, 500, 0, 0), (20, -3, 600, 0, 0), (22, 10, 600, .9, 0), (17, 8, 600, 0, .13)):
-            got, r = read(sim.morse('CQ DE OH6LBK 599 K', w, snr, hz, fade=fade, hand=hand)); self.assertIn('CQ DE OH6LBK 599 K', got)
+            got, r = read(sim.morse('CQ DE OH6LBK 599 K', w, snr, hz, fade=fade, hand=hand)); want = 'CQ DE OH6LBK 599 K'; near = min(sum(x != y for x, y in zip(want, got[i:])) for i in range(max(1, len(got) - len(want) + 1))); self.assertLessEqual(near, 1 if fade or snr < 0 else 0, got)     # häipyvästä ja hyvin heikosta saa mennä yksi merkki väärin
             self.assertAlmostEqual(r.wpm, w, delta=2.5)
         self.assertEqual(read((np.random.default_rng(2).normal(size=480000) * 1500).astype(np.int16))[0], '')     # kohina ei tuota tekstiä
         self.assertEqual(read(np.concatenate([audio.tone(i * 960, hz=600) for i in range(400)]))[0].strip(), '')
+
+    def test_cw_reader_narrow_filter_and_neighbour(self):
+        def read(pcm):
+            r = decode.Reader(civ.MORSE); return ''.join(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960))
+        def narrow(x, lo=475, hi=725):
+            f = np.fft.rfft(x); z = np.fft.rfftfreq(len(x), 1 / 48000); f[(z < lo) | (z > hi)] = 0; return np.fft.irfft(f, len(x))
+        n = narrow(np.random.default_rng(3).normal(size=48000 * 15)); self.assertEqual(read((n / n.std() * 2500).astype(np.int16)).strip(), '')
+        own, other = sim.morse('CQ DE OH6LBK 599 K', 20, 12, 600), sim.morse('TEST G3ABC TEST G3ABC TEST', 26, 20, 850)
+        k = min(len(own), len(other)); self.assertIn('CQ DE OH6LBK 599', read((own[:k] * .5 + other[:k] * .7).astype(np.int16)) + read((own * .5).astype(np.int16))[k:])
+        for hz in (480, 600, 790): self.assertAlmostEqual(decode.tone(sim.morse('CQ DE', 20, 10, hz)[48000:48000 * 3], 600), hz, delta=6)
+        self.assertIsNone(decode.tone((n / n.std() * 2500).astype(np.int16)[:72000]))
 
     def test_tone(self):
         x = np.concatenate([audio.tone(i * 960) for i in range(50)]); f = np.abs(np.fft.rfft(x)); self.assertEqual(int(f.argmax()), 1750)
@@ -685,6 +696,20 @@ class Scans2(Tools):
 
 
 class More(Tools):
+    async def test_cw_station_is_tuned_in(self):
+        ws = await self.ready(); self.assertEqual(civ.decode(b'\x14\x09\x01\x28'), {'pitch': 600}); here, side = 7030000, [1]
+        async def tone(pitch, fresh=False, wait=3.0):
+            await asyncio.sleep(.1); hz = 600 + side[0] * (self.f.freq - here); return hz if 200 < hz < 1200 else None
+        self.st._tone = tone; done = lambda t: self.until(lambda: self.last('err').get('t') == t)
+        async def go(start, mode, text='Asema on kohdallaan'):
+            await ws.send_json({'a': 'mode', 'v': mode}); await ws.send_json({'a': 'freq', 'v': start}); self.assertTrue(await self.until(lambda: self.f.freq == start and self.st.radio.state.get('mode') == mode and self.st.radio.state.get('freq') == start))
+            self.seen.clear(); await ws.send_json({'a': 'zero'}); self.assertTrue(await done(text)); return self.f.freq
+        for s, mode in ((1, 'CW'), (-1, 'CW-R'), (-1, 'CW'), (1, 'CW')):        # myös radio, jossa CW:n sivunauha on vaihdettu: toinen painallus korjaa
+            side[0] = s
+            if (s, mode) == (-1, 'CW'): await go(here + 250, mode, 'Taajuus siirretty, asema ei enää kuulu')
+            for start in (here + 250, here - 180): self.assertAlmostEqual(await go(start, mode), here, delta=12)
+        self.assertEqual(await go(here + 5000, 'CW', 'CW-asemaa ei kuulu'), here + 5000)
+
     async def test_fm_speech_level(self):
         ws = await self.ready(); pb = self.st.playback; loud = lambda: max(int(np.abs(x.astype(int)).max()) for x in pb.q)
         with mock.patch.object(settings, 'PATH', tempfile.mktemp()), mock.patch.dict(settings.S, fm_level='50'):

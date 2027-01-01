@@ -87,3 +87,4 @@ footer.cw{grid-template-columns:56px 1fr 56px}footer.cw>button{font-size:11px}#k
 @media (max-height:770px) and (orientation:portrait){.cwtype .scope{display:none}}@media (max-height:770px){.cwtype #rdTxt{height:clamp(62px,11.5vh,260px)}}@media (orientation:portrait){#app.cwbig:not(.cwtype) #rdTxt{height:clamp(90px,calc(100vh - 632px),300px)}}@media (max-height:730px) and (orientation:portrait){#app.cwbig .scope{min-height:54px}.cwbig .over{display:none}.cwbig .scope canvas{height:100%}}
 
 label.card{display:grid;gap:4px;margin-top:10px;font-size:14px}label.card select{width:100%;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line,#24414b);background:var(--raise);color:var(--ink);font:inherit}
+#app.cwtype #zeroBtn{display:none}

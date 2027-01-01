@@ -224,6 +224,8 @@ def decode(msg):
             return {_LEVEL_NAME[d[0]]: to_percent(from_bcd(d[1:]))}
         if cmd == 0x14 and len(d) == 3 and d[0] == 0x0C:
             return {'wpm': round(6 + from_bcd(d[1:]) * 42 / 255)}
+        if cmd == 0x14 and len(d) == 3 and d[0] == 0x09:
+            return {'pitch': round((300 + from_bcd(d[1:]) * 600 / 255) / 5) * 5}
         if cmd == 0x15 and len(d) == 3 and d[0] in _METER_NAME:
             return {_METER_NAME[d[0]]: from_bcd(d[1:])}
         if cmd == 0x16 and len(d) == 2 and d[0] in _SWITCH_NAME:
