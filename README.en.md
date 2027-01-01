@@ -46,7 +46,7 @@ There is no warranty. Transmission ends by itself if the connection is lost (1 s
 ## You need
 
 - Icom IC-7300 (other models have not been tried) and a USB cable
-- Raspberry Pi 4 or newer with Raspberry Pi OS (Debian 13)
+- Raspberry Pi 4 or newer with Raspberry Pi OS (Debian 13), or a [Linux computer](#a-linux-computer-instead-of-a-raspberry-pi) (untested)
 - A [Tailscale](https://tailscale.com) account. You can make it during the installation
 
 ## Installing
@@ -128,6 +128,20 @@ If the page does not open, first check that Tailscale is on in the phone and use
 The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, press *Set* → *Program* → *Shut down the Raspberry Pi* and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
 
 The installation has been tried with an empty card (Raspberry Pi 4, 64 GB). Please tell in [Issues](https://github.com/oh6lbk/lbkremote/issues) if something does not match.
+
+### A Linux computer instead of a Raspberry Pi
+
+> **This has not been tried on a real computer and radio.** Start with low power and a dummy load, and tell how it went in [Issues](https://github.com/oh6lbk/lbkremote/issues).
+
+The radio can also be connected to a Linux computer. It needs Debian 13, Ubuntu 26.04 or newer. Ubuntu 24.04 and Linux Mint 22 are too old; the installation says so and changes nothing. The program does not run on Windows.
+
+Skip A and B, open a terminal on the computer and continue from C. Also note:
+
+- Install as the same user that uses the computer. Do not put `sudo` in front of the command.
+- **Choose the computer's own speakers as the sound output**, not *USB Audio CODEC*. Otherwise sounds of the computer go to the radio and may be transmitted.
+- Turn off automatic suspend in the power settings, or the remote connection is lost.
+- The page cannot shut down or restart the computer.
+- If the radio is not found, the braille program `brltty` may hold the port: `sudo apt remove brltty`. Keep it if you use a braille display.
 
 ## Radio settings
 

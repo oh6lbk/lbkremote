@@ -41,7 +41,7 @@ varmista silti, että saat radion sammutettua muullakin tavalla.
 ## Tarvitset
 
 - Icom IC-7300 (muita malleja ei ole kokeiltu) ja USB-kaapelin
-- Raspberry Pi 4 tai uudemman ja siihen Raspberry Pi OS:n (Debian 13)
+- Raspberry Pi 4 tai uudemman ja siihen Raspberry Pi OS:n (Debian 13), tai [Linux-tietokoneen](#linux-tietokone-raspberryn-sijasta) (kokeilematon)
 - [Tailscale](https://tailscale.com)-tunnuksen. Sen voi tehdä asennuksen aikana
 
 ## Asennus
@@ -123,6 +123,20 @@ Jos sivu ei aukea, tarkista ensin, että puhelimessa on Tailscale päällä ja s
 Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista paina *Säädöt* → *Ohjelma* → *Sammuta Raspberry* ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
 
 Asennus on kokeiltu tyhjällä kortilla (Raspberry Pi 4, 64 Gt). Kerro kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues), jos jokin kohta ei täsmää.
+
+### Linux-tietokone Raspberryn sijasta
+
+> **Tätä ei ole kokeiltu oikealla tietokoneella ja radiolla.** Kokeile ensin pienellä teholla ja keinokuormalla, ja kerro tuloksesta kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues).
+
+Radion voi kytkeä myös Linux-tietokoneeseen. Järjestelmän pitää olla Debian 13, Ubuntu 26.04 tai uudempi. Ubuntu 24.04 ja Linux Mint 22 ovat liian vanhoja; asennus kertoo sen eikä muuta silloin mitään. Windowsissa ohjelma ei toimi.
+
+Ohita kohdat A ja B, avaa tietokoneen *Pääte* ja jatka kohdasta C. Ota lisäksi huomioon:
+
+- Asenna samalla käyttäjällä, jolla käytät konetta. Älä kirjoita komennon eteen `sudo`.
+- **Valitse äänen ulostuloksi tietokoneen omat kaiuttimet**, ei *USB Audio CODEC*. Muuten tietokoneen äänet menevät radioon ja voivat kuulua lähetyksessä.
+- Estä koneen nukahtaminen virta-asetuksista, muuten etäyhteys katkeaa.
+- Sivulta ei voi sammuttaa tietokonetta eikä käynnistää sitä uudelleen.
+- Jos radiota ei löydy, näppäinlukuohjelma `brltty` voi varata portin: `sudo apt remove brltty`. Älä poista sitä, jos käytät pistenäyttöä.
 
 ## Radion asetukset
 

@@ -51,7 +51,7 @@ function onSaved(m){toast(T("Tallennettu: {0}",m.call));for(const id of ["qCall"
 // ---------- versio ----------
 function onVer(m){$("verTxt").textContent=T("Versio {0}",m.v);$("verNew").hidden=!m.new;if(m.new)$("verHead").textContent=T("Uusi versio {0} saatavilla",m.new);
   // sovelluksen oma versio; selaimessa tämä osa ei näy
-  const has=window.LbkApp?LbkApp.version():"",app=has&&m.app&&newer(m.app.v,has);$("appNew").hidden=!app;$("verDot").hidden=$("appDot").hidden=!m.new&&!app;
+  $("haltRow").hidden=m.pi===false;const has=window.LbkApp?LbkApp.version():"",app=has&&m.app&&newer(m.app.v,has);$("appNew").hidden=!app;$("verDot").hidden=$("appDot").hidden=!m.new&&!app;
   if(has)$("verTxt").textContent+=" · "+T("Sovellus {0}",has);if(app){$("appHead").textContent=T("Sovelluksen uusi versio {0} saatavilla",m.app.v);$("appGet").href=m.app.u}}
 function newer(a,b){a=a.split(".").map(Number);b=b.split(".").map(Number);for(let i=0;i<Math.max(a.length,b.length);i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)>(b[i]||0);return false}
 const onExtra={ver:onVer,msgs:m=>{msgs=m;showMsgs()},msg:onMsg,dx:onDx,log:onLog,worked:onWorked,saved:onSaved};

@@ -5,7 +5,7 @@ let laterFor="",checking=0,told="";      // told: tarkistuksen tulos, näkyy kun
 function setupNow(){
   if(!own)return null;
   const wrong=Object.keys(NEED).filter(k=>st[k]!==undefined&&!NEED[k].includes(st[k]));
-  if(!st.link)return st.why==="cable"?{id:"cable",t:[T("Radiota ei löydy."),T("Kytke radion USB-kaapeli Raspberryyn. Tämä ilmoitus häviää, kun radio löytyy.")]}
+  if(!st.link)return st.why==="cable"?{id:"cable",t:[T("Radiota ei löydy."),T("Kytke radion USB-kaapeli Raspberryyn tai tietokoneeseen, jossa ohjelma on. Tämä ilmoitus häviää, kun radio löytyy.")]}
     :st.why==="speed"?{id:"speed",t:[T("Radio löytyi, mutta kaapelin nopeus on väärä."),MENU()]}
     :st.why==="silent"?{id:"silent",t:[T("Radio ei vastaa."),T("Kytke radioon virta. Jos se on jo päällä, tarkista asetus:"),MENU()]}:null;
   if(st.c_port===0)return{id:"port",t:[T("Radiossa on yksi asetus, jonka voi vaihtaa vain radiosta:"),MENU()]};

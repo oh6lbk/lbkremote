@@ -584,7 +584,7 @@ class Extras(Page):
         n = []
         async def rel(req): n.append(1); return web.json_response([apk('v9.1', 'lbkremote-1.3.apk'), *tag('v9.0')])
         app = web.Application(); app.router.add_get('/r', rel); run = web.AppRunner(app); await run.setup(); site = web.TCPSite(run, '127.0.0.1', 0); await site.start()
-        u.url = 'http://127.0.0.1:%d/r' % site._server.sockets[0].getsockname()[1]; ver = lambda new: any(x == {'k': 'ver', 'v': VERSION, 'new': new, 'app': new and {'v': '1.3', 'u': u.FILES + '/v9.1/lbkremote-1.3.apk'}} for x in self.seen if isinstance(x, dict))
+        u.url = 'http://127.0.0.1:%d/r' % site._server.sockets[0].getsockname()[1]; ver = lambda new: any(x == {'k': 'ver', 'v': VERSION, 'new': new, 'app': new and {'v': '1.3', 'u': u.FILES + '/v9.1/lbkremote-1.3.apk'}, 'pi': extras.PI} for x in self.seen if isinstance(x, dict))
         await self.join(); self.assertTrue(await self.until(lambda: ver(None))); await asyncio.sleep(.7); self.assertEqual(n, []); u.on = True
         self.assertTrue(await self.until(lambda: ver('9.1'))); await asyncio.sleep(1.2); self.assertEqual(n, [1]); await run.cleanup()
 

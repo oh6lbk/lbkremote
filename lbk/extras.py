@@ -11,6 +11,12 @@ import numpy as np
 from aiohttp import ClientSession, ClientTimeout
 
 from . import VERSION, audio, civ
+
+try:
+    with open(os.environ.get('LBK_MODEL', '/proc/device-tree/model'), errors='replace') as _f:
+        PI = 'Raspberry' in _f.read()
+except OSError:
+    PI = False              # tavallinen Linux-tietokone: sivulta ei voi sammuttaa sitä
 from .settings import S
 
 log = logging.getLogger('lisat')
@@ -287,7 +293,7 @@ class Updates:
         return {'v': best[2], 'u': best[3]} if best else None
 
     def state(self):
-        return {'k': 'ver', 'v': VERSION, 'new': self.new, 'app': self.app}
+        return {'k': 'ver', 'v': VERSION, 'new': self.new, 'app': self.app, 'pi': PI}
 
     async def run(self, wanted, tell):
         while True:

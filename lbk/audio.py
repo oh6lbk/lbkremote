@@ -369,8 +369,11 @@ class LowOpus(OpusEncoder):
 
     def __init__(self):
         super().__init__()
-        self.whole = self.cdata
-        self.cdata = self.whole[0:60]
+        if hasattr(self, 'cdata'):
+            self.whole = self.cdata
+            self.cdata = self.whole[0:60]
+        else:                               # uudempi aiortc (esim. Ubuntu 26.04)
+            self.codec.bit_rate = 24000
 
 
 def to_mono(frame):

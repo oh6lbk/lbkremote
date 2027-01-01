@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 [ "$(id -u)" != 0 ] || { echo "Aja ilman sudoa / run without sudo"; exit 1; }
 P="python3-aiortc python3-aiohttp python3-numpy pipewire-bin pipewire-pulse wireplumber curl"
 dpkg -s $P >/dev/null 2>&1 || { sudo apt-get update; sudo apt-get install -y $P; }
+pi=0; if grep -qs Raspberry "${LBK_MODEL:-/proc/device-tree/model}"; then pi=1; fi
 D="$HOME/lbkremote" C="$HOME/.config/lbkremote"
 [ "$(pwd -P)" != "$D" ] || { echo "Pura ohjelma muuhun kansioon kuin $D / unpack elsewhere than $D"; exit 1; }
 sudo loginctl enable-linger "$(id -un)"          # ääni toimii ilman kirjautumista / sound works without a login
@@ -20,10 +21,17 @@ for d in lbk web LICENSE; do
 done
 sed "s|@USER@|$(id -un)|; s|@UID@|$(id -u)|g; s|@HOME@|$HOME|" asennus/lbkremote.service | sudo tee /etc/systemd/system/lbkremote.service >/dev/null
 # lupa vain kahteen komentoon: sivun painikkeet sammutus ja uudelleenkäynnistys / two commands only: shutdown and restart buttons
+# vain Raspberryssä: tavallista tietokonetta ei sammuteta sivulta / Raspberry Pi only
 t=$(mktemp)
 echo "$(id -un) ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot" > "$t"
-if sudo visudo -cqf "$t"; then sudo install -m 440 -o root -g root "$t" /etc/sudoers.d/lbkremote; fi
+if [ $pi = 0 ]; then sudo rm -f /etc/sudoers.d/lbkremote; elif sudo visudo -cqf "$t"; then sudo install -m 440 -o root -g root "$t" /etc/sudoers.d/lbkremote; fi
 rm -f "$t"
+if [ $pi = 0 ]; then
+  # Tietokoneen ModemManager ei saa kokeilla radion porttia modeemina / keeps ModemManager away from the radio
+  echo 'ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", ENV{ID_MM_DEVICE_IGNORE}="1"' | sudo tee /etc/udev/rules.d/70-lbkremote.rules >/dev/null
+  sudo udevadm control --reload || true
+  if dpkg -s brltty >/dev/null 2>&1; then echo "HUOM: brltty voi varata radion portin. Jos radiota ei löydy / if the radio is not found:  sudo apt remove brltty"; fi
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable -q lbkremote
 sudo systemctl restart lbkremote

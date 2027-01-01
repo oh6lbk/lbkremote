@@ -7,11 +7,17 @@ set -e
 stop() { printf '\n%s\n' "$1" >&2; exit 1; }
 step() { printf '\n== %s\n' "$1"; }
 
+# Ratkaiseva osa on ääniyhteyden kirjasto: vanhempi kuin 1.11 ei käy / the audio library decides: 1.11 or newer
+new_enough() {
+  v=$(LC_ALL=C apt-cache policy python3-aiortc 2>/dev/null | sed -n 's/^ *Candidate: *//p')
+  [ -n "$v" ] && [ "$v" != "(none)" ] && dpkg --compare-versions "$v" ge 1.11
+}
+
 main() {
   [ "$(id -u)" != 0 ] || stop "Aja ilman sudoa / run without sudo"
-  command -v apt-get >/dev/null || stop "Tarvitaan Raspberry Pi OS / Raspberry Pi OS is needed"
-  v=$(. "${OS_RELEASE:-/etc/os-release}"; echo "${VERSION_ID:-0}")
-  [ "${v%%.*}" -ge 13 ] 2>/dev/null || stop "Tarvitaan Raspberry Pi OS, jossa on Debian 13. Tee muistikortti uudelleen. / Raspberry Pi OS with Debian 13 is needed."
+  old="Tämä järjestelmä on liian vanha tai vääränlainen. Tarvitaan Raspberry Pi OS (Debian 13), Debian 13 tai Ubuntu 26.04, tai uudempi. / This system is too old or not supported. Raspberry Pi OS (Debian 13), Debian 13 or Ubuntu 26.04, or newer, is needed."
+  command -v apt-get >/dev/null || stop "$old"
+  new_enough || { sudo apt-get update; new_enough || stop "$old"; }
 
   step "1/3 Apuohjelmat / tools"
   dpkg -s git curl qrencode >/dev/null 2>&1 || { sudo apt-get update; sudo apt-get install -y git curl qrencode; }
