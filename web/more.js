@@ -53,3 +53,9 @@ onExtra.halt=m=>{halted=m.how;boots=halted==="boot";if(halted)hangup();showOwn()
 // sammutus vaatii kirjoitetun sanan: Raspberryä ei saa takaisin päälle etänä, joten vahinkopainallus ei saa riittää
 $("haltBtn").onclick=()=>{const v=prompt(T("Et saa Raspberryä päälle etänä: jonkun pitää käydä kytkemässä virta uudelleen. Radio jää päälle. Jos olet varma, kirjoita SAMMUTA"));if(v===null)return;if(v.trim().toUpperCase()===T("SAMMUTA"))send("halt","off");else toast(T("Raspberryä ei sammutettu"))};
 $("bootBtn").onclick=()=>{if(confirm(T("Käynnistetäänkö Raspberry uudelleen? Kaikkien yhteys katkeaa pariksi minuutiksi.")))send("halt","boot")};
+
+// ---------- Windows: äänikortin valinta, esim. kohinanpoisto-ohjelman kautta ----------
+onExtra.cards=m=>{$("cards").hidden=false;$("hotRow").hidden=!m.hot;
+  for(const [id,k] of [["cardIn","audio_in"],["cardOut","audio_out"]]){const s=$(id),c=m[k];s.textContent="";const add=(v,t)=>{const o=el("option","",t);o.value=v;s.append(o)};add("",T("Radion oma äänikortti"));
+    if(c.now&&!c.l.includes(c.now))add(c.now,c.now+" – "+T("ei löydy"));for(const n of c.l)add(n,n);s.value=c.now;s.onchange=()=>send("card",{key:k,name:s.value})}};
+$("coolBtn").onclick=()=>send("cool");

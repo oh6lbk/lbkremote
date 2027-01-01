@@ -17,8 +17,12 @@ from .settings import S
 
 if os.name == 'nt':
     from . import winaudio
+    CardError = winaudio.CardError
 else:
     import fcntl
+
+    class CardError(OSError):
+        pass
 
 log = logging.getLogger('aani')
 

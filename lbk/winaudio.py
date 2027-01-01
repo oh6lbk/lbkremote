@@ -1,5 +1,5 @@
 """Radion USB-äänikortti Windowsissa (PortAudio, WASAPI). Ääntä ei koskaan viedä tietokoneen omaan kaiuttimeen eikä
-oteta sen mikrofonista: jos radion korttia ei löydy tai niitä on monta, äänireittiä ei avata."""
+oteta sen mikrofonista, ellei käyttäjä ole itse valinnut niin: jos radion korttia ei löydy, äänireittiä ei avata."""
 import asyncio
 import collections
 import concurrent.futures
@@ -9,6 +9,7 @@ import threading
 
 import sounddevice as sd
 
+from . import winlevel
 from .settings import S
 
 log = logging.getLogger('aani')
@@ -16,6 +17,11 @@ NAME = 'USB Audio CODEC'
 # PortAudiota käytetään aina samasta säikeestä: Windowsin äänirajapinta vaatii sen
 POOL = concurrent.futures.ThreadPoolExecutor(1, thread_name_prefix='aanikortti')
 using = set()
+SETTING = {'input': 'audio_in', 'output': 'audio_out'}
+
+
+class CardError(OSError):
+    pass
 
 
 def fast_clock():
@@ -23,27 +29,63 @@ def fast_clock():
     ctypes.windll.winmm.timeBeginPeriod(1)
 
 
-def device(kind):
-    """Radion kortin numero. kind on 'input' tai 'output'."""
-    want = S['audio_card'] if not S['audio_card'].startswith('usb-') else NAME
+def _cards(kind):
+    """Windowsin äänikortit: {nimi: numero}. Samannimisistä mitään ei tarjota, koska ne menisivät sekaisin."""
     api = next((i for i, a in enumerate(sd.query_hostapis()) if 'WASAPI' in a['name']), None)
-    hits = [i for i, d in enumerate(sd.query_devices()) if d['hostapi'] == api and want.lower() in d['name'].lower()
-            and d['max_%s_channels' % kind] > 0]
+    l = [(d['name'], i) for i, d in enumerate(sd.query_devices()) if d['hostapi'] == api and d['max_%s_channels' % kind] > 0]
+    return {n: i for n, i in l if [x[0] for x in l].count(n) == 1}
+
+
+def _pick(kind):
+    """Käyttäjän valitsema kortti, tai radion oma."""
+    cards, want = _cards(kind), S[SETTING[kind]]
+    hits = [n for n in cards if (n == want if want else NAME in n)]
     if len(hits) != 1:
-        raise OSError('radion äänikortteja löytyi %d (%s)' % (len(hits), kind))
-    return hits[0]
+        raise CardError('äänikorttia %s ei löydy (%s)' % (want or NAME, kind))
+    return hits[0], cards[hits[0]]
+
+
+def _refresh():
+    """Kortti on voinut irrota ja palata: luettelo haetaan uudelleen, kun mikään ei ole auki."""
+    if not using:
+        sd._terminate()
+        sd._initialize()
+
+
+def _state():
+    """Korttivalinnat sivulle. hot: kuuntelun taso desibeleinä, jos se on säädetty Windowsissa liian suureksi."""
+    _refresh()
+    m = {'k': 'cards', 'hot': 0}
+    for kind, key in SETTING.items():
+        m[key] = {'now': S[key], 'l': [n for n in _cards(kind) if NAME not in n]}
+    try:
+        db = winlevel.level(_pick('input')[0], 'input')
+        m['hot'] = db if db and db > 3 else 0
+    except OSError as e:
+        log.info('äänitaso: %s', e)
+    return m
+
+
+def _cool():
+    winlevel.level(_pick('input')[0], 'input', 0.0)
+
+
+async def state():
+    return await _do(_state)
+
+
+async def cool():
+    await _do(_cool)
 
 
 def _open(cls, kind, **more):
-    if not using:               # kortti on voinut irrota ja palata: luettelo haetaan uudelleen
-        sd._terminate()
-        sd._initialize()
+    _refresh()
     try:
-        s = cls(device=device(kind), channels=1, dtype='int16', latency='low',
+        s = cls(device=_pick(kind)[1], channels=1, dtype='int16', latency='low',
                 extra_settings=sd.WasapiSettings(auto_convert=True), **more)
         s.start()
     except sd.PortAudioError as e:
-        raise OSError('äänikortti ei aukea: %s' % e)
+        raise CardError('äänikortti ei aukea: %s' % e)
     using.add(s)
     return s
 

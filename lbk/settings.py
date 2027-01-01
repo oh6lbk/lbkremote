@@ -9,6 +9,8 @@ DEFAULTS = {
     'serial_port': '',
     'civ_address': '94',
     'audio_card': 'usb-Burr-Brown_from_TI_USB_Audio_CODEC-00.analog-stereo',
+    'audio_in': '',
+    'audio_out': '',
     'other_service': '',
     'other_ports': '',
     'usb_restart_file': '',

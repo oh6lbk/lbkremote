@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 from aiohttp import WSMsgType, web
-from aiortc import RTCPeerConnection, RTCSessionDescription
+from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
 from . import audio, civ, decode, extras, ownnet, scan
@@ -27,6 +27,9 @@ WEB = pathlib.Path(__file__).parent.parent / 'web'
 OTHER = S['other_service']      # valinnainen toinen ohjelma, jonka kanssa radio jaetaan
 IDLE_S = 180                    # radio palautetaan, kun kukaan ei ole ollut yhteydessä näin pitkään
 SESSION_S = 60 * 86400
+WIN = os.name == 'nt'
+# Windowsissa ulkoisen osoitepalvelimen odotus viivyttäisi äänen alkua 5 s; Tailscale ei tarvitse sitä
+RTC = RTCConfiguration(iceServers=[]) if WIN else None
 
 
 class Pin:
@@ -409,6 +412,9 @@ class Station:
             self.broadcast({'k': 'fml', 'v': v})
             await asyncio.to_thread(save, 'fm_level', str(v))
             return
+        if a in ('card', 'cool') and WIN:
+            await self.card(c, a, v)
+            return
         if a in ('keep', 'keepdel'):
             await self.keep(c, a, v)
             return
@@ -532,6 +538,24 @@ class Station:
         elif a == 'store' and isinstance(v, int) and 1 <= v <= 99 and not r.keyer.on:
             r.send(civ.frame(0x08, *civ.bcd(v)), civ.frame(0x07), civ.frame(0x09),
                    civ.frame(0x1A, 0x00, *civ.bcd(v)))
+
+    async def card(self, c, a, v):
+        """Windowsin äänikortit: valinta ja liian suuren kuuntelutason korjaus."""
+        m = await audio.winaudio.state()
+        if a == 'cool':
+            await audio.winaudio.cool()
+        else:
+            key, name = (v or {}).get('key'), (v or {}).get('name')
+            if key not in ('audio_in', 'audio_out') or name and name not in m[key]['l']:
+                return
+            if self.radio and self.radio.keyer.on:
+                c.send({'k': 'err', 't': 'Vapauta PTT ensin'})
+                return
+            await asyncio.to_thread(save, key, name or '')
+            if key == 'audio_in' and self.radio:
+                await self.capture.stop()
+                self.capture.start()
+        self.broadcast(await audio.winaudio.state())
 
     async def keep(self, c, a, v):
         if a == 'keepdel' and isinstance(v, int):
@@ -787,7 +811,7 @@ class Station:
     async def rtc(self, c, m):
         if c.pc:
             await self.close_rtc(c)
-        pc = c.pc = RTCPeerConnection()
+        pc = c.pc = RTCPeerConnection(RTC)
         c.track = audio.RadioTrack()
         c.track.boost = c.boost
         c.track.clean = c.clean
@@ -952,6 +976,8 @@ def make_app(station, pin):
         c.send(station.log.state())
         c.send(station.keeps.state())
         c.send(station.keeps.now())
+        if WIN:
+            c.send(await audio.winaudio.state())
         c.send(station.scan.state())
         c.send({'k': 'fml', 'v': station.fm_level()})
         c.send(station.updates.state())
@@ -981,6 +1007,9 @@ def make_app(station, pin):
     async def safe(c, m):
         try:
             await station.command(c, m)
+        except audio.CardError as e:
+            log.warning('%s', e)
+            c.send({'k': 'err', 't': 'Äänikortti ei aukea. Tarkista valinta: Säädöt → Radio.'})
         except Exception:
             log.exception('komento %s', m.get('a'))
             c.send({'k': 'err', 't': 'Komento ei onnistunut'})
@@ -1024,7 +1053,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')
     for name in ('aiohttp.access', 'aioice'):
         logging.getLogger(name).setLevel(logging.WARNING)
-    if os.name == 'nt':
+    if WIN:
         audio.winaudio.fast_clock()
     station = Station(home=pathlib.Path(a.config).parent)
     station.updates.on = S['update_check'].lower() not in ('no', 'ei', '0', 'off', 'false')

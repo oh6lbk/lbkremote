@@ -1,4 +1,6 @@
 """Radion USB-sarjaportti Windowsissa (pyserial). Samat funktiot kuin tiedostossa port.py."""
+import winreg
+
 import serial
 from serial.tools import list_ports
 
@@ -7,12 +9,28 @@ from .settings import S
 WAIT_S = 0.01
 
 
+def radio_ports():
+    """Portit, joihin IC-7300 on joskus kytketty. Radion nimi on vain Windowsin laiteluettelossa, ei pyserialissa."""
+    out = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Enum\USB\VID_10C4&PID_EA60') as top:
+            for i in range(winreg.QueryInfoKey(top)[0]):
+                name = winreg.EnumKey(top, i)
+                if name.upper().startswith('IC-7300'):
+                    try:
+                        with winreg.OpenKey(top, name + r'\Device Parameters') as k:
+                            out.append(winreg.QueryValueEx(k, 'PortName')[0].upper())
+                    except OSError:
+                        pass
+    except OSError:
+        pass
+    return out
+
+
 def find_port():
-    """Asetuksen portti, tai portti, jonka USB-nimessä on IC-7300. Arvausta ei tehdä: väärää laitetta ei avata."""
-    ports = list(list_ports.comports())
-    if S['serial_port']:
-        return next((p.device for p in ports if p.device.upper() == S['serial_port'].upper()), None)
-    return next((p.device for p in ports if 'IC-7300' in '%s %s' % (p.hwid, p.serial_number)), None)
+    """Asetuksen portti, tai portti, jossa on nyt IC-7300. Arvausta ei tehdä: väärää laitetta ei avata."""
+    want = [S['serial_port'].upper()] if S['serial_port'] else radio_ports()
+    return next((p.device for p in list_ports.comports() if p.device.upper() in want), None)
 
 
 def open_serial(path):
