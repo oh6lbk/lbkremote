@@ -12,3 +12,5 @@ if(window.LbkApp&&LbkApp.navi){let mine=false,last="";
   window.appTick=()=>{if(naviOn&&tx)send("hold")};
   {const f=showTx;showTx=()=>{f();tellApp()}}{const f=show;show=()=>{f();tellApp()}}{const f=toast;toast=s=>{f(s);if(naviOn)LbkApp.say(String(s))}}
   setInterval(tellApp,500)}
+// Puhelimen selaimessa: kartta aukeaa selaimen päälle ja radio jää kuulumaan. Lähettää ei voi, kun sivu ei ole näkyvissä.
+else if(!window.LbkApp&&/Android/.test(navigator.userAgent))naviGo=()=>{if(tx||st.tx||playing!==null||onPhone)return;location.href="intent://maps.google.com/#Intent;scheme=https;package=com.google.android.apps.maps;end"};
