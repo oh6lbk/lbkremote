@@ -2,11 +2,11 @@
 
 *[In English](README.en.md) · [Esittelysivu](https://oh6lbk.github.io/lbkremote/)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.20/lbkremote-1.12.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.21/lbkremote-1.13.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
 
 **Pelkkä sovellus ei riitä.** Asenna ensin ohjelma Raspberryyn tai Windowsiin. Puhelimeen tarvitset myös ilmaisen Tailscalen, kirjautuneena samalla tilillä.
 
-> **Testiversio 0.9.20.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.21.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -181,7 +181,7 @@ Ohita kohdat A ja B, avaa tietokoneen *Pääte* ja jatka kohdasta C. Ota lisäks
 
 ### Oma verkko Tailscalen sijasta (ZeroTier)
 
-> Osaavalle käyttäjälle. **Kokeiltu vain testiohjelmalla, ei oikeassa ZeroTier-verkossa.** Kerro tuloksesta kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues).
+> Osaavalle käyttäjälle. Yksi käyttäjä on kertonut tämän toimivan ZeroTierissä sekä selaimella että sovelluksella. Sovellusta varten hän hankki osoitteelle Let's Encrypt -varmenteen. Kerro tuloksesta kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues).
 
 Jos laitteesi ovat jo ZeroTierissä, WireGuardissa tai muussa suojatussa verkossa, Tailscalea ei tarvita. Liitä Raspberry ensin verkkoosi ja aja kohdan C komennon sijasta tämä. Vaihda loppuun **Raspberryn oma osoite siinä verkossa**:
 
@@ -231,7 +231,7 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman. Navi, langallinen mikrofoni ja puhelun tunnistus vaativat version 0.9.18 ja sovelluksen 1.9.
 Jos sinulla on useampi radio tai sekä Raspberry että tietokone, sovellus 1.12 muistaa niiden osoitteet: *Valikko* → *Lisää toinen radio*, ja sen jälkeen *Siirry*. Näkymä ja asetukset pysyvät samoina.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.20/lbkremote-1.12.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.21/lbkremote-1.13.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 

@@ -2,11 +2,11 @@
 
 *[Suomeksi](README.md) · [Website](https://oh6lbk.github.io/lbkremote/en.html)*
 
-### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.20/lbkremote-1.12.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
+### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.21/lbkremote-1.13.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
 
 **The app alone is not enough.** First install the program on a Raspberry Pi or Windows computer. Your phone also needs the free Tailscale app, logged in with the same account.
 
-> **Test version 0.9.20.** The program has been tried with only one IC-7300.
+> **Test version 0.9.21.** The program has been tried with only one IC-7300.
 > Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -185,7 +185,7 @@ Skip A and B, open a terminal on the computer and continue from C. Also note:
 
 ### Your own network instead of Tailscale (ZeroTier)
 
-> For experienced users. **Tried only with a test program, not in a real ZeroTier network.** Tell how it went in [Issues](https://github.com/oh6lbk/lbkremote/issues).
+> For experienced users. One user has reported that this works in ZeroTier with both the browser and the app. For the app, the address needed a Let's Encrypt certificate. Tell how it went in [Issues](https://github.com/oh6lbk/lbkremote/issues).
 
 If your devices are already in ZeroTier, WireGuard or another private network, Tailscale is not needed. Join the Raspberry Pi to your network first and run this instead of the command in C. Put **the address of the Raspberry Pi in that network** at the end:
 
@@ -234,7 +234,7 @@ Optional. It shows the same page as the browser, and in addition:
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi. The map button, wired microphone and call detection need version 0.9.18 and app 1.9.
 If you have more than one radio, or both a Raspberry Pi and a computer, app 1.12 remembers their addresses: *Menu* → *Add another radio*, and after that *Go to*. The view and settings stay the same.
 
-1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.20/lbkremote-1.12.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
+1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.21/lbkremote-1.13.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
 2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 
