@@ -456,6 +456,7 @@ class Pins(unittest.TestCase):
 
 class Page(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        asyncio.get_running_loop().set_debug(False)      # vianetsintätila hidastaa niin, että ääni pätkii Raspberry Pi 3:lla
         self.f, self.sv, self.wav = sim.FakeRadio(), sim.FakeServices(), tempfile.mktemp()
         self.pin = server.Pin(tempfile.mkdtemp() + '/c.json'); self.pin.choose('123456')
         self.st = server.Station(self.sv, self.f.open, sim.REC, sim.play_to(self.wav), home=tempfile.mkdtemp())

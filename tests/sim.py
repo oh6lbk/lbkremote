@@ -171,9 +171,10 @@ class FakeServices:
 # 440 Hz oikeassa tahdissa / kaikki vastaan
 REC = [sys.executable, '-c', '''
 import math,struct,sys,time
+d=struct.pack("<48000h",*(int(8000*math.sin(2*math.pi*440*i/48000)) for i in range(48000)))      # valmiiksi laskettu sekunti: hidas kone ehtii tahtiin
 t=time.monotonic();n=0
 while 1:
-    sys.stdout.buffer.write(struct.pack("<960h",*(int(8000*math.sin(2*math.pi*440*(n+i)/48000)) for i in range(960))));sys.stdout.buffer.flush()
+    k=n%48000*2;sys.stdout.buffer.write(d[k:k+1920]);sys.stdout.buffer.flush()
     n+=960;time.sleep(max(0,t+n/48000-time.monotonic()))''']
 
 
