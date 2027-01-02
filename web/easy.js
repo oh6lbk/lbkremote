@@ -6,7 +6,8 @@ let easySet;
   const box=el("div");box.id="easy";box.hidden=true;
   const top=el("div","eTop"),mode=el("b"),state=el("span"),leaveB=B("viewBtn",T("Valikko"));
   // Bluetooth-mikrofonin PTT-painike (Inrico): väri kertoo yhteyden. Auki olevaa yhteyttä ei katkaista vahingossa
-  const bt=B("eBt","",()=>{if(tx||st.tx)return;if(wirePlugged()){$("wireBtn").click();return}if(btState()===2&&!confirm(T("Katkaistaanko Bluetooth-mikrofonin yhteys?")))return;$("btSpp").click()});let btWas=btState();bt.append(el("i"),el("span","",T("Mikki")));
+  const bt=B("eBt","",()=>{if(tx||st.tx)return;if(window.LbkApp&&LbkApp.cords)send("cwlog","mikki: johto"+(LbkApp.cords()||" tyhja")+", mikrofoni "+LbkApp.plugged());if(wirePlugged()){$("wireBtn").click();return}
+    if(window.LbkApp&&LbkApp.corded&&LbkApp.corded()===true){toast(T("Puhelin ei löydä johdosta mikrofonia. Irrota se ja kytke uudelleen, tai kokeile toista adapteria."));return}if(btState()===2&&!confirm(T("Katkaistaanko Bluetooth-mikrofonin yhteys?")))return;$("btSpp").click()});let btWas=btState();bt.append(el("i"),el("span","",T("Mikki")));
   top.append(mode,state,bt,leaveB);state.setAttribute("role","status");
   const openB=()=>{if(free())bands.hidden=false},freq=B("eFreq","",openB),bandB=B("eBand","",openB),bandT=el("b"),met=el("div","eMet"),bar=el("i"),val=el("b"),track=el("div");track.append(bar);met.append(track,val);
   // pohjassa pidetty nuoli virittää jatkuvasti; lähetys, puhelu tai sormen nosto lopettaa
