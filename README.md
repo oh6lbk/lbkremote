@@ -43,6 +43,7 @@ iPhonella ja iPadilla ohjelman pitäisi toimia Safarissa, mutta sitä ei ole vie
 - Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Mikrofoni* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin
 - PTT-lukitus: yksi napautus aloittaa lähetyksen ja toinen lopettaa sen (*Säädöt* → *Mikrofoni*)
 - Taustamelun ja tuulen vaimennus puheesta
+- **Mikrofonin kokeilu:** puhu 6 sekuntia, kuulet itsesi ja ohjelma ehdottaa säädöt. Mitään ei lähetetä (*Säädöt* → *Mikrofoni* → *Kokeile mikrofonia*)
 
 - Jos lähete häiritsee USB-yhteyttä, ohjelma avaa yhteyden heti uudelleen ja lähetys jatkuu. Jos yhteys ei palaa noin sekunnissa, lähetys loppuu ja teho pudotetaan puoleen ennen seuraavaa lähetystä
 - Lähetyksen loppuessa kuuluu merkkiääni, ja kaksi ääntä varoittaa 20 sekuntia ennen kolmen minuutin aikarajaa. Äänet eivät mene lähetykseen, ja ne saa pois: *Säädöt* → *Mikrofoni* → *Lähetyksen merkkiääni*

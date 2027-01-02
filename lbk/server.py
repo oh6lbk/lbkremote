@@ -18,7 +18,7 @@ from aiohttp import WSMsgType, web
 from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from . import audio, civ, decode, extras, ownnet, scan
+from . import audio, civ, decode, extras, ownnet, scan, trial
 from .radio import Radio
 from .settings import S, save
 
@@ -145,6 +145,7 @@ class Client:
         self.cut = self.loud = 0                                     # leikkautuneet ja kaikki kuuluvat näytteet
         self.amp, self.raw = audio.Limiter(1.0, 0.9), 0.0         # tämän laitteen mikrofonin vahvistus ja puheen huippu
         self.bright, self.tint = audio.Bright(), np.zeros(2)         # tämän laitteen mikrofonin kirkkaus ja puheen sävy lokiin
+        self.trying, self.tried = False, []                          # mikrofonin kokeilu: nauhoitus käynnissä, puhe vain muistissa
         self.rec, self.hold_at, self.last_pic, self.last_lvl = None, 0.0, 0.0, 0.0
         self.typed, self.typed_n, self.typed_at = '', 0, 0.0         # kirjoitettu CW: lähettämättä, lähetettyjen määrä
         self.out = collections.deque(maxlen=200)
@@ -168,6 +169,10 @@ class Client:
             pic, self.scope = self.scope, None
             if pic:
                 await self.ws.send_bytes(pic)
+
+
+def trial_ok(gain, bright, hush):
+    return all(type(x) is int for x in (gain, bright, hush)) and 0 <= gain <= 30 and 0 <= bright <= audio.Bright.MAX and hush in audio.Hush.KINDS
 
 
 LIMITS = {'freq': (30000, 74800000)}
@@ -441,6 +446,9 @@ class Station:
             return
         if a == 'mbright' and type(v) is int:
             c.bright.set(v)
+            return
+        if a == 'trial' and isinstance(v, bool):
+            await self.trial(c, v, m)
             return
         if a == 'boost' and isinstance(v, (int, float)):
             c.boost = max(1.0, min(audio.MAX_BOOST, v))
@@ -902,6 +910,25 @@ class Station:
         await pc.setLocalDescription(await pc.createAnswer())
         c.send({'k': 'rtc', 'sdp': pc.localDescription.sdp})
 
+    async def trial(self, c, on, m):
+        """Mikrofonin kokeilu. Puhe ei mene radioon missään vaiheessa."""
+        if on:
+            if c.pc and not (self.radio and self.radio.keyer.on):
+                c.trying, c.tried = True, []
+            return
+        was, c.trying = c.trying, False
+        if not was or m.get('drop'):
+            c.tried = []
+            return
+        now = [m.get(k) for k in 'gbh']
+        if not trial_ok(*now):
+            return
+        pcm = np.concatenate(c.tried) if c.tried else np.zeros(0, np.int16)
+        c.tried = [pcm]
+        d = await asyncio.to_thread(trial.advise, pcm, *now)
+        log.info('mikrofonin kokeilu: nyt %s, %s', now, d)
+        c.send({'k': 'trial', **d})
+
     @staticmethod
     def speech(c, pcm):
         """Hiljaisen (Bluetooth-)mikrofonin vahvistus; oletuksena ääni kulkee koskematta."""
@@ -925,6 +952,8 @@ class Station:
                         c.rec[1].append(self.speech(c, audio.to_mono(f)))
                 elif r and r.keyer.owner == c.id and not tone_on and not self.msg_task:
                     self.playback.mic(self.speech(c, audio.to_mono(f)))
+                elif c.trying and len(c.tried) < trial.MAX_S * audio.RATE // audio.BLOCK:
+                    c.tried.append(audio.to_mono(f))
         except MediaStreamError:
             pass
 
@@ -1025,6 +1054,15 @@ def make_app(station, pin):
         pcm = await asyncio.to_thread(station.msgs.voice, n)
         return web.Response(body=audio.wav(pcm), content_type='audio/wav', headers={'Cache-Control': 'no-store'})
 
+    async def tried(req):
+        private(req)
+        c, q = station.clients.get(req.query.get('c')), [req.query.get(k, '') for k in 'gbh']
+        now = [int(x) if x.isascii() and x.isdigit() else None for x in q]
+        if not c or c.trying or not c.tried or not trial_ok(*now):
+            raise web.HTTPNotFound()
+        pcm = await asyncio.to_thread(trial.render, c.tried[0], *now)
+        return web.Response(body=audio.wav(pcm), content_type='audio/wav', headers={'Cache-Control': 'no-store'})
+
     async def kept(req):
         private(req)
         x = station.keeps.find(int(req.match_info['n']))
@@ -1108,6 +1146,7 @@ def make_app(station, pin):
     app.router.add_get('/ws', socket)
     app.router.add_get('/loki.adi', adif)
     app.router.add_get('/puhe/{n:[1-3]}.wav', speech)
+    app.router.add_get('/kokeilu.wav', tried)
     app.router.add_get(r'/nauha/{n:\d{9,11}}.{x:wav|mp3}', kept)
     app.router.add_static('/', WEB)
 

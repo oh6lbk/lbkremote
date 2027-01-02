@@ -28,6 +28,7 @@ On an iPhone or iPad it should work in Safari, but this has not been tested yet.
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW in three ways: iambic (mode A), bug or straight key; the radio's own keyer sends the characters
 - CW reader shows received Morse code as text (experimental), in a small or large window. The AUTO button tunes to the CW station you hear
+- **Microphone test:** speak for 6 seconds, hear yourself and get suggested settings. Nothing is transmitted (*Set* → *Microphone* → *Test the microphone*)
 - Touch the frequency display to type a new frequency
 - CW can also be sent by typing: large on-screen keyboard, or a computer keyboard; the text goes out at once or live, letter by letter
 - SPLIT: listen and transmit on different frequencies

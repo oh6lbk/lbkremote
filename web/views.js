@@ -27,7 +27,8 @@
     for(const x of rest){const b=el("button","vGo",T("Siirry: {0}",name(x)));b.onclick=()=>{if(tx||st.tx)return;close();if(own)send("give");hangup();setTimeout(()=>LbkApp.goPlace(x.u),300)};goes.append(b)}
     if(!rest.length){const b=el("button","vGo",T("Lisää toinen radio"));b.onclick=()=>{if(tx||st.tx)return;close();if(own)send("give");hangup();setTimeout(()=>LbkApp.addPlace(),300)};goes.append(b)}}
   const spl=el("button","vGo",T("Split"));spl.onclick=()=>{if(tx||st.tx)return;close();easySplit()};      // muissa näkymissä SPLIT on jo esillä
-  foot.append(on,off,spl,goes,give,out,back);box.append(el("b","",T("Valitse näkymä")),list,foot);document.body.append(box);
+  const tri=el("button","vGo",T("Kokeile mikrofonia"));tri.onclick=()=>{if(tx||st.tx)return;close();trialOpen()};
+  foot.append(on,off,tri,spl,goes,give,out,back);box.append(el("b","",T("Valitse näkymä")),list,foot);document.body.append(box);
   box.onclick=e=>{if(e.target===box)close()};addEventListener("keydown",e=>{if(e.key==="Escape")close()});
   {const f=showTx;showTx=()=>{f();if(tx)close()}}      // lähetys mikrofonin painikkeesta: valikko pois tieltä
   for(const b of document.querySelectorAll(".viewBtn"))b.onclick=open}

@@ -18,7 +18,7 @@ from aiohttp import ClientSession, WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from lbk import VERSION, audio, civ, clean, decode, extras, ownnet, radio, server, settings, scan
+from lbk import VERSION, audio, civ, clean, decode, extras, ownnet, radio, server, settings, scan, trial
 from tests import sim
 
 
@@ -286,6 +286,26 @@ class RadioThread(unittest.TestCase):
 
     def test_link_lost_refuses_ptt(self):
         self.f.mute = True; self.assertTrue(wait(lambda: not self.r.state['link'], 4)); self.assertEqual(self.r.press('a'), 'Radio ei vastaa')
+
+
+class Trial(unittest.TestCase):
+    def test_advice(self):
+        rng = np.random.default_rng(3)
+        def voice(level, noise=.0005, s=5):
+            t = np.arange(48000 * s) / 48000; x = np.sin(2 * np.pi * 500 * t) * level * (np.sin(2 * np.pi * .7 * t) > 0) + rng.standard_normal(len(t)) * noise / 3
+            return (np.clip(x, -1, 1) * 32767).astype(np.int16)
+        a = lambda x, g=0, b=0, h=1: trial.advise(x, g, b, h)
+        self.assertEqual(a(voice(.5))['new'], {'g': 0, 'b': 0, 'h': 1}); self.assertEqual(a(voice(.5), 9, 12)['new'], {'g': 0, 'b': 6, 'h': 1})      # 2.1.2027 räpeltänyt ääni
+        self.assertIn(a(voice(.05))['new']['g'], (15, 18)); self.assertEqual(a(voice(.05), 15)['new']['g'], 15); self.assertEqual(a(voice(.5, .15))['new']['h'], 2)
+        self.assertEqual(a(voice(.001))['why'], 'hiljaa'); self.assertEqual(a(voice(0, .1))['why'], 'hiljaa'); self.assertEqual(a(voice(.5)[:20000])['why'], 'lyhyt')
+        self.assertTrue(a(voice(1.5))['over']); self.assertFalse(a(voice(.5))['over'])
+
+    def test_sounds_like_the_air(self):
+        x = np.concatenate([np.zeros(12000, np.int16), (np.sin(np.arange(96000) * 2 * np.pi * 500 / 48000) * 16000).astype(np.int16)]); y = trial.render(x, 0, 0, 1)
+        self.assertEqual(len(y), 96000); self.assertLessEqual(np.abs(y.astype(int)).max(), .91 * 32768); self.assertEqual(len(trial.render(x[:100], 0, 0, 0)), 0)
+        p = audio.Playback(); p.p, p.t0 = object(), -99; p.hush.kind = 1                       # sama ääni kuin lähetyksessä
+        for i in range(12000, len(x), 960): p.mic(x[i:i + 960])
+        np.testing.assert_allclose(np.concatenate(p.q) * 3., y, atol=4)
 
 
 class Sound(unittest.TestCase):
@@ -690,6 +710,30 @@ class Extras(Page):
         self.assertAlmostEqual(np.abs(np.fft.rfft(y)).argmax() * 48000 / len(y), 900, delta=5); self.assertLessEqual(np.abs(y).max(), .3 * 32768)
         await asyncio.sleep(.2); await do('msg', 0); self.assertTrue(await self.until(lambda: self.f.tx, 1)); h.cancel(); self.assertTrue(await self.until(lambda: not self.f.tx, 1.8))
         await asyncio.sleep(.3); h = asyncio.create_task(holds()); await do('msg', 0); self.assertTrue(await self.until(lambda: self.f.tx, 1)); h.cancel(); await ws.close(); self.assertTrue(await self.until(lambda: not self.f.tx, .8))
+
+    async def test_mic_trial(self):
+        ws = await self.join(); await self.st.take(); r = self.st.radio; self.assertTrue(await self.until(lambda: r.state.get('mode') == 'LSB')); c = next(iter(self.st.clients.values()))
+        async def do(v, **x): await ws.send_json({'a': 'trial', 'v': v, **x})
+        got = lambda: [x for x in self.seen if isinstance(x, dict) and x.get('k') == 'trial']; url = self.url + '/kokeilu.wav?g=0&b=0&h=1&c='
+        await do(True); await asyncio.sleep(.2); self.assertFalse(c.trying)                # ei ääniyhteyttä
+        pc = RTCPeerConnection(); mic = audio.RadioTrack(); pc.addTrack(mic)
+        async def talk():
+            n = 0
+            while True: mic.push(audio.tone(n, hz=700, level=.05 if n // 24000 % 2 else .0005)); n += 960; await asyncio.sleep(.02)
+        t = asyncio.create_task(talk()); await pc.setLocalDescription(await pc.createOffer()); await ws.send_json({'a': 'rtc', 'sdp': pc.localDescription.sdp})
+        self.assertTrue(await self.until(lambda: any(isinstance(x, dict) and x.get('k') == 'rtc' for x in self.seen), 15))
+        await pc.setRemoteDescription(RTCSessionDescription(next(x['sdp'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'rtc'), 'answer'))
+        await do(True); self.assertTrue(await self.until(lambda: len(c.tried) > 130, 15)); self.assertFalse(self.f.tx); await do(False, g=0, b=12, h=0)
+        self.assertTrue(await self.until(got, 8)); self.assertEqual(got()[0]['why'], ''); new = got()[0]['new']; self.assertIn(new['g'], (15, 18)); self.assertEqual(new['b'], 6)
+        async with self.s.get(url + c.id) as x: self.assertEqual(x.status, 200); self.assertGreater(len(await x.read()), 48000 * 2)
+        async with self.s.get(url + 'muu') as x: self.assertEqual(x.status, 404)
+        async with self.s.get(url.replace('g=0', 'g=99') + c.id) as x: self.assertEqual(x.status, 404)
+        async with ClientSession() as s:
+            async with s.get(url + c.id) as x: self.assertEqual(x.status, 403)
+        self.assertFalse(self.f.tx); self.assertFalse(os.path.exists(self.wav))             # radioon ei mennyt mitään
+        await do(True); self.assertTrue(await self.until(lambda: len(c.tried) > 5)); await ws.send_json({'a': 'ptt', 'v': True}); self.assertTrue(await self.until(lambda: self.f.tx, 2)); n = len(c.tried); await asyncio.sleep(.2)
+        self.assertLessEqual(len(c.tried), n + 1); await ws.send_json({'a': 'ptt', 'v': False}); self.assertTrue(await self.until(lambda: not self.f.tx, 2))      # PTT menee edelle
+        await do(False, drop=True); self.assertTrue(await self.until(lambda: not c.tried)); self.assertEqual(len(got()), 1); t.cancel(); await pc.close()
 
     async def test_log(self):
         ws = await self.join(); await ws.send_json({'a': 'qso', 'call': 'OH1AA'}); self.assertTrue(await self.until(lambda: any(isinstance(x, dict) and x.get('k') == 'err' for x in self.seen)))
