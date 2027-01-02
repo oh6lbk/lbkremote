@@ -26,3 +26,7 @@
 #easy .eBt{display:flex;align-items:center;gap:7px}#easy .eBt span{flex:none;overflow:visible}.eBt i{width:14px;height:14px;border-radius:50%;background:#666;border:1px solid #aaa}.eBt.b1 i{background:#ff9d00}.eBt.b2 i{background:#3ee07f}#easy .eBt.b2{border-color:#3ee07f}#easy.tx .eBt{opacity:.45}
 .eDuo{display:contents}@media (max-height:720px){.eDuo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.eDuo .eLv{grid-template-columns:50px 1fr 50px;gap:4px;font-size:18px;line-height:1.15}}
 @media (max-height:720px){#easy .eAir .eLock{gap:0;font-size:15px;line-height:1.05}}@media (max-height:720px) and (orientation:portrait){#easy .eArr{height:70px}}
+/* jaettu näyttö kartan kanssa */
+.half #easy{display:flex;flex-direction:column;gap:8px}.half .eL,.half .eR{height:auto;gap:6px}.half .eL{flex:none}.half .eR{flex:1;min-height:0}.half .eL>.eRow:nth-child(5),.half .eMet,.half .eR>:not(.eAir){display:none!important}
+.half #easy .eFreq{font-size:clamp(44px,min(15vw,19vh),90px);line-height:1}.half #easy .eArr,.half #easy .eBand{height:clamp(44px,15vh,72px)}.half #easy .eArr{flex:none;font-size:34px}.half .eL>.eRow:nth-child(4){flex:none;min-height:0}.half #easy .eNavi{font-size:17px;line-height:1.1}.half .eAir{min-height:70px}
+@media (max-height:300px){.half .eTop{display:none}}

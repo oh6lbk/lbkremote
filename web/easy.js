@@ -31,7 +31,7 @@ let easySet;
   const air=el("div","eAir"),big=B("eBig","",()=>{if(onPhone||!ws||ws.readyState!==1)return;if(!own){$("takeBtn").click();listen()}else if(!st.link)send("radio",true);else if(!listening)listen()});
   // sama PTT-lukitus kuin Säädöissä: napautus aloittaa ja toinen lopettaa
   const lockB=B("eLock","",()=>{if(!tx)$("lockBtn").click()}),lockT=el("b");lockB.append(el("span","",T("PTT-lukko")),lockT);
-  const side=el("div","eSide"),naviB=B("eNavi",T("Navi"),()=>{if(free()&&naviGo)naviGo()});naviB.hidden=!window.naviGo;side.append(naviB,lockB);air.append(big,side);
+  const side=el("div","eSide"),naviB=B("eNavi",T("Navi"),()=>{if(tx||st.tx)return;if(halfOn)naviFull();else if(free()&&naviGo)naviGo()});let halfOn=false;naviB.hidden=!window.naviGo;side.append(naviB,lockB);air.append(big,side);
   const L=el("div","eL"),R=el("div","eR");L.append(top,freq,met,arrows,modes);const duo=el("div","eDuo");duo.append(vol,pow);R.append(two,duo,sql,spd,air);
   const bands=el("div","eBands");bands.hidden=true;for(const b of BANDS)bands.append(B("",b[0]+" m",()=>{bands.hidden=true;if(free())goBand(b)}));bands.append(B("eBack",T("Takaisin"),()=>{bands.hidden=true}));
   box.append(L,R,bands);$("app").prepend(box);
@@ -47,7 +47,9 @@ let easySet;
     bar.style.width=Math.min(100,(st.tx?(st.po||0)/213:(st.s||0)/241)*100)+"%";txt(val,st.link?(st.tx?watts(st.po||0)+" W":sTxt(st.s||0)):"–");
     for(const b of modes.children){const y=b.textContent===st.mode;b.classList.toggle("on",y);b.setAttribute("aria-pressed",y)}
     txt(step,P.step<1000?P.step+" Hz":(P.step/1000).toLocaleString(P.en?"en":"fi")+" kHz");vol._draw();pow._draw();sql._draw();const bd=band(now());txt(bandT,bd?bd[0]+" m":"–");for(const b of bands.children)b.classList.toggle("on",!!bd&&b.textContent===bd[0]+" m");txt(lockT,T(P.lock?"päällä":"pois"));lockB.classList.toggle("on",!!P.lock);lockB.setAttribute("aria-pressed",!!P.lock);lockB.hidden=isCw();side.hidden=lockB.hidden&&naviB.hidden;const bs=btState(),wi=wireOn();bt.className="eBt b"+(wi?2:bs);bt.setAttribute("aria-label",wi?T("Langallinen PTT"):T(["Bluetooth-mikrofoni: ei käytössä","Bluetooth-mikrofoni: yhdistetään","Bluetooth-mikrofoni: yhdistetty"][bs]));if(bs!==btWas){btWas=bs;if(!air1&&!wi)toast(bt.getAttribute("aria-label"))}txt(hushT,T(["pois","tavallinen","vahva"][P.hush]));hushB.classList.toggle("on",P.hush===2);hushB.hidden=isCw();sql.hidden=st.mode!=="FM";spd.hidden=!isCw();txt(spdT,(st.wpm||"–")+" WPM");
-    box.classList.toggle("tx",!!air1);box.classList.toggle("off",!free());txt(big,T(need||"–"));big.hidden=!need;big.classList.toggle("dim",!live||onPhone);
+    box.classList.toggle("tx",!!air1);
+    // jaettu näyttö: vain tärkeimmät napit. Näkymä ei vaihdu kesken lähetyksen
+    if(!air1&&halfOn!==!!window.naviSplit){halfOn=!!window.naviSplit;root.classList.toggle("half",halfOn);txt(naviB,T(halfOn?"Koko näyttö":"Navi"))}box.classList.toggle("off",!free());txt(big,T(need||"–"));big.hidden=!need;big.classList.toggle("dim",!live||onPhone);
     // PTT tulee juuri painetun napin paikalle: lyhyt tauko, jottei toinen napautus lähetä vahingossa
     if(asked!==need){const was=asked;asked=need;if(was&&!need){air.classList.add("wait");setTimeout(()=>air.classList.remove("wait"),1000)}}air.classList.toggle("need",!!need)}
   {const f=show;show=()=>{f();draw()}}{const f=showTx;showTx=()=>{f();draw()}}

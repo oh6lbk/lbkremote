@@ -107,7 +107,7 @@ function tap(){if(!tx)key();else if(Date.now()-txAt>400)release()}
   const typing=e=>e.target.closest&&e.target.closest("input,button");
   addEventListener("keydown",e=>{if(e.code==="Space"&&!typing(e)){e.preventDefault();if(!e.repeat)P.lock?tap():key()}});addEventListener("keyup",e=>{if(e.code==="Space"&&!P.lock)release()});
   $("lockBtn").onclick=()=>{if(tx)return;P.lock=!P.lock;keep();showLock();toast(T(P.lock?"PTT-lukitus: napautus aloittaa lähetyksen ja toinen lopettaa sen":"PTT lähettää vain, kun pidät sitä painettuna"))};
-  addEventListener("blur",()=>unkey());document.addEventListener("visibilitychange",()=>{if(document.hidden)unkey()});addEventListener("pagehide",()=>unkey())}
+  addEventListener("blur",()=>{if(!(window.btTx&&btTx()))unkey()});document.addEventListener("visibilitychange",()=>{if(document.hidden)unkey()});addEventListener("pagehide",()=>unkey())}
 
 function showLock(){$("lockBtn").classList.toggle("on",!!P.lock);showTx()}
 
