@@ -50,7 +50,7 @@
   function leave(){on="";rigDial=null;for(const [e,c] of [...homes].reverse())c.replaceWith(e);homes.clear();for(const b of [softBand,softMode,softCw,pBand,pMode,info,tags,clock])b.remove();for(const b of [L,M,R,lcd,top,cwBox,rowA,rowB,keysR,scanR,box,ctl,row,bandBox])b.replaceChildren();
     txt($("tabs").querySelector("[data-t=tune]"),T("Viritys"));rig.hidden=true;root.classList.remove("rig","rigl","rigs","rigp","rigcw");$("wideCss").disabled=false;look();tab($("p-"+P.tab)?P.tab:"tune")}
   // nappien siirto katkaisisi painalluksen seurannan, joten lähetys lopetetaan ensin. Kesken kirjoittamisen ei vaihdeta
-  function fit(){const wide=innerWidth>innerHeight,want=wide?(P.rig===false||innerWidth<640?"":innerHeight<=520?"s":"l"):P.rigp===false||innerHeight<560?"":"p";if(want===on)return;
+  function fit(){const wide=innerWidth>innerHeight,want=P.easy?"":wide?(P.rig===false||innerWidth<640?"":innerHeight<=520?"s":"l"):P.rigp===false||innerHeight<560?"":"p";if(want===on)return;
     const a=document.activeElement;if(a&&a.matches&&a.matches("input:not([type=range]),select")&&a.getClientRects().length)return;     // kirjoitus kesken; piilotettu kenttä ei estä
     if(tx)unkey();cwEnd();if(on)leave();if(want)enter(want);show();paint()}
 

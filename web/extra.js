@@ -4,7 +4,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 let msgs={cw:["","","",""],voice:[0,0,0]},playing=null,recording=null,editing=false,msgT,recT;
 
 // ---------- viestit ----------
-function msgStart(n){if(isCw()&&P.train){toast(T("Harjoittelu on päällä: viestiä ei lähetetä"));return}tapeStop();if(playing!==null||tx||!own||!st.link)return;if(isCw()?!msgs.cw[n]:!msgs.voice[n]){toast(T("Paina ensin Muokkaa ja tee viesti"));return}
+function msgStart(n){if(onPhone){toast(T("Puhelu kesken: lähetys on lukossa"));return}if(isCw()&&P.train){toast(T("Harjoittelu on päällä: viestiä ei lähetetä"));return}tapeStop();if(playing!==null||tx||!own||!st.link)return;if(isCw()?!msgs.cw[n]:!msgs.voice[n]){toast(T("Paina ensin Muokkaa ja tee viesti"));return}
   sound();send("mhold");if(!send("msg",n))return;clearInterval(msgT);msgT=setInterval(()=>send("mhold"),200);playing=n;setTimeout(()=>{if(playing===n&&!onAir)msgDone()},4000);showMsgs();showTx()}
 let onAir=false;
 function msgStop(){if(playing===null)return false;send("msgstop");msgDone();return true}

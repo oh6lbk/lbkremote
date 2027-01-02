@@ -7,7 +7,9 @@ if(P.en){document.documentElement.lang="en";const w=document.createTreeWalker(do
 const txt=(e,s)=>{if(e.textContent!==s)e.textContent=s};   // samaa tekstiä ei kirjoiteta uudelleen
 const keep=()=>localStorage.setItem("lbk",JSON.stringify(P));
 let ws,my,own=false,pc,mic,tx=false,lvl={rx:0,tx:0},mems=new Map(),busy=false,retry=0;
-const send=(a,v,x)=>{if(ws&&ws.readyState===1){ws.send(JSON.stringify({a,v,...x}));return true}return false};
+// puhelun aikana mikään ei lähetä: lukko on tässä, jotta se koskee jokaista lähetystapaa
+let onPhone=false;const airs=(a,v,x)=>a==="ptt"||a==="tuner"&&v===2||a==="type"&&x&&x.go?!!v:["msg","cw","cwkey","tone","rec"].includes(a);
+const send=(a,v,x)=>{if(onPhone&&airs(a,v,x))return false;if(ws&&ws.readyState===1){ws.send(JSON.stringify({a,v,...x}));return true}return false};
 let toastT;function toast(t){$("toast").textContent=t;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.remove("on"),Math.max(3500,t.length*100))}
 
 // ---------- kirjautuminen ----------
@@ -58,7 +60,7 @@ document.addEventListener("visibilitychange",()=>{clearTimeout(awayT);if(documen
 
 // ---------- ääni ----------
 let listening=false;
-async function call(){drop();const c=pc=new RTCPeerConnection();
+async function call(){drop();if(onPhone)return;const c=pc=new RTCPeerConnection();
   c.ontrack=e=>{$("rx").srcObject=e.streams[0]||new MediaStream([e.track]);try{e.receiver.jitterBufferTarget=80}catch(_){}$("rx").play().catch(()=>toast(T("Napauta Kuuntele uudelleen")))};
   c.onconnectionstatechange=()=>{if(c===pc&&listening&&(c.connectionState==="failed"||c.connectionState==="disconnected"))setTimeout(()=>c===pc&&ws&&c.connectionState!=="connected"&&call(),c.connectionState==="failed"?1000:4000);show()};
   if(mic){mic.getAudioTracks()[0].enabled=false;c.addTransceiver(mic.getAudioTracks()[0],{direction:"sendrecv",streams:[mic]})}else c.addTransceiver("audio",{direction:"recvonly"});
@@ -75,19 +77,19 @@ $("vol").oninput=e=>{P.vol=+e.target.value;keep();setVol()};
 function prefs(){send("hush",P.hush);sendGain();send("clean",!!P.clean);send("save",!!P.save);send("read",P.read!==false);if(P.dx)send("dx",true)}
 function thin(){if(P.save&&pc)for(const s of pc.getSenders())if(s.track){const p=s.getParameters();if(p.encodings&&p.encodings[0]){p.encodings[0].maxBitrate=24000;s.setParameters(p).catch(()=>{})}}}
 function drop(){if(pc){const c=pc;pc=null;c.close()}}
-async function listen(){if(listening)return;
+async function listen(){if(listening)return;if(onPhone){toast(T("Puhelu kesken"));return}
   if(navigator.mediaDevices)try{// ei selaimen omaa käsittelyä: se voimistaisi kaukaisetkin äänet
     mic=await openMic()}
   catch(e){mic=null;toast(T("Mikrofonia ei saatu: voit vain kuunnella"))}
   else toast(T("Mikrofoni vaatii https-osoitteen: voit vain kuunnella"));
-  showMic();listening=true;sessionStorage.lbkListen=1;$("hear").classList.add("on");keepAlive(true);await call()}
+  showMic();listening=true;sessionStorage.lbkListen=1;$("hear").classList.add("on");keepAlive(true);if(onPhone){if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;if(still)still.pause()}await call()}
 function hangup(){unkey();recStop(false);listening=false;delete sessionStorage.lbkListen;keepAlive(false);drop();if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;$("hear").classList.remove("on")}
 $("hear").onclick=()=>listening?hangup():listen();
 
 // ---------- lähetys ----------
 let holdT,micT,tailT=null,txAt=0;
 function key(){if(tailT){clearTimeout(tailT);tailT=null;return}   // painettiin heti uudelleen: sama lähetys jatkuu
-  if(msgStop())return;recStop(false);tapeStop();if(tx||!own||!st.link||isCw())return;
+  if(onPhone){toast(T("Puhelu kesken: lähetys on lukossa"));return}if(msgStop())return;recStop(false);tapeStop();if(tx||!own||!st.link||isCw())return;
   if(!mic){toast(T("Paina ensin Kuuntele ja salli mikrofoni"));return}
   $("rx").muted=true;   // kaiutin hiljaa heti, mikrofoni auki vasta kun kaiuttimen loppuääni on vaiennut
   if(!send("ptt",true))return;tx=true;txAt=Date.now();clearTimeout(micT);micT=setTimeout(()=>{if(tx&&mic)mic.getAudioTracks()[0].enabled=true},350);holdT=setInterval(()=>{send("hold");if(P.lock)showTx()},200);showTx();if(navigator.vibrate)navigator.vibrate(25)}
@@ -134,7 +136,7 @@ async function sound(){if(ac){if(ac.state!=="running")ac.resume();return}
 document.addEventListener("pointerup",()=>sound());
 function cwShow(t){cwText=(cwText+t).slice(-40);$("cwOut").textContent=cwText}
 function cwCut(){cw.stop();if(!isCw())return;clearTimeout(cutT);cutT=setTimeout(()=>send("ptt",false),1000)}   // SWR-lukko aukeaa vasta tauon jälkeen
-const ready=()=>own&&st.link&&isCw();
+const ready=()=>own&&st.link&&isCw()&&!onPhone;
 function press(k,on,when){if(on&&msgStop())return;if(on&&!ready())return;if(on)sound();if(on&&raf){cancelAnimationFrame(raf);raf=0}if(on&&k==="1"&&navigator.vibrate)navigator.vibrate(8);$({".":"kDit","-":"kDah","1":"kOne"}[k]).classList.toggle("on",on);k==="1"?cw.straight(on,when):cw.paddle(k,on)}
 for(const [id,k] of [["kDit","."],["kDah","-"],["kOne","1"]]){const b=$(id);b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}press(k,true,e.timeStamp)};for(const n of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(n,e=>b.classList.contains("on")&&press(k,false,e.timeStamp));b.oncontextmenu=e=>e.preventDefault()}
 function cwEnd(){cw.stop();for(const id of ["kDit","kDah","kOne"])$(id).classList.remove("on")}

@@ -27,8 +27,8 @@ function sendGain(){clearTimeout(gainT);gainT=setTimeout(()=>{send("mboost",10**
 function showMic(){const n=micName(),g=micGain();$("mgain").value=g;$("mgain").disabled=!n;txt($("mgainTxt"),"+"+g);$("mtone").value=micTone();$("mtone").disabled=!n;txt($("mtoneTxt"),"+"+micTone());txt($("micTxt"),n?T("Käytössä: {0}",n):"");sendGain();const v=!!n&&micVoice(n);$("voiceBtn").classList.toggle("on",v);$("voiceBtn").disabled=!n;const id=n+(v?" puhelutapa":" suora");if(n&&id!==showMic.last){showMic.last=id;const q=mic.getAudioTracks()[0].getSettings();send("cwlog","mikrofoni: "+id+" "+(q.sampleRate||"?")+" Hz, kaiunpoisto "+q.echoCancellation)}}
 $("mgain").oninput=e=>{const n=micName();if(!n)return;P.mg={...P.mg,[n]:+e.target.value};keep();showMic()};
 $("mtone").oninput=e=>{const n=micName();if(!n)return;P.mt={...P.mt,[n]:+e.target.value};keep();showMic()};
-async function swapMic(){if(micBusy||tx||!listening)return;micBusy=true;
-  try{if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;const s=await openMic();if(!listening){s.getTracks().forEach(t=>t.stop());return}mic=s;await call()}
+async function swapMic(){if(micBusy||tx||!listening||onPhone)return;micBusy=true;
+  try{if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;const s=await openMic();if(!listening||onPhone){s.getTracks().forEach(t=>t.stop());return}mic=s;await call()}
   catch(_){toast(T("Mikrofoni ei auennut"))}finally{micBusy=false;showMic()}}
 $("voiceBtn").onclick=async()=>{const n=micName();if(tx||micBusy||!n)return;P.mv={...P.mv,[n]:!micVoice(n)};keep();await swapMic()};
 $("micBtn").onclick=async()=>{if(tx||micBusy)return;if(!listening||!mic){toast(T("Paina ensin Kuuntele"));return}
