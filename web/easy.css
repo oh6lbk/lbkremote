@@ -30,3 +30,5 @@
 .half #easy{display:flex;flex-direction:column;gap:8px}.half .eL,.half .eR{height:auto;gap:6px}.half .eL{flex:none}.half .eR{flex:1;min-height:0}.half .eL>.eRow:nth-child(5),.half .eMet,.half .eR>:not(.eAir){display:none!important}
 .half #easy .eFreq{font-size:clamp(44px,min(15vw,19vh),90px);line-height:1}.half #easy .eArr,.half #easy .eBand{height:clamp(44px,15vh,72px)}.half #easy .eArr{flex:none;font-size:34px}.half .eL>.eRow:nth-child(4){flex:none;min-height:0}.half #easy .eNavi{font-size:17px;line-height:1.1}.half .eAir{min-height:70px}
 @media (max-height:300px){.half .eTop{display:none}}
+#easy .eHush{padding:2px;line-height:1.1}#easy .eHush small{font-size:14px;line-height:1.05}#easy .eHush b{font-size:17px}
+@media (max-height:720px){#easy .eHush{height:56px}#easy .eHush~*,#easy .eR>.eRow button{height:56px}}

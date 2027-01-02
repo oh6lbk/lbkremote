@@ -21,7 +21,7 @@ let easySet;
   tun.onpointerdown=e=>{e.preventDefault();tunOk=false;if(!free())return;try{tun.setPointerCapture(e.pointerId)}catch(_){}tunStop();tun.classList.add("hold");tunT=setTimeout(()=>{tunStop();tunOk=true;if(free()&&send("tuner",2)){if(navigator.vibrate)navigator.vibrate(40);toast(T("Viritin virittää antennia"))}},1000)};
   tun.addEventListener("pointerup",()=>{if(!tunOk&&free())toast(T("Pidä Viritin-nappia sekunti pohjassa. Radio lähettää virityksen ajan."));tunStop()});for(const x of ["pointercancel","lostpointercapture"])tun.addEventListener(x,tunStop);addEventListener("blur",tunStop);tun.oncontextmenu=e=>e.preventDefault();
   const two=el("div","eRow");// mikrofonin taustamelu: sama valinta kuin Säädöissä, autoon vahva
-  const hushB=B("eHush","",()=>{if(!tx)$("hush").click()}),hushT=el("b");hushB.append(el("small","",T("Melunpoisto")),hushT);two.append(step,tun,hushB);
+  const hushB=B("eHush","",()=>{if(!tx)$("hush").click()}),hushT=el("b");hushB.append(el("small","",T("Tausta-melunpoisto").replace("a-m","a\u00adm")),hushT);two.append(step,tun,hushB);
   // ääni ja squelch käyttävät sivun omia liukusäätimiä
   const level=(name,input,d)=>{const r=el("div","eLv"),t=el("b"),go=n=>{const i=input(),v=Math.max(+i.min,Math.min(+i.max,+i.value+n));if(v!==+i.value){i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}))}r._draw()};
     const a=B("","−",()=>go(-d)),b=B("","+",()=>go(d));a.setAttribute("aria-label",T(name)+" −");b.setAttribute("aria-label",T(name)+" +");r.append(a,t,b);r._draw=()=>txt(t,T(name)+" "+input().value+(name==="Teho"?"\u00a0%":""));return r};
