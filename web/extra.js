@@ -49,7 +49,7 @@ $("qCall").oninput=worked;
 $("qForm").onsubmit=e=>{e.preventDefault();send("qso",0,{call:$("qCall").value,sent:$("qSent").value,got:$("qGot").value,note:$("qNote").value})||toast(T("Ei yhteyttä palvelimeen"));document.activeElement.blur()};
 function onSaved(m){toast(T("Tallennettu: {0}",m.call));for(const id of ["qCall","qNote","qSent","qGot"])$(id).value="";$("qInfo").textContent="";rst()}
 // ---------- versio ----------
-function onVer(m){$("verTxt").textContent=T("Versio {0}",m.v);$("verNew").hidden=!m.new;if(m.new)$("verHead").textContent=T("Uusi versio {0} saatavilla",m.new);
+function onVer(m){if(window.LbkApp&&LbkApp.placeName)LbkApp.placeName(m.pi===false?"Tietokone":"Raspberry");$("verTxt").textContent=T("Versio {0}",m.v);$("verNew").hidden=!m.new;if(m.new)$("verHead").textContent=T("Uusi versio {0} saatavilla",m.new);
   // sovelluksen oma versio; selaimessa tämä osa ei näy
   $("haltRow").hidden=m.pi===false;const has=window.LbkApp?LbkApp.version():"",app=has&&m.app&&newer(m.app.v,has);$("appNew").hidden=!app;$("verDot").hidden=$("appDot").hidden=!m.new&&!app;
   if(has)$("verTxt").textContent+=" · "+T("Sovellus {0}",has);if(app){$("appHead").textContent=T("Sovelluksen uusi versio {0} saatavilla",m.app.v);$("appGet").href=m.app.u}}

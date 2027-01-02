@@ -14,7 +14,7 @@ let easySet;
   const arrow=(n,s,name)=>{const b=B("eArr",s);b.setAttribute("aria-label",T(name));let t;const stop=()=>clearTimeout(t),one=()=>{if(free()){if(scan.on)send("scan",false);turn(n)}else stop()};
     b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}stop();const go=()=>{t=setTimeout(go,120);one()};t=setTimeout(go,450);one()};
     for(const x of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(x,stop);addEventListener("blur",stop);b.onclick=e=>{if(!e.detail)one()};b.oncontextmenu=e=>e.preventDefault();return b};
-  bandB.append(el("small","",T("Bandi")),bandT);const arrows=el("div","eRow");arrows.append(arrow(-1,"◀","Taajuus alas"),bandB,arrow(1,"▶","Taajuus ylös"));
+  bandB.append(el("small","",T("Bandi")),bandT);const arrows=el("div","eRow");arrows.append(arrow(-1,"◀","Taajuus alas"),bandB,B("eMemB",T("Muistit"),()=>openM()),arrow(1,"▶","Taajuus ylös"));
   const modes=el("div","eRow");for(const m of ["LSB","USB","CW","FM"])modes.append(B("",m,()=>{if(free())send("mode",m,{data:false})}));
   const STEPS=[100,1000,5000,10000,12500],step=B("","",()=>{P.step=STEPS[(STEPS.indexOf(P.step)+1)%STEPS.length];keep();show()});
   // viritin lähettää kantoaaltoa: siksi sitä pidetään sekunti pohjassa, eikä lyhyt osuma tee mitään
@@ -35,10 +35,18 @@ let easySet;
   const side=el("div","eSide"),naviB=B("eNavi",T("Navi"),()=>{if(tx||st.tx)return;if(halfOn)naviFull();else if(free()&&naviGo)naviGo()});let halfOn=false;naviB.hidden=!window.naviGo;const mapB=B("eNavi",T("Iso kartta"),()=>naviMap());mapB.hidden=true;side.append(naviB,mapB,lockB);air.append(big,side);
   const L=el("div","eL"),R=el("div","eR");L.append(top,freq,met,arrows,modes);const duo=el("div","eDuo");duo.append(vol,pow);R.append(two,duo,sql,spd,air);
   const bands=el("div","eBands");bands.hidden=true;for(const b of BANDS)bands.append(B("",b[0]+" m",()=>{bands.hidden=true;if(free())goBand(b)}));bands.append(B("eBack",T("Takaisin"),()=>{bands.hidden=true}));
-  box.append(L,R,bands);$("app").prepend(box);
+  // radion muistit isoina nappeina; haetaan radiosta itse, jos niitä ei ole vielä haettu
+  const memBox=el("div","eMems"),memL=el("div","eMemL"),memF=el("div","eRow");memBox.hidden=true;let askedM=0;
+  function openM(){if(!free())return;if(scan.on)send("scan",false);if(!mems.size){askedM=Date.now();send("mems")}memBox.hidden=false;drawM()}
+  function drawM(){if(memBox.hidden)return;memL.replaceChildren();const l=[...mems.values()].filter(m=>!m.empty).sort((a,b)=>a.ch-b.ch);
+    if(!l.length)memL.append(el("p","",T(mems.size&&Date.now()-askedM>8000?"Muistit ovat tyhjiä.":"Haetaan muistit radiosta")));
+    for(const m of l){const b=B("","",()=>{memBox.hidden=true;if(free())send("recall",m.ch)});b.append(el("small","",m.ch+" · "+(m.name||m.mode)),el("b","",(m.freq/1e6).toFixed(3).replace(".",",")));memL.append(b)}}
+  memF.append(B("eBack",T("Takaisin"),()=>{memBox.hidden=true}),B("",T("Tallenna"),()=>{if(free())$("memSave").click()}),B("",T("Hae uudelleen"),()=>{if(free()){askedM=Date.now();send("mems");toast(T("Haetaan muistit radiosta"))}}));
+  memBox.append(memL,memF);{const f=showMem;showMem=()=>{f();setTimeout(drawM,0)}}
+  box.append(L,R,bands,memBox);$("app").prepend(box);
   const moved=[$("ptt"),$("keys")],marks=moved.map(()=>document.createComment(""));let on=false,asked=null;
   function enter(){if(on||root.classList.contains("rig"))return;on=true;root.classList.add("easy");moved.forEach((e,i)=>{e.before(marks[i]);air.append(e)});box.hidden=false;if(scan.on)send("scan",false)}
-  function leave(){if(!on)return;on=false;root.classList.remove("easy");moved.forEach((e,i)=>marks[i].replaceWith(e));box.hidden=true;bands.hidden=true}
+  function leave(){if(!on)return;on=false;root.classList.remove("easy");moved.forEach((e,i)=>marks[i].replaceWith(e));box.hidden=true;bands.hidden=memBox.hidden=true}
   // napin siirto katkaisisi painalluksen seurannan, joten lähetys lopetetaan ensin
   function set(v){if(tx||st.tx)return;unkey();cwEnd();if(typing||P.big)typeLeave();if(document.activeElement)document.activeElement.blur();P.easy=v;keep();if(!v)leave();dispatchEvent(new Event("resize"));if(v)enter();show()}
   function draw(){if(!on)return;const s=String(now()).padStart(7,"0"),live=ws&&ws.readyState===1,air1=tx||st.tx||playing!==null,
@@ -53,7 +61,7 @@ let easySet;
     if(!air1&&halfOn!==!!window.naviSplit){halfOn=!!window.naviSplit;root.classList.toggle("half",halfOn);txt(naviB,T(halfOn?"Iso radio":"Navi"))}mapB.hidden=!halfOn||!window.naviMap;box.classList.toggle("off",!free());txt(big,T(need||"–"));big.hidden=!need;big.classList.toggle("dim",!live||onPhone);
     // PTT tulee juuri painetun napin paikalle: lyhyt tauko, jottei toinen napautus lähetä vahingossa
     if(asked!==need){const was=asked;asked=need;if(was&&!need){air.classList.add("wait");setTimeout(()=>air.classList.remove("wait"),1000)}}air.classList.toggle("need",!!need)}
-  {const f=show;show=()=>{f();draw()}}{const f=showTx;showTx=()=>{f();draw()}}
+  {const f=show;show=()=>{f();draw()}}{const f=showTx;showTx=()=>{f();if(tx)bands.hidden=memBox.hidden=true;draw()}}
   setInterval(()=>{if(on&&!document.hidden)draw()},120);
   easySet=set;
   if(P.easy){dispatchEvent(new Event("resize"));enter()}show()}

@@ -1,11 +1,12 @@
 "use strict";
-const $=id=>document.getElementById(id),st={},P=Object.assign({vol:100,hush:1,tab:"tune",step:100,three:true,light:false},JSON.parse(localStorage.getItem("lbk")||"{}"));
+const $=id=>document.getElementById(id),st={},P=Object.assign({vol:100,hush:1,tab:"tune",step:100,three:true,light:false},JSON.parse(localStorage.getItem("lbk")||"{}"),window.LbkApp&&LbkApp.prefs?JSON.parse(LbkApp.prefs()||"{}"):{});
 // kieli: vanhoilla laitteilla suomi, uusilla selaimen kielen mukaan
 if(P.en===undefined)P.en=!localStorage.getItem("lbk")&&!(navigator.languages||[]).some(l=>/^fi/i.test(l));
 const T=(s,...v)=>(P.en&&EN[s]||s).replace(/\{(\d)\}/g,(_,i)=>v[i]);
 if(P.en){document.documentElement.lang="en";const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode,s=n.data.trim();if(EN[s])n.data=n.data.replace(s,()=>EN[s])}for(const e of document.querySelectorAll("[aria-label]"))e.setAttribute("aria-label",T(e.getAttribute("aria-label")))}
 const txt=(e,s)=>{if(e.textContent!==s)e.textContent=s};   // samaa tekstiä ei kirjoiteta uudelleen
-const keep=()=>localStorage.setItem("lbk",JSON.stringify(P));
+const keep=()=>{const s=JSON.stringify(P);localStorage.setItem("lbk",s);if(window.LbkApp&&LbkApp.setPrefs)LbkApp.setPrefs(s)};if(window.LbkApp&&LbkApp.prefs&&!LbkApp.prefs())keep();
+let txBad=false;     // lähetys katkesi muusta syystä kuin käyttäjän lopettamana (beep.js)
 let ws,my,own=false,pc,mic,tx=false,lvl={rx:0,tx:0},mems=new Map(),busy=false,retry=0;
 // puhelun aikana mikään ei lähetä: lukko on tässä, jotta se koskee jokaista lähetystapaa
 let onPhone=false;const airs=(a,v,x)=>a==="ptt"||a==="tuner"&&v===2||a==="type"&&x&&x.go?!!v:["msg","cw","cwkey","tone","rec"].includes(a);
@@ -42,14 +43,14 @@ function connect(){heard=Date.now();const w=ws=new WebSocket(`${location.protoco
     else if(m.k==="busy"){busy=true;showOwn()}
     else if(m.k==="mem"){mems.set(m.m.ch,m.m);showMem()}
     else if(m.k==="who"){if(m.id!==my)unkey(true)}
-    else if(m.k==="cut"){unkey();cwCut();toast(T({swr:"Lähetys lopetettiin: SWR on yli 3. Tarkista antenni.",aika:"Lähetys lopetettiin: 3 minuuttia tuli täyteen.",yhteys:"Lähetys lopetettiin: yhteys katkesi hetkeksi.",usb:"Radion USB-yhteys katkesi lähetyksen aikana. Jos radio jäi lähettämään, sammuta se virtanapista. Pienennä tehoa.",teho:"Radion USB-yhteys katkesi lähetyksen aikana, joten teho pudotettiin puoleen: {0} %."}[m.why],st.power))}
-    else if(m.k==="err"){unkey();cwCut();toast(T(m.t));showOwn()}
+    else if(m.k==="cut"){txBad=true;unkey();cwCut();toast(T({swr:"Lähetys lopetettiin: SWR on yli 3. Tarkista antenni.",aika:"Lähetys lopetettiin: 3 minuuttia tuli täyteen.",yhteys:"Lähetys lopetettiin: yhteys katkesi hetkeksi.",usb:"Radion USB-yhteys katkesi lähetyksen aikana. Jos radio jäi lähettämään, sammuta se virtanapista. Pienennä tehoa.",teho:"Radion USB-yhteys katkesi lähetyksen aikana, joten teho pudotettiin puoleen: {0} %."}[m.why],st.power))}
+    else if(m.k==="err"){txBad=true;unkey();cwCut();toast(T(m.t));showOwn()}
     else if(onExtra[m.k])onExtra[m.k](m)
     else if(m.k==="cw"){cwShow(m.t);typeSent(m.t)}
     else if(m.k==="rtc"&&pc)pc.setRemoteDescription({type:"answer",sdp:m.sdp}).then(thin).catch(e=>toast(T("Ääni: ")+e.message))};
   ws.onclose=()=>lost(w)}
 function lost(w){if(w!==ws)return;ws=null;w.onmessage=w.onclose=null;w.close();if(!lostAt)lostAt=heard;if(own)had=true;own=false;
-  unkey(true);cw.stop();typeEnd();msgDone();recStop(false);$("net").textContent=T("yhteys poikki, yritetään uudelleen");$("net").className="state";drop();if(!away)again(Math.min(8000,500*2**retry++))}
+  txBad=true;unkey(true);cw.stop();typeEnd();msgDone();recStop(false);$("net").textContent=T("yhteys poikki, yritetään uudelleen");$("net").className="state";drop();if(!away)again(Math.min(8000,500*2**retry++))}
 // yhteys voi kuolla hiljaa (puhelin nukkui, verkko vaihtui): palvelimelta kuuluu aina jotain 2 sekunnin välein
 const alive=()=>{if(ws&&Date.now()-heard>7000)lost(ws)};setInterval(alive,1000);
 addEventListener("online",alive);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(alive,300)});
