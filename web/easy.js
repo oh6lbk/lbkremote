@@ -4,7 +4,7 @@
 let easySet;
 {const root=document.documentElement,B=(cls,s,act)=>{const b=el("button",cls,s);if(act)b.onclick=act;return b},free=()=>own&&st.link&&!tx&&!st.tx&&!onPhone;
   const box=el("div");box.id="easy";box.hidden=true;
-  const top=el("div","eTop"),mode=el("b"),state=el("span"),leaveB=B("viewBtn",T("Näkymä"));
+  const top=el("div","eTop"),mode=el("b"),state=el("span"),leaveB=B("viewBtn",T("Valikko"));
   // Bluetooth-mikrofonin PTT-painike (Inrico): väri kertoo yhteyden. Auki olevaa yhteyttä ei katkaista vahingossa
   const bt=B("eBt","",()=>{if(tx||st.tx)return;if(wirePlugged()){$("wireBtn").click();return}if(btState()===2&&!confirm(T("Katkaistaanko Bluetooth-mikrofonin yhteys?")))return;$("btSpp").click()});let btWas=btState();bt.append(el("i"),el("span","",T("Mikki")));
   top.append(mode,state,bt,leaveB);state.setAttribute("role","status");
