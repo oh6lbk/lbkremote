@@ -139,7 +139,7 @@ If the page does not open, first check that Tailscale is on in the phone and use
 
 ### Updating and power cuts
 
-**To update**, run the command in part C again. Settings and PIN are kept. The *Set* tab tells when there is a new version (off: `update_check = no`).
+**To update** when there is a new version, press *Set* → *Program* → *Update*. The program fetches it from GitHub, tries it and restarts. If the new version does not start, the old one comes back by itself. Settings and PIN are kept. The button is in version 0.9.21 and later. Older versions are updated with the command in part C, which also always works. To turn off the notice about new versions: `update_check = no`.
 
 The Raspberry Pi and the program start by themselves when the power returns. Before unplugging, press *Set* → *Program* → *Shut down the Raspberry Pi*, type `SHUTDOWN` and wait until the green light no longer blinks. A sudden power cut can sometimes damage the memory card.
 
@@ -166,7 +166,7 @@ The radio is connected to the computer, and you can use it on the same computer,
 - **If the received sound is distorted**, press *Set* → *Listening* → *Correct the level*. Windows often amplifies the sound of the radio too much.
 - **Do not choose the radio (*USB Audio CODEC*) as the default speaker in Windows.** Otherwise the sounds of the computer can be heard in your transmission.
 - If the radio is not found, install the Icom USB driver from Icom's website and close other radio programs.
-- To update, run the same command again. Close the program first. Settings and PIN are kept.
+- To update, run the same command again. Close the program first. From version 0.9.21 on, the button *Set* → *Program* → *Update* is enough. Settings and PIN are kept.
 - To remove, delete the folder `LBKREMOTE` in your user folder and the desktop icon. Your own data is in `.config\lbkremote`. If you use Tailscale: `tailscale serve --https=8443 off`.
 
 ### A Linux computer instead of a Raspberry Pi

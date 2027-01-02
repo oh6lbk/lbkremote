@@ -18,7 +18,7 @@ from aiohttp import WSMsgType, web
 from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from . import audio, civ, decode, extras, ownnet, scan, trial
+from . import audio, civ, decode, extras, ownnet, renew, scan, trial
 from .radio import Radio
 from .settings import S, save
 
@@ -136,6 +136,12 @@ class Services:
     async def halt(self, how):
         return (await self._run('sudo', '-n', *self.HALT[how]))[0] == 0
 
+    def restart(self):
+        """Lopettaa ohjelman siististi; systemd tai lbk.winrun käynnistää sen heti uudelleen."""
+        def stop():
+            raise web.GracefulExit
+        asyncio.get_running_loop().call_later(0.5, stop)        # ilmoitus ehtii sivuille
+
 
 class Client:
     def __init__(self, ws):
@@ -188,7 +194,7 @@ class Station:
         self.lock = asyncio.Lock()
         home = home or os.path.expanduser('~/.config/lbkremote')
         self.msgs, self.log, self.spots = extras.Messages(home), extras.Log(home), extras.Spots()
-        self.updates, self.keeps = extras.Updates(), extras.Keeps(home)
+        self.updates, self.keeps, self.renewing = extras.Updates(), extras.Keeps(home), False
         self.scan, self.playback.scale = scan.Scan(self), self._speech_scale
         self.msg_task, self.msg_owner = None, None
         self.last_seen, self.last_pic = time.monotonic(), 0.0
@@ -251,6 +257,45 @@ class Station:
             self.broadcast({'k': 'halt', 'how': None})
             why = 'Raspberry ei totellut'
         c.send({'k': 'err', 't': why})
+
+    async def renew(self, c, version):
+        """Päivittää ohjelman. Radiota voi kuunnella latauksen ajan; se vapautetaan vasta vaihdon hetkellä."""
+        def busy():
+            if self.radio and (self.radio.keyer.on or self.radio.state.get('tx')):
+                return 'Lähetys on päällä. Lopeta se ensin.'
+            if any(x is not c for x in self.clients.values()):
+                return 'Toinen laite on yhteydessä. Sulje LBKREMOTE siitä ensin.'
+
+        def check():
+            if why := busy():
+                raise renew.Fail(why)
+
+        u = self.updates
+        if self.renewing or not u.can or not u.new or version != u.new:
+            return
+        self.renewing = True
+        try:
+            check()
+            log.info('sivu %s: päivitys versioon %s', c.id, version)
+            self.broadcast({'k': 'renew', 's': 'load'})
+            data = await asyncio.to_thread(renew.fetch, version)
+            self.broadcast({'k': 'renew', 's': 'try'})
+            await asyncio.to_thread(renew.unpack, data)
+            await asyncio.to_thread(renew.check, version)
+            check()
+            await self.give(start_other=False)
+            await asyncio.to_thread(renew.swap, version)
+            self.broadcast({'k': 'renew', 's': 'boot'})
+            self.sv.restart()
+        except renew.Fail as e:
+            log.info('päivitys: %s (%s)', e, e.__cause__)
+            self.renewing = False
+            self.broadcast({'k': 'renew', 's': None})
+            c.send({'k': 'err', 't': str(e)})
+        except BaseException:
+            self.renewing = False
+            self.broadcast({'k': 'renew', 's': None})
+            raise
 
     def tell_owner(self):
         self.broadcast({'k': 'own', 'on': bool(self.radio)})
@@ -440,6 +485,9 @@ class Station:
             return
         if a == 'halt' and v in ('off', 'boot'):
             await self.halt(c, v)
+            return
+        if a == 'renew' and isinstance(v, str):
+            await self.renew(c, v)
             return
         if a == 'mboost' and isinstance(v, (int, float)):
             c.amp.gain = float(max(1.0, min(audio.MAX_BOOST, v)))
@@ -1104,7 +1152,7 @@ def make_app(station, pin):
                         continue
                 except ValueError:
                     continue
-                if m.get('a') in ('rtc', 'take', 'give', 'halt'):   # hitaat: PTT ei saa jäädä niiden taakse
+                if m.get('a') in ('rtc', 'take', 'give', 'halt', 'renew'):   # hitaat: PTT ei saa jäädä niiden taakse
                     t = asyncio.create_task(safe(c, m))
                     jobs.add(t)
                     t.add_done_callback(jobs.discard)
@@ -1177,6 +1225,7 @@ def main():
         from . import winrun
         winrun.watch(lambda: station.radio and station.radio.stop())
     station.updates.on = S['update_check'].lower() not in ('no', 'ei', '0', 'off', 'false')
+    renew.watch(a.port)
     serve(station, Pin(a.config), a.port)
 
 

@@ -166,6 +166,7 @@ class FakeServices:
     allowed = works = True
     async def may_halt(self, how): return self.allowed
     async def halt(self, how): self.calls.append(how); return self.works
+    def restart(self): self.calls.append('restart')
 
 
 # 440 Hz oikeassa tahdissa / kaikki vastaan

@@ -49,12 +49,19 @@ $("qCall").oninput=worked;
 $("qForm").onsubmit=e=>{e.preventDefault();send("qso",0,{call:$("qCall").value,sent:$("qSent").value,got:$("qGot").value,note:$("qNote").value})||toast(T("Ei yhteyttä palvelimeen"));document.activeElement.blur()};
 function onSaved(m){toast(T("Tallennettu: {0}",m.call));for(const id of ["qCall","qNote","qSent","qGot"])$(id).value="";$("qInfo").textContent="";rst()}
 // ---------- versio ----------
-function onVer(m){if(window.LbkApp&&LbkApp.placeName)LbkApp.placeName(m.pi===false?"Tietokone":"Raspberry");$("verTxt").textContent=T("Versio {0}",m.v);$("verNew").hidden=!m.new;if(m.new)$("verHead").textContent=T("Uusi versio {0} saatavilla",m.new);
+let ver=null,renewing=null;
+function onVer(m){
+  // ohjelma päivittyi: sivukin haetaan uudelleen, ja kuuntelu jatkuu itsestään
+  if(ver&&ver.v!==m.v&&!tx){location.reload();return}ver=m;renewing=null;showRenew();
+  if(window.LbkApp&&LbkApp.placeName)LbkApp.placeName(m.pi===false?"Tietokone":"Raspberry");$("verTxt").textContent=T("Versio {0}",m.v);$("verNew").hidden=!m.new;if(m.new)$("verHead").textContent=T("Uusi versio {0} saatavilla",m.new);
   // sovelluksen oma versio; selaimessa tämä osa ei näy
   $("haltRow").hidden=m.pi===false;const has=window.LbkApp?LbkApp.version():"",app=has&&m.app&&newer(m.app.v,has);$("appNew").hidden=!app;$("verDot").hidden=$("appDot").hidden=!m.new&&!app;
   if(has)$("verTxt").textContent+=" · "+T("Sovellus {0}",has);if(app){$("appHead").textContent=T("Sovelluksen uusi versio {0} saatavilla",m.app.v);$("appGet").href=m.app.u}}
 function newer(a,b){a=a.split(".").map(Number);b=b.split(".").map(Number);for(let i=0;i<Math.max(a.length,b.length);i++)if((a[i]||0)!==(b[i]||0))return(a[i]||0)>(b[i]||0);return false}
-const onExtra={ver:onVer,msgs:m=>{msgs=m;showMsgs()},msg:onMsg,dx:onDx,log:onLog,worked:onWorked,saved:onSaved};
+function showRenew(){const m=ver,bad=!!m.back&&m.back===m.new;$("verGo").hidden=!m.can||bad;$("verCmd").hidden=m.can&&!bad;$("verBad").hidden=!bad;if(bad)txt($("verBad"),T("Versio {0} ei käynnistynyt tässä laitteessa, joten vanha palautettiin.",m.back));
+  $("renewBtn").disabled=!!renewing;txt($("renewTxt"),T({load:"Ladataan uutta versiota…",try:"Kokeillaan uutta versiota…",boot:"Ohjelma käynnistyy uudelleen. Sivu palaa itsestään."}[renewing]||"Kestää pari minuuttia. Asetukset ja PIN säilyvät."))}
+$("renewBtn").onclick=()=>{if(tx||st.tx){toast(T("Vapauta PTT ensin"));return}if(ver&&ver.new&&confirm(T("Päivitetäänkö ohjelma versioon {0}? Radio on hetken poissa käytöstä.",ver.new)))send("renew",ver.new)};
+const onExtra={renew:m=>{renewing=m.s;if(ver)showRenew()},ver:onVer,msgs:m=>{msgs=m;showMsgs()},msg:onMsg,dx:onDx,log:onLog,worked:onWorked,saved:onSaved};
 
 // ---------- CW-lukija: Raspberry kirjoittaa kuullun sähkötyksen tekstinä ----------
 let rdText="";

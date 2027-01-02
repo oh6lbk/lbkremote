@@ -18,7 +18,7 @@ from aiohttp import ClientSession, WSMsgType, web
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamError
 
-from lbk import VERSION, audio, civ, clean, decode, extras, ownnet, radio, server, settings, scan, trial
+from lbk import VERSION, audio, civ, clean, decode, extras, ownnet, radio, renew, server, settings, scan, trial
 from tests import sim
 
 
@@ -412,6 +412,70 @@ class Reading(unittest.TestCase):
         self.assertEqual(read(np.concatenate([audio.tone(i * 960, hz=600) for i in range(400)]))[0].strip(), '')
 
 
+def package(version, **change):
+    """Julkaisun paketti tästä ohjelmasta; change: polku -> uusi sisältö, None = poistetaan."""
+    import tarfile
+    top, b = pathlib.Path(__file__).resolve().parent.parent, io.BytesIO()
+    files = {str(f.relative_to(top)).replace(os.sep, '/'): f.read_bytes() for d in ('lbk', 'web') for f in (top / d).rglob('*') if f.is_file() and '__pycache__' not in f.parts}
+    files.update({'LICENSE': b'x', 'README.md': b'x', 'lbk/__init__.py': b"VERSION = '%s'\n" % version.encode(), **change})
+    with tarfile.open(fileobj=b, mode='w:gz') as t:
+        for n, d in files.items():
+            if d is not None: i = tarfile.TarInfo('lbkremote-%s/%s' % (version, n)); i.size = len(d); t.addfile(i, io.BytesIO(d))
+    return b.getvalue()
+
+
+class Renew(unittest.TestCase):
+    def setUp(self):
+        self.d = pathlib.Path(tempfile.mkdtemp())
+        for p in ('lbk', 'web'): (self.d / p).mkdir(); (self.d / p / 'vanha.txt').write_text('1')
+        (self.d / 'LICENSE').write_text('vanha'); (self.d / 'oma.txt').write_text('1')
+
+    def old(self): return all((self.d / p / 'vanha.txt').exists() for p in ('lbk', 'web')) and (self.d / 'LICENSE').read_text() == 'vanha'
+
+    def test_new_version_takes_over(self):
+        renew.unpack(package('9.1'), self.d); self.assertFalse((self.d / 'uusi/README.md').exists()); renew.check('9.1', self.d); self.assertTrue(self.old())
+        renew.swap('9.1', self.d); self.assertIn('9.1', (self.d / 'lbk/__init__.py').read_text()); self.assertFalse((self.d / 'lbk/vanha.txt').exists()); self.assertTrue((self.d / 'oma.txt').exists()); self.assertFalse((self.d / 'uusi').exists())
+        self.assertFalse(renew.after(self.d)); self.assertFalse(self.old())                                            # vanha pysähtyi vaihtoa varten
+        import http.server, threading
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self): self.send_response(200); self.end_headers()
+            def log_message(self, *a): pass
+        h = http.server.HTTPServer(('127.0.0.1', 0), H); threading.Thread(target=h.serve_forever, daemon=True).start()
+        renew.watch(h.server_port, self.d).join(25); h.shutdown(); h.server_close()
+        self.assertFalse((self.d / 'vanha').exists()); self.assertFalse(renew.after(self.d)); self.assertFalse(self.old()); self.assertIsNone(renew.watch(1, self.d))
+
+    def test_broken_start_brings_old_back(self):
+        renew.unpack(package('9.1'), self.d); renew.swap('9.1', self.d); self.assertFalse(renew.after(self.d)); self.assertTrue(renew.after(self.d))
+        self.assertTrue(self.old()); self.assertEqual(renew.failed(self.d), '9.1'); self.assertFalse((self.d / 'vanha').exists()); self.assertFalse(renew.after(self.d)); self.assertTrue(self.old())
+        with mock.patch.object(renew, 'TRIAL', 2), mock.patch.object(renew.os, '_exit') as end:             # käynnistyi mutta ei vastaa
+            renew.unpack(package('9.1'), self.d); renew.swap('9.1', self.d); renew.watch(1, self.d).join(15); end.assert_called_once_with(1)
+
+    def test_bad_package_changes_nothing(self):
+        import tarfile
+        def refused(why, data, version='9.1'):
+            with self.assertRaisesRegex(renew.Fail, why): renew.unpack(data, self.d); renew.check(version, self.d)
+            self.assertTrue(self.old())
+        refused('viallinen', b'ei paketti'); refused('viallinen', package('9.1')[:20000]); refused('viallinen', package('9.1', **{'web/index.html': None}))
+        refused('ei toimi', package('9.0')); refused('ei toimi', package('9.1', **{'lbk/server.py': b'import puuttuva_kirjasto'}))
+        refused('asennuskomennolla', package('9.1', **{'lbk/renew.py': b'INSTALL = 99\n'}))
+        for name in ('lbk/../../ulos', 'web/..', 'lbk/a b', 'lbk//ulos'): refused('viallinen', package('9.1', **{name: b'x'}))
+        self.assertFalse((self.d.parent / 'ulos').exists())
+        b = io.BytesIO()
+        with tarfile.open(fileobj=b, mode='w:gz') as t: i = tarfile.TarInfo('x/web/linkki'); i.type = tarfile.SYMTYPE; i.linkname = '/etc/passwd'; t.addfile(i)
+        refused('viallinen', b.getvalue())
+        with self.assertRaises(renew.Fail): renew.fetch('9.1', 'http://127.0.0.1:1/%s')
+
+    def test_failed_swap_restores(self):
+        renew.unpack(package('9.1'), self.d); real = renew.move
+        def bad(a, b):
+            if 'uusi' in str(a) and 'web' in str(a): raise OSError('levy')
+            return real(a, b)
+        with mock.patch.object(renew, 'move', bad), self.assertRaises(renew.Fail): renew.swap('9.1', self.d)
+        self.assertTrue(self.old()); self.assertFalse(renew.after(self.d)); self.assertTrue(self.old())
+
+    def test_only_when_restarted_by_service(self): self.assertFalse(renew.can())
+
+
 class Reading2(unittest.TestCase):
     def test_cw_reader_radio_agc_sags_marks(self):
         """Oikeasta radiosta mitattu: AGC painaa viivan nopeasti neljännekseen, ja merkit kuuluvat pitempinä kuin välit."""
@@ -621,6 +685,19 @@ class EndToEnd(Page):
         self.assertEqual(self.sv.calls, ['stop', 'off']); self.assertIn({'k': 'halt', 'how': 'off'}, self.seen); self.assertEqual(len(errs()), 2)
         self.sv.works = False; await ws.send_json({'a': 'halt', 'v': 'boot'}); self.assertTrue(await self.until(lambda: len(errs()) == 3)); self.assertEqual(self.sv.calls[-1], 'boot'); self.assertIn({'k': 'halt', 'how': None}, self.seen)
 
+    async def test_renew(self):
+        ws = await self.join(); await self.st.take(); self.assertTrue(await self.until(lambda: self.st.radio.state['link'])); errs = lambda: [x['t'][:10] for x in self.seen if isinstance(x, dict) and x['k'] == 'err']
+        u, got = self.st.updates, []; steps = lambda: [x['s'] for x in self.seen if isinstance(x, dict) and x['k'] == 'renew']
+        def fetch(v): got.append(v); return b''
+        with mock.patch.object(renew, 'fetch', fetch), mock.patch.object(renew, 'unpack'), mock.patch.object(renew, 'check') as check, mock.patch.object(renew, 'swap') as swap:
+            go = lambda v='9.1': ws.send_json({'a': 'renew', 'v': v})
+            await go(); await asyncio.sleep(.2); u.new = '9.1'; await go(); await asyncio.sleep(.2); u.can = True; await go('9.2'); await asyncio.sleep(.3); self.assertEqual(got, [])          # ei lupaa, ei uutta tai väärä numero
+            self.st.radio.press('muu'); await go(); self.assertTrue(await self.until(lambda: errs() == ['Lähetys on'])); self.st.radio.release('muu'); self.assertEqual(got, [])
+            s2 = ClientSession(headers={'Cookie': 'lbk=' + self.pin.new_session()}); w2 = await s2.ws_connect(self.url + '/ws'); self.assertTrue(await self.until(lambda: len(self.st.clients) == 2))
+            await go(); self.assertTrue(await self.until(lambda: len(errs()) == 2)); self.assertEqual(got, []); await w2.close(); await s2.close(); self.assertTrue(await self.until(lambda: len(self.st.clients) == 1))
+            check.side_effect = renew.Fail('Päivitys on viallinen'); await go(); self.assertTrue(await self.until(lambda: len(errs()) == 3)); self.assertIsNotNone(self.st.radio); swap.assert_not_called(); self.assertIsNone(steps()[-1])
+            check.side_effect = None; await go(); self.assertTrue(await self.until(lambda: 'restart' in self.sv.calls)); self.assertIsNone(self.st.radio); self.assertFalse(self.f.tx); swap.assert_called_once_with('9.1'); self.assertTrue(await self.until(lambda: steps()[-3:] == ['load', 'try', 'boot']))
+
     async def test_idle_gives_back(self):
         self.st.idle = 1; await self.st.take(); self.assertTrue(await self.until(lambda: self.sv.calls == ['stop', 'start'], 8))
 
@@ -803,7 +880,7 @@ class Extras(Page):
         n = []
         async def rel(req): n.append(1); return web.json_response([apk('v9.1', 'lbkremote-1.3.apk'), *tag('v9.0')])
         app = web.Application(); app.router.add_get('/r', rel); run = web.AppRunner(app); await run.setup(); site = web.TCPSite(run, '127.0.0.1', 0); await site.start()
-        u.url = 'http://127.0.0.1:%d/r' % site._server.sockets[0].getsockname()[1]; ver = lambda new: any(x == {'k': 'ver', 'v': VERSION, 'new': new, 'app': new and {'v': '1.3', 'u': u.FILES + '/v9.1/lbkremote-1.3.apk'}, 'pi': extras.PI} for x in self.seen if isinstance(x, dict))
+        u.url = 'http://127.0.0.1:%d/r' % site._server.sockets[0].getsockname()[1]; ver = lambda new: any(x == {'k': 'ver', 'v': VERSION, 'new': new, 'app': new and {'v': '1.3', 'u': u.FILES + '/v9.1/lbkremote-1.3.apk'}, 'pi': extras.PI, 'can': False, 'back': None} for x in self.seen if isinstance(x, dict))
         await self.join(); self.assertTrue(await self.until(lambda: ver(None))); await asyncio.sleep(.7); self.assertEqual(n, []); u.on = True
         self.assertTrue(await self.until(lambda: ver('9.1'))); await asyncio.sleep(1.2); self.assertEqual(n, [1]); await run.cleanup()
 

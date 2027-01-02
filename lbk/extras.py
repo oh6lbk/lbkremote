@@ -15,7 +15,7 @@ import av
 import numpy as np
 from aiohttp import ClientSession, ClientTimeout
 
-from . import VERSION, audio, civ
+from . import VERSION, audio, civ, renew
 
 try:
     with open(os.environ.get('LBK_MODEL', '/proc/device-tree/model'), errors='replace') as _f:
@@ -354,13 +354,14 @@ class Spots:
 
 
 class Updates:
-    """Kysyy GitHubista kerran päivässä uusimman version numeron. Ei lataa eikä asenna mitään."""
+    """Kysyy GitHubista kerran päivässä uusimman version numeron. Lataus ja asennus vain käyttäjän napista (lbk.renew)."""
     URL = 'https://api.github.com/repos/oh6lbk/lbkremote/releases?per_page=5'
     FILES = 'https://github.com/oh6lbk/lbkremote/releases/download'
 
     def __init__(self, url=URL, every=86400):
         self.url, self.every = url, every
         self.on, self.new, self.app, self.next = False, None, None, 0.0
+        self.can, self.back = renew.can(), renew.failed()       # päivitys napista; versio, joka ei käynnistynyt
 
     @staticmethod
     def number(text):
@@ -383,7 +384,7 @@ class Updates:
         return {'v': best[2], 'u': best[3]} if best else None
 
     def state(self):
-        return {'k': 'ver', 'v': VERSION, 'new': self.new, 'app': self.app, 'pi': PI}
+        return {'k': 'ver', 'v': VERSION, 'new': self.new, 'app': self.app, 'pi': PI, 'can': self.can, 'back': self.back}
 
     async def run(self, wanted, tell):
         while True:

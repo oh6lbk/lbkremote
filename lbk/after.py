@@ -1,6 +1,13 @@
 """Ajetaan palvelun pysähtyessä, myös kaatumisen jälkeen: radio vastaanotolle ja vapaaksi toiselle ohjelmalle."""
 import subprocess
 
+from . import renew
+
+try:
+    renew.after()               # päivitys, joka ei käynnistynyt, perutaan ennen muuta
+except OSError as e:
+    print('päivityksen palautus:', e)
+
 from . import civ, port
 from .settings import S
 

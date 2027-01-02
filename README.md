@@ -135,7 +135,7 @@ Jos sivu ei aukea, tarkista ensin, että puhelimessa on Tailscale päällä ja s
 
 ### Päivitys ja sähkökatkot
 
-**Päivitys** on kohdan C komento uudelleen. Asetukset ja PIN säilyvät. Ohjelma kertoo uudesta versiosta välilehdellä *Säädöt* (pois: `update_check = no`).
+**Päivitys:** kun uusi versio on tarjolla, paina *Säädöt* → *Ohjelma* → *Päivitä*. Ohjelma hakee sen GitHubista, kokeilee sitä ja käynnistyy uudelleen. Jos uusi versio ei käynnisty, vanha palautuu itsestään. Asetukset ja PIN säilyvät. Nappi on versiossa 0.9.21 ja uudemmissa. Vanhemmasta päivitetään vielä kohdan C komennolla, ja komento toimii aina muutenkin. Ilmoituksen uudesta versiosta saa pois: `update_check = no`.
 
 Raspberry ja ohjelma käynnistyvät itsestään, kun virta palaa. Ennen virtajohdon irrottamista paina *Säädöt* → *Ohjelma* → *Sammuta Raspberry*, kirjoita `SAMMUTA` ja odota, kunnes vihreä valo ei enää vilku. Äkillinen katkos voi joskus vioittaa muistikortin.
 
@@ -162,7 +162,7 @@ Radio kytketään tietokoneeseen, ja sitä voi käyttää samalla koneella, puhe
 - **Jos kuuntelu särkyy**, paina *Säädöt* → *Kuuntelu* → *Korjaa äänitaso*. Windows vahvistaa radion ääntä usein liikaa.
 - **Älä valitse radiota (*USB Audio CODEC*) Windowsin oletuskaiuttimeksi.** Muuten tietokoneen äänet voivat kuulua lähetyksessä.
 - Jos radiota ei löydy, asenna Icomin USB-ajuri Icomin sivuilta ja sulje muut radio-ohjelmat.
-- Päivitys on sama komento uudelleen. Sulje ohjelma ensin. Asetukset ja PIN säilyvät.
+- Päivitys on sama komento uudelleen. Sulje ohjelma ensin. Versiosta 0.9.21 alkaen riittää nappi *Säädöt* → *Ohjelma* → *Päivitä*. Asetukset ja PIN säilyvät.
 - Poisto: poista kansio `LBKREMOTE` käyttäjäkansiostasi ja kuvake työpöydältä. Omat tiedot ovat kansiossa `.config\lbkremote`. Jos Tailscale on käytössä: `tailscale serve --https=8443 off`.
 
 ### Linux-tietokone Raspberryn sijasta
