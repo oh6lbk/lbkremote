@@ -109,6 +109,7 @@ class Radio(threading.Thread):
         self.cw_from = 0.0
         self.unkey_at = None      # seuraava lähetyksen lopetuskomento, kunnes radio kuittaa vastaanoton
         self.lost_at = None       # yhteys katkesi lähetyksen aikana eikä radio ole vielä vahvistanut vastaanottoa
+        self.cut = None           # [teho %, seuraava pyyntö, luovutusaika]: katkon jälkeen teho puoleen, ettei sama toistu heti
         self.off = False          # käyttäjä sammutti radion
 
     # --- kutsut muista säikeistä ---
@@ -127,6 +128,8 @@ class Radio(threading.Thread):
                 return 'Radio ei vastaa'
             if self.keyer.locked:
                 return 'Vapauta PTT ensin'
+            if self.cut:
+                return 'Tehoa pienennetään, odota hetki'
             if not self.keyer.press(owner, time.monotonic(), length):
                 return 'Joku muu lähettää'
             self.cw_end = self.unkey_at = None
@@ -212,8 +215,24 @@ class Radio(threading.Thread):
                     self.unkey_at = self.lost_at = None
         if new:
             self._merge(new)
+        if self.cut and self.lost_at is None and self.state['tx'] is False:
+            self._less_power(now, 'power' in new)
         if 'swr' in new or 'po' in new:
             self._guard(now, civ.swr_value(new['swr']) if 'swr' in new else None)
+
+    def _less_power(self, now, asked):
+        """USB katkesi lähetyksen aikana, yleensä oman lähetteen vuoksi. Radio vastaa taas: teho puoleen ennen seuraavaa lähetystä."""
+        want, again, end = self.cut
+        if asked and self.state['power'] <= want + 1:
+            self.cut = None
+            log.warning('teho pudotettiin USB-katkon jälkeen: %d %%', self.state['power'])
+            self.on_event('teho')
+        elif end and now > end:
+            self.cut = None
+            log.warning('tehoa ei saatu pudotettua')
+        elif now >= again:
+            self.cut = [want, now + 0.5, end or now + 4]
+            self.send(civ.set_level('power', want), civ.frame(0x14, civ.LEVELS['power']))
 
     def _guard(self, now, swr=None):
         with self.lock:
@@ -231,6 +250,8 @@ class Radio(threading.Thread):
             if self.lost_at or self.off or not (self.keyer.on or self.state['tx']):
                 return
             self.lost_at = time.monotonic()
+            if self.state.get('power', 0) > 5:
+                self.cut = [max(5, self.state['power'] // 2), 0, 0]
             if self.keyer.on:
                 self.keyer.owner, self.keyer.locked = None, 'usb'
             self._unkey()
@@ -322,6 +343,8 @@ class Radio(threading.Thread):
             self.queue = collections.deque(f for f in self.queue if f != civ.TX_ON)
             self.queue.extend(civ.SCOPE_ON)
             self.unkey_at = opened + 0.15
+            if self.cut:
+                self.cut = [self.cut[0], 0, 0]
         next_poll, turn, slow, wait_until = 0.0, 0, 0, 0.0
         scope_at = opened       # viimeisin spektrikuva tai sen pyyntö
         try:

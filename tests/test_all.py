@@ -211,7 +211,7 @@ class RadioThread(unittest.TestCase):
         def opener():
             if gone[0]: raise FileNotFoundError('radiota ei löydy')
             return self.f.open()
-        self.r.opener = opener
+        self.r.opener = opener; self.assertTrue(wait(lambda: self.r.state.get('power') == 50, 5))
         with mock.patch.object(radio.port, 'write', write):
             for released in (False, True):          # True: PTT ehdittiin vapauttaa, mutta radio ei kuullut sitä
                 self.ev.clear(); self.assertTrue(wait(lambda: self.r.state['link'] and self.r.press('a') is None, 5)); self.assertTrue(wait(lambda: self.f.tx and self.r.state['tx'], 1))
@@ -219,7 +219,9 @@ class RadioThread(unittest.TestCase):
                 if released: self.r.release('a')
                 self.assertTrue(wait(lambda: self.ev == ['usb'], 1)); time.sleep(1.5); self.assertTrue(self.f.tx); self.assertIsNotNone(self.r.press('a'))
                 gone[0] = False; t = time.monotonic(); self.assertTrue(wait(lambda: not self.f.tx, 1)); self.assertLess(time.monotonic() - t, .3)
-                self.assertTrue(wait(lambda: self.r.state['link'] and self.r.lost_at is None, 3)); self.assertEqual(self.ev, ['usb'])
+                self.assertTrue(wait(lambda: self.r.state['link'] and self.r.lost_at is None, 3)); self.assertTrue(wait(lambda: self.ev == ['usb', 'teho'], 3))
+                # sama teho katkaisisi yhteyden uudelleen: radion teho on nyt puolet, ja käyttäjä voi nostaa sen itse
+                half = (12, 25)[not released]; self.assertAlmostEqual(civ.to_percent(self.f.levels[0x0A]), half, delta=1); self.assertAlmostEqual(self.r.state['power'], half, delta=1)
                 if not released: self.assertEqual(self.r.press('a'), 'Vapauta PTT ensin'); self.r.release('a')
 
     def test_silent_radio_ends_tx_soon(self):

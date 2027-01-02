@@ -6,7 +6,7 @@ let easySet;
   const box=el("div");box.id="easy";box.hidden=true;
   const top=el("div","eTop"),mode=el("b"),state=el("span"),leaveB=B("viewBtn",T("Näkymä"));
   // Bluetooth-mikrofonin PTT-painike (Inrico): väri kertoo yhteyden. Auki olevaa yhteyttä ei katkaista vahingossa
-  const bt=B("eBt","",()=>{if(tx||st.tx)return;if(btState()===2&&!confirm(T("Katkaistaanko Bluetooth-mikrofonin yhteys?")))return;$("btSpp").click()});let btWas=btState();bt.append(el("i"),el("span","",T("Mikki")));
+  const bt=B("eBt","",()=>{if(tx||st.tx)return;if(wirePlugged()){$("wireBtn").click();return}if(btState()===2&&!confirm(T("Katkaistaanko Bluetooth-mikrofonin yhteys?")))return;$("btSpp").click()});let btWas=btState();bt.append(el("i"),el("span","",T("Mikki")));
   top.append(mode,state,bt,leaveB);state.setAttribute("role","status");
   const openB=()=>{if(free())bands.hidden=false},freq=B("eFreq","",openB),bandB=B("eBand","",openB),bandT=el("b"),met=el("div","eMet"),bar=el("i"),val=el("b"),track=el("div");track.append(bar);met.append(track,val);
   // pohjassa pidetty nuoli virittää jatkuvasti; lähetys, puhelu tai sormen nosto lopettaa
@@ -24,14 +24,14 @@ let easySet;
   const hushB=B("eHush","",()=>{if(!tx)$("hush").click()}),hushT=el("b");hushB.append(el("small","",T("Melunpoisto")),hushT);two.append(step,tun,hushB);
   // ääni ja squelch käyttävät sivun omia liukusäätimiä
   const level=(name,input,d)=>{const r=el("div","eLv"),t=el("b"),go=n=>{const i=input(),v=Math.max(+i.min,Math.min(+i.max,+i.value+n));if(v!==+i.value){i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}))}r._draw()};
-    const a=B("","−",()=>go(-d)),b=B("","+",()=>go(d));a.setAttribute("aria-label",T(name)+" −");b.setAttribute("aria-label",T(name)+" +");r.append(a,t,b);r._draw=()=>txt(t,T(name)+" "+input().value);return r};
-  const vol=level("Ääni",()=>$("vol"),10),sql=level("Squelch",()=>levels.find(d=>d._k==="sql").querySelector("input"),5);
+    const a=B("","−",()=>go(-d)),b=B("","+",()=>go(d));a.setAttribute("aria-label",T(name)+" −");b.setAttribute("aria-label",T(name)+" +");r.append(a,t,b);r._draw=()=>txt(t,T(name)+" "+input().value+(name==="Teho"?"\u00a0%":""));return r};
+  const vol=level("Ääni",()=>$("vol"),10),sql=level("Squelch",()=>levels.find(d=>d._k==="sql").querySelector("input"),5),pow=level("Teho",()=>levels.find(d=>d._k==="power").querySelector("input"),5);
   const spd=el("div","eLv"),spdT=el("b"),spdA=B("","−",()=>wpm(-1)),spdB=B("","+",()=>wpm(1));spdA.setAttribute("aria-label",T("Hitaammin"));spdB.setAttribute("aria-label",T("Nopeammin"));spd.append(spdA,spdT,spdB);
   // yksi iso nappi: ensin radio käyttöön, sitten kuuntelu, sen jälkeen paikalla on PTT
   const air=el("div","eAir"),big=B("eBig","",()=>{if(onPhone||!ws||ws.readyState!==1)return;if(!own){$("takeBtn").click();listen()}else if(!st.link)send("radio",true);else if(!listening)listen()});
   // sama PTT-lukitus kuin Säädöissä: napautus aloittaa ja toinen lopettaa
   const lockB=B("eLock","",()=>{if(!tx)$("lockBtn").click()}),lockT=el("b");lockB.append(el("span","",T("PTT-lukko")),lockT);air.append(big,lockB);
-  const L=el("div","eL"),R=el("div","eR");L.append(top,freq,met,arrows,modes);R.append(two,vol,sql,spd,air);
+  const L=el("div","eL"),R=el("div","eR");L.append(top,freq,met,arrows,modes);const duo=el("div","eDuo");duo.append(vol,pow);R.append(two,duo,sql,spd,air);
   const bands=el("div","eBands");bands.hidden=true;for(const b of BANDS)bands.append(B("",b[0]+" m",()=>{bands.hidden=true;if(free())goBand(b)}));bands.append(B("eBack",T("Takaisin"),()=>{bands.hidden=true}));
   box.append(L,R,bands);$("app").prepend(box);
   const moved=[$("ptt"),$("keys")],marks=moved.map(()=>document.createComment(""));let on=false,asked=null;
@@ -45,7 +45,7 @@ let easySet;
     txt(freq,st.freq?s.slice(0,-6)+"."+s.slice(-6,-3)+","+s.slice(-3,-2):"–");freq.setAttribute("aria-label",T("Taajuus {0}. Vaihda bandi.",freq.textContent));
     bar.style.width=Math.min(100,(st.tx?(st.po||0)/213:(st.s||0)/241)*100)+"%";txt(val,st.link?(st.tx?watts(st.po||0)+" W":sTxt(st.s||0)):"–");
     for(const b of modes.children){const y=b.textContent===st.mode;b.classList.toggle("on",y);b.setAttribute("aria-pressed",y)}
-    txt(step,P.step<1000?P.step+" Hz":(P.step/1000).toLocaleString(P.en?"en":"fi")+" kHz");vol._draw();sql._draw();const bd=band(now());txt(bandT,bd?bd[0]+" m":"–");for(const b of bands.children)b.classList.toggle("on",!!bd&&b.textContent===bd[0]+" m");txt(lockT,T(P.lock?"päällä":"pois"));lockB.classList.toggle("on",!!P.lock);lockB.setAttribute("aria-pressed",!!P.lock);lockB.hidden=isCw();const bs=btState();bt.className="eBt b"+bs;bt.setAttribute("aria-label",T(["Bluetooth-mikrofoni: ei käytössä","Bluetooth-mikrofoni: yhdistetään","Bluetooth-mikrofoni: yhdistetty"][bs]));if(bs!==btWas){btWas=bs;if(!air1)toast(bt.getAttribute("aria-label"))}txt(hushT,T(["pois","tavallinen","vahva"][P.hush]));hushB.classList.toggle("on",P.hush===2);hushB.hidden=isCw();sql.hidden=st.mode!=="FM";spd.hidden=!isCw();txt(spdT,(st.wpm||"–")+" WPM");
+    txt(step,P.step<1000?P.step+" Hz":(P.step/1000).toLocaleString(P.en?"en":"fi")+" kHz");vol._draw();pow._draw();sql._draw();const bd=band(now());txt(bandT,bd?bd[0]+" m":"–");for(const b of bands.children)b.classList.toggle("on",!!bd&&b.textContent===bd[0]+" m");txt(lockT,T(P.lock?"päällä":"pois"));lockB.classList.toggle("on",!!P.lock);lockB.setAttribute("aria-pressed",!!P.lock);lockB.hidden=isCw();const bs=btState(),wi=wireOn();bt.className="eBt b"+(wi?2:bs);bt.setAttribute("aria-label",wi?T("Langallinen PTT"):T(["Bluetooth-mikrofoni: ei käytössä","Bluetooth-mikrofoni: yhdistetään","Bluetooth-mikrofoni: yhdistetty"][bs]));if(bs!==btWas){btWas=bs;if(!air1&&!wi)toast(bt.getAttribute("aria-label"))}txt(hushT,T(["pois","tavallinen","vahva"][P.hush]));hushB.classList.toggle("on",P.hush===2);hushB.hidden=isCw();sql.hidden=st.mode!=="FM";spd.hidden=!isCw();txt(spdT,(st.wpm||"–")+" WPM");
     box.classList.toggle("tx",!!air1);box.classList.toggle("off",!free());txt(big,T(need||"–"));big.hidden=!need;big.classList.toggle("dim",!live||onPhone);
     // PTT tulee juuri painetun napin paikalle: lyhyt tauko, jottei toinen napautus lähetä vahingossa
     if(asked!==need){const was=asked;asked=need;if(was&&!need){air.classList.add("wait");setTimeout(()=>air.classList.remove("wait"),1000)}}air.classList.toggle("need",!!need)}
