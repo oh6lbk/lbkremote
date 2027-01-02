@@ -3,7 +3,7 @@
 {const root=document.documentElement,box=el("div"),list=el("div");box.id="views";box.hidden=true;box.setAttribute("role","dialog");box.setAttribute("aria-label",T("Valitse näkymä"));
   const now_=()=>P.easy?"easy":P.rig!==false||P.rigp!==false?"icom":P.blue?"blue":"green";
   const KINDS=[["green",T("Vihreä")],["blue",T("Sininen")],["icom",T("IC-7300")],["easy",T("Karvalakkimalli: isot napit")]];
-  const close=()=>{box.hidden=true},open=()=>{if(tx||st.tx||playing!==null)return;for(const b of list.children)b.classList.toggle("on",b._k===now_());give.hidden=!own;drawGo();box.hidden=false};
+  const close=()=>{box.hidden=true},open=()=>{if(tx||st.tx||playing!==null)return;for(const b of list.children)b.classList.toggle("on",b._k===now_());give.hidden=!own;spl.hidden=!P.easy;drawGo();box.hidden=false};
   function pick(k){close();if(tx||st.tx)return;
     if(k==="easy"){if(!P.easy)easySet(true);return}
     P.rig=P.rigp=k==="icom";if(k!=="icom")P.blue=k==="blue";keep();
@@ -26,7 +26,8 @@
     const rest=l.filter(x=>x.u!==location.origin),name=x=>T(x.n)+(l.filter(y=>y.n===x.n).length>1?" "+x.u.slice(8).split(/[.:]/)[0]:"");
     for(const x of rest){const b=el("button","vGo",T("Siirry: {0}",name(x)));b.onclick=()=>{if(tx||st.tx)return;close();if(own)send("give");hangup();setTimeout(()=>LbkApp.goPlace(x.u),300)};goes.append(b)}
     if(!rest.length){const b=el("button","vGo",T("Lisää toinen radio"));b.onclick=()=>{if(tx||st.tx)return;close();if(own)send("give");hangup();setTimeout(()=>LbkApp.addPlace(),300)};goes.append(b)}}
-  foot.append(on,off,goes,give,out,back);box.append(el("b","",T("Valitse näkymä")),list,foot);document.body.append(box);
+  const spl=el("button","vGo",T("Split"));spl.onclick=()=>{if(tx||st.tx)return;close();easySplit()};      // muissa näkymissä SPLIT on jo esillä
+  foot.append(on,off,spl,goes,give,out,back);box.append(el("b","",T("Valitse näkymä")),list,foot);document.body.append(box);
   box.onclick=e=>{if(e.target===box)close()};addEventListener("keydown",e=>{if(e.key==="Escape")close()});
   {const f=showTx;showTx=()=>{f();if(tx)close()}}      // lähetys mikrofonin painikkeesta: valikko pois tieltä
   for(const b of document.querySelectorAll(".viewBtn"))b.onclick=open}

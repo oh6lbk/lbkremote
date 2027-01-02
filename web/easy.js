@@ -1,7 +1,7 @@
 "use strict";
 // Karvalakkimalli: iso taajuus ja vähän isoja nappeja, heikkonäköiselle ja autoon. Toimii pystyssä ja vaakassa.
 // PTT ja CW-näppäimet ovat sivun omat, siirrettyinä tänne, joten suojat ovat samat kuin muissa näkymissä.
-let easySet;
+let easySet,easySplit;
 {const root=document.documentElement,B=(cls,s,act)=>{const b=el("button",cls,s);if(act)b.onclick=act;return b},free=()=>own&&st.link&&!tx&&!st.tx&&!onPhone;
   const box=el("div");box.id="easy";box.hidden=true;
   const top=el("div","eTop"),mode=el("b"),state=el("span"),leaveB=B("viewBtn",T("Valikko"));
@@ -26,7 +26,8 @@ let easySet;
   // ääni ja squelch käyttävät sivun omia liukusäätimiä
   const level=(name,input,d)=>{const r=el("div","eLv"),t=el("b"),go=n=>{const i=input(),v=Math.max(+i.min,Math.min(+i.max,+i.value+n));if(v!==+i.value){i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}))}r._draw()};
     const a=B("","−",()=>go(-d)),b=B("","+",()=>go(d));a.setAttribute("aria-label",T(name)+" −");b.setAttribute("aria-label",T(name)+" +");r.append(a,t,b);r._draw=()=>txt(t,T(name)+" "+input().value+(name==="Teho"?"\u00a0%":""));return r};
-  const vol=level("Ääni",()=>$("vol"),10),sql=level("Squelch",()=>levels.find(d=>d._k==="sql").querySelector("input"),5),pow=level("Teho",()=>levels.find(d=>d._k==="power").querySelector("input"),5);
+  const vol=level("Ääni",()=>$("vol"),10),sql=level("Squelch",()=>levels.find(d=>d._k==="sql").querySelector("input"),5),tone=B("eTone","1750",()=>{if(own&&st.link&&!onPhone)$("tone").click()}),pow=level("Teho",()=>levels.find(d=>d._k==="power").querySelector("input"),5);
+  sql.classList.add("eSq");tone.setAttribute("aria-label",T("1750 Hz toistimen avaus"));sql.append(tone);       // vain FM:llä, kuten koko rivi
   const spd=el("div","eLv"),spdT=el("b"),spdA=B("","−",()=>wpm(-1)),spdB=B("","+",()=>wpm(1));spdA.setAttribute("aria-label",T("Hitaammin"));spdB.setAttribute("aria-label",T("Nopeammin"));spd.append(spdA,spdT,spdB);
   // yksi iso nappi: ensin radio käyttöön, sitten kuuntelu, sen jälkeen paikalla on PTT
   const air=el("div","eAir"),big=B("eBig","",()=>{if(onPhone||!ws||ws.readyState!==1)return;if(!own){$("takeBtn").click();listen()}else if(!st.link)send("radio",true);else if(!listening)listen()});
@@ -35,6 +36,14 @@ let easySet;
   const side=el("div","eSide"),naviB=B("eNavi",T("Navi"),()=>{if(tx||st.tx)return;if(halfOn)naviFull();else if(free()&&naviGo)naviGo()});let halfOn=false;naviB.hidden=!window.naviGo;const mapB=B("eNavi",T("Iso kartta"),()=>naviMap());mapB.hidden=true;side.append(naviB,mapB,lockB);air.append(big,side);
   const L=el("div","eL"),R=el("div","eR");L.append(top,freq,met,arrows,modes);const duo=el("div","eDuo");duo.append(vol,pow);R.append(two,duo,sql,spd,air);
   const bands=el("div","eBands");bands.hidden=true;for(const b of BANDS)bands.append(B("",b[0]+" m",()=>{bands.hidden=true;if(free())goBand(b)}));bands.append(B("eBack",T("Takaisin"),()=>{bands.hidden=true}));
+  // split valikosta: lähetystaajuus isoilla napeilla, toistimen erotus yhdellä
+  const spBox=el("div","eMems eSplit"),spT=el("b"),spG=el("div","eSpG");spBox.hidden=true;
+  const spGo=f=>()=>{if(!free()||!st.freq)return;const was=!!st.split;if(!was)send("split",true);f(was&&st.tx_freq||now())},spTx=hz=>{send("txfreq",hz);st.tx_freq=hz;drawS()};
+  spG.append(B("",T("Toistin −600 kHz"),spGo(()=>spTx(now()-600000))),B("",T("Sama taajuus"),spGo(()=>spTx(now()))));for(const k of [-5,5,-1,1])spG.append(B("",(k<0?"−":"+")+Math.abs(k)+" kHz",spGo(t=>{const hz=t+k*1000;if(Math.abs(hz-now())<=1e6)spTx(hz)})));
+  const spOff=B("",T("Split pois"),()=>{if(free()){if(st.split)send("split",false);spBox.hidden=true}}),spF=el("div","eRow");spF.append(B("eBack",T("Valmis"),()=>{spBox.hidden=true}),spOff);spBox.append(spT,spG,spF);
+  const mhz3=f=>{const s=String(f).padStart(7,"0");return s.slice(0,-6)+"."+s.slice(-6,-3)+","+s.slice(-3,-2)};
+  function drawS(){if(spBox.hidden)return;txt(spT,st.split&&st.tx_freq?T("Lähetys {0}",mhz3(st.tx_freq)):T("Split on pois"));spOff.disabled=!st.split}
+  easySplit=()=>{if(!free()){toast(T("Ota ensin radio käyttöön"));return}spBox.hidden=false;drawS()};
   // radion muistit isoina nappeina; haetaan radiosta itse, jos niitä ei ole vielä haettu
   const memBox=el("div","eMems"),memL=el("div","eMemL"),memF=el("div","eRow");memBox.hidden=true;let askedM=0;
   function openM(){if(!free())return;if(scan.on)send("scan",false);if(!mems.size){askedM=Date.now();send("mems")}memBox.hidden=false;drawM()}
@@ -43,15 +52,17 @@ let easySet;
     for(const m of l){const b=B("","",()=>{memBox.hidden=true;if(free())send("recall",m.ch)});b.append(el("small","",m.ch+" · "+(m.name||m.mode)),el("b","",(m.freq/1e6).toFixed(3).replace(".",",")));memL.append(b)}}
   memF.append(B("eBack",T("Takaisin"),()=>{memBox.hidden=true}),B("",T("Tallenna"),()=>{if(free())$("memSave").click()}),B("",T("Hae uudelleen"),()=>{if(free()){askedM=Date.now();send("mems");toast(T("Haetaan muistit radiosta"))}}));
   memBox.append(memL,memF);{const f=showMem;showMem=()=>{f();setTimeout(drawM,0)}}
-  box.append(L,R,bands,memBox);$("app").prepend(box);
+  box.append(L,R,bands,memBox,spBox);$("app").prepend(box);
   const moved=[$("ptt"),$("keys")],marks=moved.map(()=>document.createComment(""));let on=false,asked=null;
   function enter(){if(on||root.classList.contains("rig"))return;on=true;root.classList.add("easy");moved.forEach((e,i)=>{e.before(marks[i]);air.append(e)});box.hidden=false;if(scan.on)send("scan",false)}
-  function leave(){if(!on)return;on=false;root.classList.remove("easy");moved.forEach((e,i)=>marks[i].replaceWith(e));box.hidden=true;bands.hidden=memBox.hidden=true}
+  function leave(){if(!on)return;on=false;root.classList.remove("easy");moved.forEach((e,i)=>marks[i].replaceWith(e));box.hidden=true;bands.hidden=memBox.hidden=spBox.hidden=true}
   // napin siirto katkaisisi painalluksen seurannan, joten lähetys lopetetaan ensin
   function set(v){if(tx||st.tx)return;unkey();cwEnd();if(typing||P.big)typeLeave();if(document.activeElement)document.activeElement.blur();P.easy=v;keep();if(!v)leave();dispatchEvent(new Event("resize"));if(v)enter();show()}
   function draw(){if(!on)return;const s=String(now()).padStart(7,"0"),live=ws&&ws.readyState===1,air1=tx||st.tx||playing!==null,
       need=!live?"Ei yhteyttä":onPhone?"Puhelu kesken":!own?(busy?"Ota silti":"Ota radio käyttöön"):!st.link?"Radio päälle":!listening?"Kuuntele":"";
     txt(mode,(st.mode||"–")+(st.data?"-D":""));txt(state,T(!live?"Ei yhteyttä":onPhone?"Puhelu":!own?"Radio vapaana":!st.link?"Ei vastaa":air1?"Lähetys":isCw()&&P.train?"Harjoittelu":listening?"Kuuntelu":"Hiljaa"));
+    // split päällä: lähetystaajuus näkyy aina, ettei se jää vahingossa päälle
+    const sp=own&&st.link&&st.split&&st.tx_freq&&!onPhone;state.classList.toggle("sp",!!sp);if(sp)txt(state,"TX "+mhz3(st.tx_freq));drawS();
     txt(freq,st.freq?s.slice(0,-6)+"."+s.slice(-6,-3)+","+s.slice(-3,-2):"–");freq.setAttribute("aria-label",T("Taajuus {0}. Vaihda bandi.",freq.textContent));
     bar.style.width=Math.min(100,(st.tx?(st.po||0)/213:(st.s||0)/241)*100)+"%";txt(val,st.link?(st.tx?watts(st.po||0)+" W":sTxt(st.s||0)):"–");
     for(const b of modes.children){const y=b.textContent===st.mode;b.classList.toggle("on",y);b.setAttribute("aria-pressed",y)}
@@ -61,7 +72,7 @@ let easySet;
     if(!air1&&halfOn!==!!window.naviSplit){halfOn=!!window.naviSplit;root.classList.toggle("half",halfOn);txt(naviB,T(halfOn?"Iso radio":"Navi"))}mapB.hidden=!halfOn||!window.naviMap;box.classList.toggle("off",!free());txt(big,T(need||"–"));big.hidden=!need;big.classList.toggle("dim",!live||onPhone);
     // PTT tulee juuri painetun napin paikalle: lyhyt tauko, jottei toinen napautus lähetä vahingossa
     if(asked!==need){const was=asked;asked=need;if(was&&!need){air.classList.add("wait");setTimeout(()=>air.classList.remove("wait"),1000)}}air.classList.toggle("need",!!need)}
-  {const f=show;show=()=>{f();draw()}}{const f=showTx;showTx=()=>{f();if(tx)bands.hidden=memBox.hidden=true;draw()}}
+  {const f=show;show=()=>{f();draw()}}{const f=showTx;showTx=()=>{f();if(tx)bands.hidden=memBox.hidden=spBox.hidden=true;draw()}}
   setInterval(()=>{if(on&&!document.hidden)draw()},120);
   easySet=set;
   if(P.easy){dispatchEvent(new Event("resize"));enter()}show()}
