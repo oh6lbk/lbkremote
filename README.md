@@ -2,11 +2,11 @@
 
 *[In English](README.en.md) · [Esittelysivu](https://oh6lbk.github.io/lbkremote/)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.19/lbkremote-1.9.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.20/lbkremote-1.12.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
 
 **Pelkkä sovellus ei riitä.** Asenna ensin ohjelma Raspberryyn tai Windowsiin. Puhelimeen tarvitset myös ilmaisen Tailscalen, kirjautuneena samalla tilillä.
 
-> **Testiversio 0.9.19.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.20.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -23,7 +23,7 @@ iPhonella ja iPadilla ohjelman pitäisi toimia Safarissa, mutta sitä ei ole vie
 <img src="kuvat/vaaka.jpg" width="760" alt="Puhelin vaakatasossa: PTT vasemmalla, näyttö keskellä, viritysnuppi oikealla">
 
 - Radion etupaneelia muistuttava näkymä tietokoneelle, tabletille ja puhelimelle, pystyssä ja vaakatasossa. Entinen näkymä jää valittavaksi (*Säädöt* → *Ohjelma*)
-- **Karvalakkimalli:** pelkistetty näkymä isoilla napeilla, esim. heikkonäköiselle tai autoon. Näkymä vaihtuu napista *Näkymä* tai *Valikko*; samasta valikosta radio menee päälle ja pois
+- **Karvalakkimalli:** pelkistetty näkymä isoilla napeilla, esim. heikkonäköiselle tai autoon. Näkymä vaihtuu napista *Näkymä* tai *Valikko*; samasta valikosta radio menee päälle ja pois. Radion muistit löytyvät napista *Muistit*, 1750 Hz on esillä FM:llä ja *Split* on valikossa
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
 - CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu); lukuikkunan saa suureksi. AUTO-nappi virittää kuuluvan CW-aseman kohdalleen
@@ -44,7 +44,8 @@ iPhonella ja iPadilla ohjelman pitäisi toimia Safarissa, mutta sitä ei ole vie
 - PTT-lukitus: yksi napautus aloittaa lähetyksen ja toinen lopettaa sen (*Säädöt* → *Mikrofoni*)
 - Taustamelun ja tuulen vaimennus puheesta
 
-- Jos USB-yhteys radioon katkeaa lähetyksen aikana, ohjelma pudottaa tehon puoleen ennen seuraavaa lähetystä
+- Jos lähete häiritsee USB-yhteyttä, ohjelma avaa yhteyden heti uudelleen ja lähetys jatkuu. Jos yhteys ei palaa noin sekunnissa, lähetys loppuu ja teho pudotetaan puoleen ennen seuraavaa lähetystä
+- Lähetyksen loppuessa kuuluu merkkiääni, ja kaksi ääntä varoittaa 20 sekuntia ennen kolmen minuutin aikarajaa. Äänet eivät mene lähetykseen, ja ne saa pois: *Säädöt* → *Mikrofoni* → *Lähetyksen merkkiääni*
 
 ## Vastuu
 
@@ -56,7 +57,7 @@ varmista silti, että saat radion sammutettua muullakin tavalla.
 ## Tarvitset
 
 - Icom IC-7300 (muita malleja ei ole kokeiltu) ja USB-kaapelin
-- Raspberry Pi 4 tai uudemman ja siihen Raspberry Pi OS:n (Debian 13), tai [Linux-tietokoneen](#linux-tietokone-raspberryn-sijasta) (kokeilematon), tai [Windows-tietokoneen](#windows-tietokone-raspberryn-sijasta) (kokeiluversio)
+- Raspberry Pi 4:n tai uudemman (myös 3 B on toiminut) ja siihen Raspberry Pi OS:n (Debian 13), tai [Linux-tietokoneen](#linux-tietokone-raspberryn-sijasta) (kokeilematon), tai [Windows-tietokoneen](#windows-tietokone-raspberryn-sijasta) (kokeiluversio)
 - [Tailscale](https://tailscale.com)-tunnuksen. Sen voi tehdä asennuksen aikana
 
 ## Asennus
@@ -212,6 +213,7 @@ Arvolla MIC,USB molemmat toimivat, mutta silloin radion oma mikrofoni on auki my
 
 **Laita radion oma aikaraja päälle:** MENU → SET → Function → *Time-Out Timer (CI-V)* → *3 min*. Tehtaalta se on pois päältä.
 Voimakas lähete voi katkaista USB-yhteyden radioon, eikä mikään ohjelma silloin pysty lopettamaan lähetystä. Ohjelma lopettaa sen heti, kun yhteys palaa, ja varoittaa.
+Jos yhteys katkeilee isolla teholla, pienennä tehoa tai vie antenni ja syöttöjohto kauemmas radiosta ja Raspberrystä. Meillä katkot loppuivat 80 metrillä, kun antenni oli kauempana, ja myös, kun Raspberry oli metallikotelossa.
 Jos näin käy, pienennä tehoa, viritä antenni ja laita USB-kaapelin molempiin päihin ferriittirengas.
 
 ## Android-sovellus
@@ -226,8 +228,9 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 - puhelun ajaksi radio hiljenee ja lähetys lukittuu (kokeilematta oikealla puhelulla)
 
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman. Navi, langallinen mikrofoni ja puhelun tunnistus vaativat version 0.9.18 ja sovelluksen 1.9.
+Jos sinulla on useampi radio tai sekä Raspberry että tietokone, sovellus 1.12 muistaa niiden osoitteet: *Valikko* → *Lisää toinen radio*, ja sen jälkeen *Siirry*. Näkymä ja asetukset pysyvät samoina.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.19/lbkremote-1.9.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.20/lbkremote-1.12.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 
@@ -241,6 +244,8 @@ Sovellusta on kokeiltu vasta yhdellä puhelimella (OnePlus). Kokeile lähetystä
 - Jos unohdat PIN-koodin: `rm ~/.config/lbkremote/config.json && sudo systemctl restart lbkremote`, ja valitse uusi.
 
 ## Asetukset ja viat
+
+**[Käyttöohje: mitä säätimet tekevät ja miten korjaat äänen](https://oh6lbk.github.io/lbkremote/ohje.html)**
 
 Kutsumerkin voi vaihtaa sivulla: *Säädöt* → *Ohjelma* → *Kutsumerkki*. Sarjaportin, äänikortin ja CI-V-osoitteen voi vaihtaa tiedostossa `~/.config/lbkremote/asetukset.ini`, mutta yleensä niihin ei tarvitse koskea.
 

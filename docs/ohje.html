@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LBKREMOTE – Käyttöohje: säätimet ja asetukset</title>
+<meta name="description" content="Mitä LBKREMOTEn säätimet tekevät ja miten korjaat äänen."><meta name="theme-color" content="#0b181e">
+<link rel="alternate" hreflang="en" href="en-ohje.html"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="tyyli.css">
+</head>
+<body class="guide">
+<header><div class="in"><a class="name" href="index.html">LBKREMOTE</a><a href="en-ohje.html" lang="en">In English</a></div></header>
+<main>
+<section class="top"><div class="in"><h1>Säätimet ja asetukset</h1><p class="lead">Mitä mikin säädin tekee ja mistä kannattaa aloittaa.</p><ul class="toc"><li><a href="#aani">Jos ääni on huono</a></li><li><a href="#mikrofoni">Säädöt → Mikrofoni</a></li><li><a href="#kuuntelu">Säädöt → Kuuntelu</a></li><li><a href="#radio">Säädöt → Radio</a></li><li><a href="#ohjelma">Säädöt → Ohjelma</a></li><li><a href="#karvalakki">Karvalakkimalli</a></li></ul></div></section>
+<section class="note" id="aani"><div class="in"><h2>Jos ääni on huono</h2><p>Muuta yhtä säädintä kerrallaan ja pyydä vasta-asemalta raportti.</p><dl class="need">
+<div><dt>Puheesi särkyy tai räpeltää</dt><dd>Laske <b>Säädöt → Mikrofoni</b> ylin säädin nollaan. Jos FM:llä särkyy vielä, laske myös <b>FM-puhe</b>.</dd></div>
+<div><dt>Puheesi on liian hiljainen</dt><dd>Nosta samaa ylintä säädintä yksi porras kerrallaan. Se on tarkoitettu hiljaisille mikrofoneille, esimerkiksi Bluetoothille.</dd></div>
+<div><dt>Puheesi on tumma tai epäselvä</dt><dd>Nosta <b>Kirkkautta</b> yksi tai kaksi porrasta.</dd></div>
+<div><dt>Puheessasi kuuluu moottori tai tuuli</dt><dd>Valitse <b>Mikrofonin taustamelu: vahva vaimennus</b>. Se hiljentää melua puheen tauoissa.</dd></div>
+<div><dt>Kuulet radion liian hiljaa</dt><dd>Nosta <b>Säädöt → Kuuntelu → RX-ääni</b> yli sadan.</dd></div>
+<div><dt>Et kuule mitään</dt><dd>Paina <b>Kuuntele</b>. Tarkista sitten, että <b>SQL</b> on nollassa ja <b>RF GAIN</b> täysillä.</dd></div>
+<div><dt>Ääni pätkii</dt><dd>Kokeile <b>Säädöt → Ohjelma → Säästötila</b> tai parempaa verkkoyhteyttä.</dd></div>
+</dl></div></section>
+<section id="mikrofoni"><div class="in"><h2>Säädöt → Mikrofoni</h2><p>Nämä vaikuttavat siihen, miltä kuulostat.</p><dl class="need">
+<div><dt>Mikrofoni</dt><dd>Nappi vaihtaa mikrofonia. Sen vieressä on vahvistus 0–30 dB. <b>Aloita nollasta.</b> Ohjelma muistaa arvon jokaiselle mikrofonille erikseen.</dd></div>
+<div><dt>Kirkkaus</dt><dd>Korostaa puheen ylä-ääniä. Nolla on luonnollinen.</dd></div>
+<div><dt>Mikrofoni kuten puhelussa</dt><dd>Avaa mikrofonin samalla tavalla kuin puhelussa. Pidä puhelimessa päällä, ellei ääni ole huono.</dd></div>
+<div><dt>FM-puhe</dt><dd>Näkyy vain FM:llä. Radio ei itse hillitse liian voimakasta puhetta FM:llä, joten laske tätä, jos ääni särkyy.</dd></div>
+<div><dt>MIC GAIN</dt><dd>Radion oma mikrofonisäädin. Sama arvo kuin radion valikossa.</dd></div>
+<div><dt>COMP</dt><dd>Radion puhekompressori SSB:lle. Nostaa puheen keskitasoa heikossa yhteydessä, mutta liika särkee ääntä.</dd></div>
+<div><dt>PTT-lukitus</dt><dd>Yksi napautus aloittaa lähetyksen ja toinen lopettaa sen.</dd></div>
+<div><dt>Lähetyksen merkkiääni</dt><dd>Ääni lähetyksen loppuessa ja varoitus 20 sekuntia ennen kolmen minuutin aikarajaa. Kuuluu vain sinulle.</dd></div>
+<div><dt>Mikrofonin taustamelu: vaimennus</dt><dd>Kolme asentoa: pois, tavallinen ja vahva. Vahva sopii autoon.</dd></div>
+<div><dt>Bluetooth-PTT</dt><dd>Ottaa käyttöön Bluetooth-mikrofonin oman PTT-painikkeen. Kokeiltu Inrico B01:llä.</dd></div>
+<div><dt>Langallinen PTT</dt><dd>Näkyy vain Android-sovelluksessa. Ottaa käyttöön johdolla kytketyn mikrofonin PTT:n.</dd></div>
+</dl></div></section>
+<section id="kuuntelu"><div class="in"><h2>Säädöt → Kuuntelu</h2><p>Nämä vaikuttavat siihen, mitä kuulet.</p><dl class="need">
+<div><dt>RX-ääni</dt><dd>Kuuntelun voimakkuus, 0–200. Yli sadan vahvistaa hiljaista ääntä.</dd></div>
+<div><dt>Suodatin</dt><dd>Kolme leveyttä: FIL1 on levein ja FIL3 kapein. Kapea karsii viereisiä asemia.</dd></div>
+<div><dt>Etuaste</dt><dd>P.AMP 1 ja 2 vahvistavat heikkoja signaaleja ylemmillä bandeilla. ATT 20 dB vaimentaa, jos vahvat asemat häiritsevät. Alabandeilla paras on yleensä <i>pois</i>.</dd></div>
+<div><dt>Notch</dt><dd>Poistaa jatkuvan vinkunan.</dd></div>
+<div><dt>AGC</dt><dd>Kuinka nopeasti radio tasaa voimakkuutta. Hidas sopii puheelle ja nopea CW:lle.</dd></div>
+<div><dt>NR, NB</dt><dd>NR vaimentaa kohinaa ja NB sähköisiä naksuja, esimerkiksi sytytyshäiriötä. Nappi kytkee ja liukusäädin muuttaa voimakkuutta.</dd></div>
+<div><dt>SQL</dt><dd>Hiljentää kohinan, kun asemaa ei kuulu. Hyödyllinen FM:llä. SSB:llä ja CW:llä pidä nollassa.</dd></div>
+<div><dt>RF GAIN</dt><dd>Vastaanoton herkkyys. Pidä yleensä täysillä.</dd></div>
+<div><dt>Kohinanpoisto</dt><dd>Ohjelman oma kohinanpoisto. Vaikuttaa vain sinun kuunteluusi, ei radioon.</dd></div>
+</dl></div></section>
+<section id="radio"><div class="in"><h2>Säädöt → Radio</h2><p>Nämä muuttavat itse radiota.</p><dl class="need">
+<div><dt>Teho</dt><dd>Lähetysteho prosentteina. Aloita pienestä. Jos käytät transvertteriä, tarkista sen suurin sallittu ohjausteho.</dd></div>
+<div><dt>Viritin</dt><dd>Kytkee radion antennivirittimen. <b>Viritä antenni</b> lähettää kantoaaltoa muutaman sekunnin.</dd></div>
+<div><dt>Radio päälle</dt><dd>Radion voi käynnistää ja sammuttaa etänä.</dd></div>
+<div><dt>Tarkista radion asetukset</dt><dd>Kertoo, ovatko radion USB-asetukset oikein, ja korjaa ne luvallasi.</dd></div>
+</dl></div></section>
+<section id="ohjelma"><div class="in"><h2>Säädöt → Ohjelma</h2><p>Nämä koskevat laitettasi ja ohjelmaa.</p><dl class="need">
+<div><dt>Säästötila</dt><dd>Vähentää tiedonsiirtoa hitaassa verkossa.</dd></div>
+<div><dt>Kutsumerkki</dt><dd>Näkyy sivun yläreunassa.</dd></div>
+<div><dt>Kirjaudu ulos</dt><dd>Seuraavalla kerralla kysytään PIN-koodi.</dd></div>
+<div><dt>Sammuta Raspberry</dt><dd>Sammuta aina tästä ennen kuin irrotat virran. Näin muistikortti pysyy kunnossa.</dd></div>
+</dl></div></section>
+<section id="karvalakki"><div class="in"><h2>Karvalakkimalli</h2><p>Isojen nappien näkymä. Vaihda siihen napista <b>Näkymä</b>, ja pois siitä napista <b>Valikko</b>.</p><div class="cw"><div><dl class="need">
+<div><dt>Muistit</dt><dd>Radion omat muistit isoina nappeina. <b>Tallenna</b> panee nykyisen taajuuden muistiin.</dd></div>
+<div><dt>1750</dt><dd>Näkyy FM:llä. Yksi painallus lähettää toistimen avausäänen ja lopettaa itse.</dd></div>
+<div><dt>Split</dt><dd>Löytyy Valikosta. <b>Toistin −600 kHz</b> asettaa lähetyksen toistimen sisääntulolle. Lähetystaajuus näkyy sinisenä yläreunassa niin kauan kuin split on päällä.</dd></div>
+<div><dt>Viritin</dt><dd>Pidä nappia sekunti pohjassa. Radio lähettää virityksen ajan.</dd></div>
+<div><dt>Mikki</dt><dd>Yhdistää Bluetooth- tai langallisen mikrofonin. Vihreä valo kertoo, että se on käytössä.</dd></div>
+<div><dt>PTT-lukko</dt><dd>Lähetys jää päälle yhdestä napautuksesta. Toinen napautus lopettaa.</dd></div>
+</dl></div><img class="shot one" src="kuvat/karvalakki.jpg" width="824" height="1740" alt="Karvalakkimalli puhelimessa: iso taajuus, isot napit ja punainen PTT" loading="lazy"></div></div></section>
+<section class="note"><div class="in"><h2>Lähetys loppuu itsestään</h2><p>Jos yhteys katkeaa, SWR nousee yli kolmen tai lähetys kestää yli kolme minuuttia, ohjelma lopettaa lähetyksen. Varmista silti, että saat radion sammutettua muullakin tavalla.</p></div></section>
+</main>
+<footer><div class="in"><p class="small">Etkö löytänyt vastausta? Kysy <a href="https://github.com/oh6lbk/lbkremote/issues">GitHub Issuesissa</a>. Älä kirjoita sinne radiosi osoitetta tai PIN-koodia.</p><p class="small"><a href="index.html">Etusivu</a></p></div></footer>
+</body>
+</html>

@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import logging
+import mimetypes
 import os
 import pathlib
 import re
@@ -1109,6 +1110,7 @@ def make_app(station, pin):
     app.router.add_get('/loki.adi', adif)
     app.router.add_get('/puhe/{n:[1-3]}.wav', speech)
     app.router.add_get(r'/nauha/{n:\d{9,11}}.{x:wav|mp3}', kept)
+    mimetypes.add_type('application/vnd.android.package-archive', '.apk')      # puhelin tunnistaa ladatun sovelluksen
     app.router.add_static('/', WEB)
     async def fresh(req, res):
         res.headers.setdefault('Cache-Control', 'no-cache')     # päivitys näkyy heti puhelimessa

@@ -2,11 +2,11 @@
 
 *[Suomeksi](README.md) · [Website](https://oh6lbk.github.io/lbkremote/en.html)*
 
-### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.19/lbkremote-1.9.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
+### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.20/lbkremote-1.12.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
 
 **The app alone is not enough.** First install the program on a Raspberry Pi or Windows computer. Your phone also needs the free Tailscale app, logged in with the same account.
 
-> **Test version 0.9.19.** The program has been tried with only one IC-7300.
+> **Test version 0.9.20.** The program has been tried with only one IC-7300.
 > Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -24,7 +24,7 @@ On an iPhone or iPad it should work in Safari, but this has not been tested yet.
 <img src="kuvat/en-vaaka.jpg" width="760" alt="Phone on its side: PTT on the left, display in the middle, tuning knob on the right">
 
 - A view that resembles the front panel of the radio, for computers, tablets and phones, upright and sideways. The earlier view can still be chosen (*Set* → *Program*)
-- **Simple view:** large buttons only, for example for low vision or in the car. Change the view with the *View* or *Menu* button; the same menu turns the radio on and off
+- **Simple view:** large buttons only, for example for low vision or in the car. Change the view with the *View* or *Menu* button; the same menu turns the radio on and off. The radio's memories are behind the *Mem* button, 1750 Hz is shown in FM, and *Split* is in the menu
 - Listening and voice (PTT), 1750 Hz tone in FM
 - CW in three ways: iambic (mode A), bug or straight key; the radio's own keyer sends the characters
 - CW reader shows received Morse code as text (experimental), in a small or large window. The AUTO button tunes to the CW station you hear
@@ -44,7 +44,8 @@ On an iPhone or iPad it should work in Safari, but this has not been tested yet.
 - PTT button of a Bluetooth microphone: *Set* → *Microphone* → *Bluetooth PTT* (Android, recent Chrome). Tried with the Inrico B01; close Zello first
 - PTT lock: one tap starts transmitting and another stops it (*Set* → *Microphone*)
 - Background noise and wind reduction for speech
-- If the USB link to the radio breaks during a transmission, the program halves the power before the next one
+- If the transmitted signal disturbs the USB link, the program reopens the link at once and the transmission goes on. If the link does not return in about a second, the transmission ends and the power is halved before the next one
+- A beep tells that the transmission has ended, and two beeps warn 20 seconds before the three-minute limit. The beeps are not transmitted, and you can turn them off: *Set* → *Microphone* → *Transmit beep*
 
 The user interface is in English or Finnish: *Set → Program → Suomeksi / Säädöt → Ohjelma → In English*.
 
@@ -60,7 +61,7 @@ There is no warranty. Transmission ends by itself if the connection is lost (1 s
 ## You need
 
 - Icom IC-7300 (other models have not been tried) and a USB cable
-- Raspberry Pi 4 or newer with Raspberry Pi OS (Debian 13), or a [Linux computer](#a-linux-computer-instead-of-a-raspberry-pi) (untested), or a [Windows computer](#a-windows-computer-instead-of-a-raspberry-pi) (trial version)
+- Raspberry Pi 4 or newer (a 3 B has worked too) with Raspberry Pi OS (Debian 13), or a [Linux computer](#a-linux-computer-instead-of-a-raspberry-pi) (untested), or a [Windows computer](#a-windows-computer-instead-of-a-raspberry-pi) (trial version)
 - A [Tailscale](https://tailscale.com) account. You can make it during the installation
 
 ## Installing
@@ -216,7 +217,7 @@ With MIC,USB both work, but then the radio's own microphone is also open during 
 
 **Turn on the radio's own time limit:** MENU → SET → Function → *Time-Out Timer (CI-V)* → *3 min*. It is off by default.
 A strong transmitted signal can break the USB link to the radio, and then no program can stop the transmission. The program stops it as soon as the link returns, and warns you.
-If this happens, reduce the power, tune the antenna and put a ferrite ring on both ends of the USB cable.
+If this happens, reduce the power, tune the antenna and put a ferrite ring on both ends of the USB cable. Moving the antenna and its feed line away from the radio and the Raspberry Pi helps too: on 80 metres our breaks ended when the antenna was further away, and also when the Raspberry Pi was in a metal case.
 
 ## Android app
 
@@ -230,8 +231,9 @@ Optional. It shows the same page as the browser, and in addition:
 - during a phone call the radio is muted and transmitting is blocked (not yet tried with a real call)
 
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi. The map button, wired microphone and call detection need version 0.9.18 and app 1.9.
+If you have more than one radio, or both a Raspberry Pi and a computer, app 1.12 remembers their addresses: *Menu* → *Add another radio*, and after that *Go to*. The view and settings stay the same.
 
-1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.19/lbkremote-1.9.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
+1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.20/lbkremote-1.12.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
 2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 
@@ -245,6 +247,8 @@ The app has been tried on only one phone (OnePlus). Try transmitting with low po
 - Forgotten PIN: `rm ~/.config/lbkremote/config.json && sudo systemctl restart lbkremote`, then choose a new one.
 
 ## Settings and problems
+
+**[User guide: what the controls do and how to fix the sound](https://oh6lbk.github.io/lbkremote/en-ohje.html)**
 
 Change the callsign on the page: *Set* → *Program* → *Callsign*. The serial port, sound card and CI-V address can be changed in `~/.config/lbkremote/asetukset.ini`, but this is seldom needed.
 
