@@ -12,7 +12,7 @@
   async function back(){if(!need||!listening||onPhone)return;if(still)still.play().catch(()=>{});
     if(!pc&&ws&&ws.readyState===1)call().catch(()=>{});
     if(tries===0){tries=1;t=setTimeout(back,1200);return}
-    if(document.hidden||tries>5)return;tries++;await swapMic();
+    if(document.hidden&&!window.naviOn||tries>5)return;tries++;await swapMic();
     if(mic)need=false;else if(need){clearTimeout(t);t=setTimeout(back,3000)}}
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&need){tries=1;clearTimeout(t);t=setTimeout(back,500)}});
   $("phoneGo").onclick=()=>{if(window.LbkApp&&LbkApp.callOver)LbkApp.callOver();else appCall(false,"sivu")};

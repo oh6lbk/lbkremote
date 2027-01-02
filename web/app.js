@@ -233,7 +233,7 @@ function meter(){const c=$("sm"),W=c.clientWidth;if(!W)return;const D=devicePixe
   for(let i=0;i<n;i++){const u=i/n;g.fillStyle=u<ms?V(st.tx||u>.5?"--tx":rigDial?"--lit":"--mint"):V("--raise");g.fillRect(i*7,0,5,14)}
   g.fillStyle=V("--soft");g.font="11px system-ui";g.textAlign="center";(st.tx?[[25,72],[50,143],[75,178],[100,213]].map(([t,r])=>[t+" W",r/213]):[["1",13],["3",40],["5",67],["7",93],["9",120],["+20",160],["+40",201]].map(([t,r])=>[t,r/241])).forEach(([t,x])=>x*W<W-14&&g.fillText(t,x*W,27));
   $("smTxt").textContent=st.link?(st.tx?watts(st.po||0)+" W":sTxt(st.s||0)):"–"}
-setInterval(()=>{if(!document.hidden&&own)paint()},100);
+setInterval(()=>{if(!document.hidden&&own&&!window.naviOn)paint()},100);
 function chips(id,list,on,act){const b=$(id);if(!b.children.length)list.forEach(([t,v])=>{const x=document.createElement("button");x.textContent=t;x.onclick=()=>act(v);x._v=v;b.append(x)});for(const x of b.children)x.classList.toggle("on",on(x._v))}
 const BANDS=[["160",1840e3,"LSB",1810e3,2000e3],["80",3699e3,"LSB",3500e3,3800e3],["60",5354e3,"USB",5351e3,5367e3],["40",7100e3,"LSB",7000e3,7200e3],["30",10136e3,"USB",10100e3,10150e3],["20",14200e3,"USB",14000e3,14350e3],["17",18130e3,"USB",18068e3,18168e3],["15",21250e3,"USB",21000e3,21450e3],["12",24950e3,"USB",24890e3,24990e3],["11",27555e3,"USB",26900e3,27900e3],["10",28500e3,"USB",28000e3,29700e3],["6",50150e3,"USB",50000e3,52000e3],["4",70200e3,"USB",70000e3,70500e3]];
 P.last=P.last||{};

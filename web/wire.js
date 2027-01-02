@@ -13,7 +13,7 @@ if(window.LbkApp&&LbkApp.setWire){
     if(m)find(5);else if(/wired/i.test(P.mic||"")){delete P.mic;keep()}
     const hold=m==="hold";toast(T(hold?"Langallinen PTT: lähettää, kun pidät nappia pohjassa":m?"Langallinen PTT: painallus aloittaa lähetyksen ja toinen lopettaa":"Langallinen PTT: pois"))};
   window.appWire=(down,name)=>{if(!P.wire)return;if(name&&logged++<60)send("cwlog","johto "+name+(down?" alas":" ylos "+(Date.now()-at)+" ms"));
-    if(down){at=Date.now();if(document.hidden)return;if(P.wire==="tap"){tap();mine=tx;return}if(!tx||tailT){key();mine=tx}return}
+    if(down){at=Date.now();if(document.hidden)return;if(P.wire==="tap"&&!window.naviOn){tap();mine=tx;return}if(!tx||tailT){key();mine=tx}return}
     if(P.wire==="tap"||!mine)return;mine=false;release();
     // hyvin lyhyet painallukset: mikrofoni antaa vain pulssin, vaikka nappia pidetään pohjassa
     if(Date.now()-at<250&&++short===2)toast(T("Jos lähetys katkeaa heti, vaihda tavaksi napautus: paina Mikki"))};

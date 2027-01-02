@@ -23,14 +23,15 @@ else{
   let heap=[],heapT;const raw=b=>{if(unknown>=30)return;heap.push(...b);clearTimeout(heapT);heapT=setTimeout(()=>{unknown++;note("viesti "+heap.slice(0,60).map(x=>x.toString(16).padStart(2,"0")).join(" "));heap=[]},150)};
   addEventListener("keydown",e=>{if(kind&&e.key.length>1&&unknown++<30)note("nappain "+e.key+" "+e.code)});
   // mikrofonin sammuminen lähettää puhelimelle myös taukokäskyn: se ei saa lopettaa kuuntelua
-  globalThis.mediaKey=(k,f)=>{if(!kind||k==="play"){f();return}note("soitin "+k);if(performance.now()-brokeAt<4000)return;const was=linked;setTimeout(()=>{if(!was||linked)f()},2500)};
+  globalThis.mediaKey=(k,f)=>{if(k!=="play"&&window.wireOn&&wireOn())return;   // langallisen mikrofonin nappi ei lopeta kuuntelua
+    if(!kind||k==="play"){f();return}note("soitin "+k);if(performance.now()-brokeAt<4000)return;const was=linked;setTimeout(()=>{if(!was||linked)f()},2500)};
   const reader=()=>{const p=new PttText(),h=new PttHold();return b=>{const all=p.feed(b);
     raw(b);
-    for(const d of all){const a=h.step(d,performance.now());if(a==="up"){up();text("Mikrofonin painike toimii")}else if(a==="down"){if(!document.hidden&&(!tx||tailT)){key();mine=tx}text("Mikrofonin painike: painettu")}}}};
+    for(const d of all){const a=h.step(d,performance.now());if(a==="up"){up();text("Mikrofonin painike toimii")}else if(a==="down"){if((!document.hidden||window.naviOn)&&(!tx||tailT)){key();mine=tx}text("Mikrofonin painike: painettu")}}}};
   const lost=(n,why)=>{if(n!==turn)return;if(linked||why)note(linked?"katkesi":String(why).slice(0,120));if(linked)brokeAt=performance.now();linked=false;stop=null;up();text("Mikrofonin painike katosi, yritetään uudelleen");later(n,Math.min(30000,3000*2**tries++))};
   // mikrofoni voi olla toisen puhelimen käytössä: yritetään vain, kun tällä laitteella kuunnellaan, ja yhä harvemmin
   let tries=0;
-  const later=(n,ms)=>{clearTimeout(retryT);retryT=setTimeout(async()=>{if(n!==turn||linked)return;if(!listening||document.hidden){later(n,1000);return}
+  const later=(n,ms)=>{clearTimeout(retryT);retryT=setTimeout(async()=>{if(n!==turn||linked)return;if(!listening||document.hidden&&!window.naviOn){later(n,1000);return}
     if(kind==="spp"){const l=await navigator.serial.getPorts().catch(()=>[]);if(l.length>1)port=l[(l.indexOf(port)+1)%l.length]}if(n===turn)again()},ms)};
   // mikrofoni tuli puhelimen luetteloon: yritetään heti
   if(navigator.mediaDevices)navigator.mediaDevices.addEventListener("devicechange",()=>{if(kind&&!linked&&!window.LbkApp&&tries>1){tries=0;later(turn,1500)}});   // toinen sallittu mikrofoni voi olla se, joka on nyt päällä
