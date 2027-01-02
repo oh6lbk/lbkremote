@@ -346,6 +346,7 @@ class Radio(threading.Thread):
             if self.cut:
                 self.cut = [self.cut[0], 0, 0]
         next_poll, turn, slow, wait_until = 0.0, 0, 0, 0.0
+        last = b''
         scope_at = opened       # viimeisin spektrikuva tai sen pyyntö
         try:
             while self.run_flag:
@@ -366,7 +367,7 @@ class Radio(threading.Thread):
                 if keyed or self.state['tx']:
                     scope_at = now      # lähetyksen aikana kuvaa ei odoteta
                 elif self.state['link'] and now - scope_at > SCOPE_S:
-                    log.info('spektri puuttuu: pyydetään uudelleen')
+                    log.info('spektri puuttuu: pyydetään uudelleen, viimeisin vastaus %s', last[:12].hex(' '))
                     scope_at = now
                     with self.lock:
                         self.queue.extend(civ.SCOPE_ON)
@@ -385,8 +386,11 @@ class Radio(threading.Thread):
                     wait_until = now + ANSWER_S
                 data = port.read(self.fd, 0.01)
                 if data:
+                    real = False
                     for msg in split.feed(data):
-                        self.heard = time.monotonic()
+                        last = msg
+                        if msg[0] not in (0xFA, 0xFB):  # pelkkä kuittaus ei kerro, että radio on päällä: sammutettukin voi vastata niin
+                            self.heard, real = time.monotonic(), True
                         pic = scope.feed(msg)
                         if pic:
                             scope_at = now
@@ -395,7 +399,7 @@ class Radio(threading.Thread):
                             if msg[0] not in (0x00, 0x01):   # nämä radio lähettää myös kysymättä
                                 wait_until = 0.0
                             self._message(msg)
-                    if self.heard and not self.state['link']:
+                    if real and not self.state['link']:
                         self.off, self.known = False, True
                         with self.lock:
                             self.queue.extend(civ.SETUP_READ)

@@ -20,6 +20,7 @@ class FakeRadio(threading.Thread):
         self.slave_name = os.ttyname(slave)
         self.keep = slave
         self.freq, self.mode, self.tx, self.swr, self.mute = 3699000, 0, False, 20, False
+        self.standby = False    # sammutettu radio vastaa kaapelista vain kieltävästi (0xFA)
         self.levels = {c: 128 for c in (*civ.LEVELS.values(), 9)}
         self.switches = {c: 0 for c in civ.SWITCHES.values()}
         self.data, self.tuner, self.span, self.ignore_off = 0, 0, 100000, 0
@@ -64,7 +65,9 @@ class FakeRadio(threading.Thread):
         c, d = m[0], m[1:]
         if len(self.log) < 5000:
             self.log.append((time.monotonic(), m))
-        if c == 3: self.say(3, *civ.bcd_le(self.freq))
+        if c == 0x18 and d: self.standby = d[0] == 0; self.scope = self.tx = False; self.say(0xFB)
+        elif self.standby: self.say(0xFA)
+        elif c == 3: self.say(3, *civ.bcd_le(self.freq))
         elif c == 4: self.say(4, self.mode, self.fil)
         elif c == 5: self.freq = civ.from_bcd_le(d); self.say(0xFB)
         elif c == 6: self.mode = d[0]; self.say(0xFB)
@@ -132,7 +135,7 @@ class FakeRadio(threading.Thread):
         return self.s_at(self.freq) + (random.choice((0, 60, 80)) if self.crackle() else 0)
 
     def picture(self):
-        if self.tx or not self.scope: return
+        if self.tx or self.standby or not self.scope: return
         mid = self.freq + ({0: -1500, 1: 1500}.get(self.mode, 0) if self.center == 0 else 0)
         lo, w, t = mid - self.span, 2 * self.span, time.time()
         p = [random.randint(14, 26) for _ in range(475)]

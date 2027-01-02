@@ -3,7 +3,7 @@
 {const root=document.documentElement,box=el("div"),list=el("div");box.id="views";box.hidden=true;box.setAttribute("role","dialog");box.setAttribute("aria-label",T("Valitse näkymä"));
   const now_=()=>P.easy?"easy":P.rig!==false||P.rigp!==false?"icom":P.blue?"blue":"green";
   const KINDS=[["green",T("Vihreä")],["blue",T("Sininen")],["icom",T("IC-7300")],["easy",T("Karvalakkimalli: isot napit")]];
-  const close=()=>{box.hidden=true},open=()=>{if(tx||st.tx||playing!==null)return;for(const b of list.children)b.classList.toggle("on",b._k===now_());give.hidden=pwr.hidden=!own;txt(pwr,T(st.link?"Radio pois":"Radio päälle"));pwr.classList.toggle("vOn",!st.link);box.hidden=false};
+  const close=()=>{box.hidden=true},open=()=>{if(tx||st.tx||playing!==null)return;for(const b of list.children)b.classList.toggle("on",b._k===now_());give.hidden=!own;box.hidden=false};
   function pick(k){close();if(tx||st.tx)return;
     if(k==="easy"){if(!P.easy)easySet(true);return}
     P.rig=P.rigp=k==="icom";if(k!=="icom")P.blue=k==="blue";keep();
@@ -15,9 +15,12 @@
   const give=el("button","",T("Vapauta radio")),out=el("button","",T("Kirjaudu ulos")),foot=el("div","vFoot");
   give.onclick=()=>{close();$("ownBtn").click()};
   out.onclick=()=>{if(tx||st.tx||!confirm(T("Kirjaudutaanko ulos? Seuraavalla kerralla kysytään PIN-koodi.")))return;close();if(own)send("give");$("logout").click()};
-  // virta: samat napit kuin Säädöissä
-  const pwr=el("button","vPwr");pwr.onclick=()=>{if(tx||st.tx||!own)return;close();$(st.link?"pwrOff":"pwrOn").click()};
-  foot.append(pwr,give,out,back);box.append(el("b","",T("Valitse näkymä")),list,foot);document.body.append(box);
+  // virta: molemmat napit aina näkyvissä, sillä ohjelma ei aina tiedä, onko radio päällä. Vapaana oleva radio otetaan ensin käyttöön
+  const on=el("button","vPwr vOn",T("Radio päälle")),off=el("button","vPwr",T("Radio pois"));
+  on.onclick=()=>{if(tx||st.tx)return;close();if(own){$("pwrOn").click();toast(T("Radio käynnistyy"));return}
+    $("takeBtn").click();let n=0;const t=setInterval(()=>{if(++n>24||own&&st.link)clearInterval(t);else if(own&&n>5){clearInterval(t);if(!tx){$("pwrOn").click();toast(T("Radio käynnistyy"))}}},500)};
+  off.onclick=()=>{if(tx||st.tx)return;close();if(own)$("pwrOff").click();else toast(T("Ota ensin radio käyttöön"))};
+  foot.append(on,off,give,out,back);box.append(el("b","",T("Valitse näkymä")),list,foot);document.body.append(box);
   box.onclick=e=>{if(e.target===box)close()};addEventListener("keydown",e=>{if(e.key==="Escape")close()});
   {const f=showTx;showTx=()=>{f();if(tx)close()}}      // lähetys mikrofonin painikkeesta: valikko pois tieltä
   for(const b of document.querySelectorAll(".viewBtn"))b.onclick=open}

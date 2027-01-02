@@ -128,6 +128,16 @@ class RadioThread(unittest.TestCase):
         self.assertTrue(wait(lambda: self.f.freq == 7100000)); time.sleep(1); self.assertEqual(self.r.state['freq'], 7100000)
         self.assertTrue(wait(lambda: all(k in self.r.state for k in civ.LEVELS), 6))
 
+    def test_switched_off_radio_that_still_answers(self):
+        # sammutettu radio vastaa kaapelista, mutta vain kieltävästi: ohjelma ei saa luulla sen olevan päällä
+        for by_program in (True, False):
+            if by_program: self.r.off = True; self.r.send(civ.POWER_OFF)
+            else: self.f.standby, self.f.scope = True, False
+            self.assertTrue(wait(lambda: not self.r.state['link'], 5)); time.sleep(1.5); self.assertFalse(self.r.state['link'])
+            self.assertIsNotNone(self.r.press('a'))
+            self.r.send(civ.POWER_ON); self.pics.clear()
+            self.assertTrue(wait(lambda: self.r.state['link'] and self.pics, 6))
+
     def test_scope_returns_when_radio_wakes_late(self):
         self.assertTrue(wait(lambda: self.pics))
         for off in (False, True):       # off: sammutettu ohjelmasta, jolloin portti jää auki
