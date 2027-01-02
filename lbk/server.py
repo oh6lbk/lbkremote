@@ -1006,7 +1006,7 @@ def make_app(station, pin):
     async def page(req):
         return web.FileResponse(WEB / 'index.html', headers={
             'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
-            'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"})
+            'Content-Security-Policy': "default-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'"})
 
     async def me(req):
         return web.json_response({'set': pin.is_set, 'in': pin.valid(token(req))})
@@ -1061,7 +1061,7 @@ def make_app(station, pin):
         if not c or c.trying or not c.tried or not trial_ok(*now):
             raise web.HTTPNotFound()
         pcm = await asyncio.to_thread(trial.render, c.tried[0], *now)
-        return web.Response(body=audio.wav(pcm), content_type='audio/wav', headers={'Cache-Control': 'no-store'})
+        return web.Response(body=audio.wav(pcm, trial.RATE), content_type='audio/wav', headers={'Cache-Control': 'no-store'})
 
     async def kept(req):
         private(req)

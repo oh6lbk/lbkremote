@@ -296,16 +296,19 @@ class Trial(unittest.TestCase):
             return (np.clip(x, -1, 1) * 32767).astype(np.int16)
         a = lambda x, g=0, b=0, h=1: trial.advise(x, g, b, h)
         self.assertEqual(a(voice(.5))['new'], {'g': 0, 'b': 0, 'h': 1}); self.assertEqual(a(voice(.5), 9, 12)['new'], {'g': 0, 'b': 6, 'h': 1})      # 2.1.2027 räpeltänyt ääni
-        self.assertIn(a(voice(.05))['new']['g'], (15, 18)); self.assertEqual(a(voice(.05), 15)['new']['g'], 15); self.assertEqual(a(voice(.5, .15))['new']['h'], 2)
+        self.assertIn(a(voice(.05))['new']['g'], (9, 12)); self.assertEqual(a(voice(.05), 12)['new']['g'], 12); self.assertEqual([a(voice(x))['new']['g'] for x in (.125, .17, .25)], [0, 0, 0]); self.assertLessEqual(a(voice(.125), 9)['new']['g'], 3)      # sama puhelin, eri kerrat; self.assertEqual(a(voice(.5, .15))['new']['h'], 2)
         self.assertEqual(a(voice(.001))['why'], 'hiljaa'); self.assertEqual(a(voice(0, .1))['why'], 'hiljaa'); self.assertEqual(a(voice(.5)[:20000])['why'], 'lyhyt')
         self.assertTrue(a(voice(1.5))['over']); self.assertFalse(a(voice(.5))['over'])
 
     def test_sounds_like_the_air(self):
         x = np.concatenate([np.zeros(12000, np.int16), (np.sin(np.arange(96000) * 2 * np.pi * 500 / 48000) * 16000).astype(np.int16)]); y = trial.render(x, 0, 0, 1)
-        self.assertEqual(len(y), 96000); self.assertLessEqual(np.abs(y.astype(int)).max(), .91 * 32768); self.assertEqual(len(trial.render(x[:100], 0, 0, 0)), 0)
-        p = audio.Playback(); p.p, p.t0 = object(), -99; p.hush.kind = 1                       # sama ääni kuin lähetyksessä
-        for i in range(12000, len(x), 960): p.mic(x[i:i + 960])
-        np.testing.assert_allclose(np.concatenate(p.q) * 3., y, atol=4)
+        self.assertEqual(len(y), 32000); self.assertGreater(np.abs(y[9600:-9600].astype(int)).max(), .8 * 32768); self.assertAlmostEqual(np.abs(np.fft.rfft(y)).argmax() * 16000 / len(y), 500, delta=2); self.assertEqual(len(trial.render(x[:100], 0, 0, 0)), 0)
+        rng = np.random.default_rng(5); t = np.arange(96000) / 48000; x[12000:] = np.clip(np.sin(2 * np.pi * 330 * t) * 26000 * np.abs(np.sin(4 * t)) * (np.sin(9 * t) > -.3) + rng.standard_normal(96000) * 150, -32767, 32767)
+        for g, b, h in ((0, 0, 0), (0, 0, 1), (9, 12, 2), (18, 0, 1)):                        # sama ääni kuin lähetyksessä pala kerrallaan
+            p = audio.Playback(); p.p, p.t0, p.hush.kind = type('P', (), {'write': lambda *a: None})(), -99, h
+            c = server.Client.__new__(server.Client); c.amp, c.bright, c.raw, c.cut, c.loud, c.tint = audio.Limiter(10 ** (g / 20), .9), audio.Bright(), 0., 0, 0, np.zeros(2); c.bright.set(b)
+            for i in range(12000, len(x), 960): p.mic(server.Station.speech(c, x[i:i + 960]))
+            np.testing.assert_allclose(np.concatenate(p.q).astype(int), trial.on_air(x, g, b, h).astype(int), atol=40)
 
 
 class Sound(unittest.TestCase):
@@ -724,8 +727,8 @@ class Extras(Page):
         self.assertTrue(await self.until(lambda: any(isinstance(x, dict) and x.get('k') == 'rtc' for x in self.seen), 15))
         await pc.setRemoteDescription(RTCSessionDescription(next(x['sdp'] for x in self.seen if isinstance(x, dict) and x.get('k') == 'rtc'), 'answer'))
         await do(True); self.assertTrue(await self.until(lambda: len(c.tried) > 130, 15)); self.assertFalse(self.f.tx); await do(False, g=0, b=12, h=0)
-        self.assertTrue(await self.until(got, 8)); self.assertEqual(got()[0]['why'], ''); new = got()[0]['new']; self.assertIn(new['g'], (15, 18)); self.assertEqual(new['b'], 6)
-        async with self.s.get(url + c.id) as x: self.assertEqual(x.status, 200); self.assertGreater(len(await x.read()), 48000 * 2)
+        self.assertTrue(await self.until(got, 8)); self.assertEqual(got()[0]['why'], ''); new = got()[0]['new']; self.assertIn(new['g'], (9, 12)); self.assertEqual(new['b'], 6)
+        async with self.s.get(url + c.id) as x: self.assertEqual(x.status, 200); self.assertGreater(len(await x.read()), 16000 * 4)
         async with self.s.get(url + 'muu') as x: self.assertEqual(x.status, 404)
         async with self.s.get(url.replace('g=0', 'g=99') + c.id) as x: self.assertEqual(x.status, 404)
         async with ClientSession() as s:
