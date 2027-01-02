@@ -1,0 +1,16 @@
+"use strict";
+// Näkymän valinta: sama nappi joka näkymässä. Vihreä ja sininen, IC-7300-tyylinen ja karvalakkimalli.
+{const root=document.documentElement,box=el("div"),list=el("div");box.id="views";box.hidden=true;box.setAttribute("role","dialog");box.setAttribute("aria-label",T("Valitse näkymä"));
+  const now_=()=>P.easy?"easy":P.rig!==false||P.rigp!==false?"icom":P.blue?"blue":"green";
+  const KINDS=[["green",T("Vihreä")],["blue",T("Sininen")],["icom",T("IC-7300")],["easy",T("Karvalakkimalli: isot napit")]];
+  const close=()=>{box.hidden=true},open=()=>{if(tx||st.tx||playing!==null)return;for(const b of list.children)b.classList.toggle("on",b._k===now_());box.hidden=false};
+  function pick(k){close();if(tx||st.tx)return;
+    if(k==="easy"){if(!P.easy)easySet(true);return}
+    P.rig=P.rigp=k==="icom";if(k!=="icom")P.blue=k==="blue";keep();
+    if(P.easy)easySet(false);else dispatchEvent(new Event("resize"));      // rig.js vaihtaa näkymän koon muuttumisesta
+    if(!root.classList.contains("rig"))look();show();paint()}
+  for(const [k,t] of KINDS){const b=el("button","v-"+k);b._k=k;b.append(el("i"),el("span","",t));b.onclick=()=>pick(k);list.append(b)}
+  const back=el("button","vBack",T("Takaisin"));back.onclick=close;box.append(el("b","",T("Valitse näkymä")),list,back);document.body.append(box);
+  box.onclick=e=>{if(e.target===box)close()};addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+  {const f=showTx;showTx=()=>{f();if(tx)close()}}      // lähetys mikrofonin painikkeesta: valikko pois tieltä
+  for(const b of document.querySelectorAll(".viewBtn"))b.onclick=open}

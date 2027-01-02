@@ -33,7 +33,7 @@
   function enter(m){const s=m==="s";on=m;root.classList.remove("blue","light");root.classList.add("rig","rig"+m);$("wideCss").disabled=true;
     if(m==="p"){upright();return}
     rig.replaceChildren(L,M,R);M.append(lcd,...(s?[]:[rowA,rowB]));R.append(keysR,scanR);lcd.append(top,cwBox);      // paneeli on sivulla ennen siirtoja, jotta $ löytää siirretytkin osat
-    const nav=$("tabs");move(top,tags,$("net"),...(s?[$("keyIn")]:[]),$("ownBtn"),clock);
+    const nav=$("tabs");move(top,tags,$("net"),...(s?[$("keyIn")]:[]),$("ownBtn"),$("viewBtn"),clock);
     move(lcd,top,document.querySelector(".dial"),$("scanBar"),document.querySelector(".scope"),pBand,pMode,...["set","mem","dx","log","met"].map(x=>$("p-"+x)),cwBox,nav);
     move($("freq").parentNode,info);move(cwBox,$("cwRead"),$("cwbar"),$("tyTune"),$("cwType"));nav.append(softBand,softMode,softCw);txt(nav.querySelector("[data-t=tune]"),T("Spektri"));
     const scan=[$("scanBand"),$("scanMem")];
@@ -44,7 +44,7 @@
   function ready2(s){rig.hidden=false;view.bg="#03070b";rigDial=dial;
     if(P.tab==="tune"||s&&P.tab==="met"||!$("p-"+P.tab))tab("tune");else tab(P.tab);document.querySelector("meta[name=theme-color]").content="#131416"}
   // pystyssä alarivi on sivun oma, joten CW-näppäimet ja kirjoitus toimivat kuten tavallisessa näkymässä
-  function upright(){rig.replaceChildren(lcd,box);lcd.append(top);box.append(ctl,row,bandBox,scanR);move(top,tags,$("net"),$("ownBtn"));move(lcd,document.querySelector(".dial"),$("scanBar"),document.querySelector(".scope"),$("tabs"));
+  function upright(){rig.replaceChildren(lcd,box);lcd.append(top);box.append(ctl,row,bandBox,scanR);move(top,tags,$("net"),$("ownBtn"),$("viewBtn"));move(lcd,document.querySelector(".dial"),$("scanBar"),document.querySelector(".scope"),$("tabs"));
     ctl.append(rotV,rotR);move(ctl,$("vfo"));move(row,$("ritBtn"),$("splitBtn"));row.append(ab);move(row,$("keyIn"));move(box,$("steps"),$("modes"));move(box,$("quick"));$("quick").hidden=false;box.append(scanR);move(bandBox,$("bands"));bandBox.append(scanB);move(scanR,$("scanBand"),$("scanMem"));box.append(bandBox);
     move(rig,...["set","mem","dx","log","met"].map(x=>$("p-"+x)),document.querySelector("footer"));ready2(false)}
   function leave(){on="";rigDial=null;for(const [e,c] of [...homes].reverse())c.replaceWith(e);homes.clear();for(const b of [softBand,softMode,softCw,pBand,pMode,info,tags,clock])b.remove();for(const b of [L,M,R,lcd,top,cwBox,rowA,rowB,keysR,scanR,box,ctl,row,bandBox])b.replaceChildren();

@@ -27,7 +27,7 @@
   <header>
     <b class="call" id="call">LBKREMOTE</b><span id="net" class="state">yhdistetään</span>
     <button id="ownBtn" class="chip"></button>
-    <button id="look" class="chip icon" aria-label="Vaihda vaalea tai tumma">◐</button>
+    <button id="viewBtn" class="chip viewBtn">Näkymä</button><button id="look" class="chip icon" aria-label="Vaihda vaalea tai tumma">◐</button>
   </header>
 
   <section class="dial">
@@ -62,7 +62,7 @@
     <div class="grp" data-g="mic"><div class="lv"><button id="micBtn">Mikrofoni</button><input id="mgain" type="range" min="0" max="30" step="3" aria-label="Puheen vahvistus"><b id="mgainTxt"></b></div><div class="lv"><span>Kirkkaus</span><input id="mtone" type="range" min="0" max="15" step="3" aria-label="Puheen kirkkaus"><b id="mtoneTxt"></b></div><div class="chips wrap"><button id="voiceBtn">Mikrofoni kuten puhelussa</button></div><div id="micTxt"></div><div class="lv" id="fmRow" hidden><span>FM-puhe</span><input id="fmLv" type="range" min="10" max="100" step="5" aria-label="Puheen taso FM:llä"><b id="fmTxt"></b></div><div id="lvMic"></div><div class="chips wrap"><button id="lockBtn">PTT-lukitus</button></div><div class="chips wrap"><button id="hush"></button></div>
       <div class="chips wrap"><button id="btSpp">Bluetooth-PTT</button><button id="btBle">Bluetooth-PTT (BLE)</button></div><button id="btHunt" class="chip" hidden>Etsi painike</button><p id="btWay" class="none"></p><div id="btTxt"></div></div>
     <div class="grp" data-g="radio"><div id="lvRadio"></div><div class="chips wrap"><button id="tunerBtn">Viritin</button><button id="tuneNow">Viritä antenni</button></div><div class="chips wrap"><button id="pwrOn">Radio päälle</button><button id="pwrOff">Radio pois</button></div><div class="chips wrap"><button id="setupBtn">Tarkista radion asetukset</button></div><div id="cards" hidden><label class="card"><span>Ääni radiosta</span><select id="cardIn"></select></label><label class="card"><span>Ääni radioon</span><select id="cardOut"></select></label></div></div>
-    <div class="grp" data-g="app"><div class="chips wrap"><button id="easyBtn">Karvalakkimalli: isot napit</button></div><div class="chips wrap"><button id="lang"></button><button id="style"></button><button id="rigBtn"></button><button id="rigpBtn"></button><button id="callBtn">Kutsumerkki</button><button id="saveBtn">Säästötila</button><button id="logout">Kirjaudu ulos</button></div>
+    <div class="grp" data-g="app"><div class="chips wrap"><button id="lang"></button><button id="style"></button><button id="rigBtn"></button><button id="rigpBtn"></button><button id="callBtn">Kutsumerkki</button><button id="saveBtn">Säästötila</button><button id="logout">Kirjaudu ulos</button></div>
     <div class="chips wrap" id="appSet" hidden><button id="volPtt"></button><button id="appAddr">Vaihda osoite</button></div>
     <div id="ver"><span id="verTxt"></span><div id="verNew" hidden><b id="verHead"></b><p>Aja komentorivillä laitteessa, johon radio on kytketty. Asetukset ja PIN säilyvät.</p><code>cd ~/lbkremote-lataus &amp;&amp; git pull &amp;&amp; sh asennus/asenna.sh</code><p><a href="https://github.com/oh6lbk/lbkremote/releases" target="_blank" rel="noopener noreferrer">Mitä uutta</a></p></div>
       <div id="appNew" hidden><b id="appHead"></b><p>Lataa tiedosto ja avaa se. Se asentuu vanhan päälle, ja osoite säilyy.</p><p><a id="appGet" target="_blank" rel="noopener noreferrer">Lataa sovellus</a></p></div></div>
@@ -105,6 +105,7 @@
 <script src="/start.js"></script>
 <script src="/rig.js"></script>
 <script src="/easy.js"></script>
+<script src="/views.js"></script>
 <script src="/phone.js"></script>
 </body>
 </html>
