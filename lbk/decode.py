@@ -3,9 +3,21 @@
 Merkkejä ei päätetä hetki kerrallaan, vaan muutaman sekunnin pätkästä haetaan todennäköisin jono pisteitä, viivoja
 ja välejä. Siksi häipyminen, kohina ja epätasainen käsi haittaavat vähemmän; teksti tulee noin sekunnin jäljessä."""
 import asyncio
+import json
+import os
+import pathlib
+import queue
 import re
+import signal
+import struct
+import subprocess
+import sys
+import threading
+import time
 
 import numpy as np
+
+from .civ import MORSE
 
 RATE, DEC = 8000, 20                # laskenta 8 kHz:llä, vaippa 2,5 ms:n välein
 MS = 1000 * DEC / RATE
@@ -14,8 +26,9 @@ SPAN = 4096                         # taajuuden haku noin 0,5 s:n paloista
 LOW, HIGH = 350, 1100               # Hz, mistä CW:n ääntä etsitään
 OPEN, SHUT = 7.0, 4.0               # sävelen pitää erottua kohinasta: pelkkä kohina ei tuota tekstiä
 FADE = 320, 500                     # ms: voimakas asema saa häipyä nopeammin, heikolla kohina sotkisi
+HOLD = 5                            # s, jonka verran luettua asemaa odotetaan tauon yli ennen kuin siirrytään toiseen
 NEAR = 110                          # Hz, kuinka vahvasti viritetyn kohdan asemaa suositaan viereiseen verrattuna
-EDGE = 0.2                          # sävelen raja huipusta, kun asema on voimakas
+EDGE = 0.25                         # sävelen raja huipusta, kun asema on voimakas
 TAIL = 7                            # pistettä, jonka verran tuorein ääni odottaa jatkoa
 TURN = 0.3                         # s, laskennan väli
 DOTS = 24 * 1.13 ** np.arange(16)   # ms, kokeiltavat nopeudet 50...7 sanaa minuutissa
@@ -105,7 +118,11 @@ SN SOON BEST BCNU INFO NICE NW NOW NO NR OK ON IN IS IT AT AND THE TO OF MY ME W
 PA SIG SIGS STN SRI SORRY BTR BURO LOTW EQSL VIA DIRECT INFO ONLY OLD NEW EX ARMY MODEL KEY BUG PADDLE HAND STRAIGHT HNY HAPPY YEAR XMAS MERRY
 GUD GOOD GD LUCK DAY EVE HPY FAMILY FRIEND HI HIHI SOLID UP DWN DN LID NIL RR CFM CONFIRM YES YRS YEARS HAM RADIO CLUB SOTA POTA WWFF IOTA
 IC ICOM FT KENWOOD YAESU TS ELECRAFT KX K3 HOMEMADE HB HM QTHR LOC LOCATOR TIME UTC GMT MTR MTRS BAND HPE VERY MUCH THANKS PLEASE AGAIN WELL
+TERVE MOI MOIKKA HEI KIITOS KIITTI KII HYVAA HYVÄÄ PAIVAA PÄIVÄÄ ILTAA HUOMENTA YOTA YÖTÄ JA ON EI SE OLE OLEN OLI NYT TAALLA TÄÄLLÄ NIMI MINUN SINUN
+RAPORTTI RAPORTISTA KUSO KUSOSTA KUULUU KUULEMIIN HYVIN HYVA HYVÄ OK SAA SÄÄ ASTETTA PAKKASTA LUNTA ANTENNI RIGI TEHO WATTIA KUN NIIN MUTTA VIELA VIELÄ
+HEJ GOD DAG KVALL KVÄLL MORGON TACK FOR FÖR SA SÅ VI JAG AR ÄR OCH DET EN PA PÅ HAR MED INTE NAMN RAPPORT RAPPORTEN HALSNINGAR MVH GOTT NYTT AR ÅR
 73 88 72 55 599 5NN 579 589 559 569 449 339 = ? + ENN NN TT'''.split())
+SPLIT = 6                           # kuinka painavasti pitkä väli on sanaväli, vaikka sanat olisivat outoja
 CALLSIGN = re.compile(r'([A-Z0-9]{1,3}/)?([A-Z]{1,2}|[2-9][A-Z]|[A-Z][2-9])[0-9]{1,2}[A-Z]{1,4}(/[A-Z0-9]{1,3})?')
 
 
@@ -165,7 +182,7 @@ class Words:
     def _split(signs):
         n, best = len(signs), [(0.0, 0, '')]
         # väli muutetaan vain, kun se on lähellä rajaa
-        price = [3 * np.log(max(g, .05)) for _, g in signs]
+        price = [(SPLIT if g > 1 else 3) * np.log(max(g, .05)) for _, g in signs]
         for j in range(1, n + 1):
             got = (1e9, 0, '')
             inner = 0.0
@@ -203,6 +220,7 @@ class Reader:
         self.words, self.wait = Words(), 9.0    # edellisen merkin jälkeen kulunut väli / sanavälin raja
         self.known = {}             # sävel -> tuttu asema: samalla taajuudella vuorottelevat asemat luetaan heti
         self.tail = False           # merkin jälkeinen väli on vielä kesken
+        self.heard, self.many = 0, 0    # nykyisen aseman viimeisin merkki (näytteen numero) ja merkkien määrä
         self.pace = 0.0             # mitattu pisteen pituus nopeusnäyttöön, ms
 
     @property
@@ -232,13 +250,17 @@ class Reader:
         now = int(round(self.freq / hz))
         tops = [i for i in range(lo, hi) if s[i] == s[i - 3:i + 4].max() and clear(s, i, hz) > (SHUT if self.open else OPEN)]
         i = max(tops, key=lambda i: fit[i], default=lo + int(np.argmax(fit[lo:hi])))
+        if self.open and self.many > 3 and self.total - self.heard < HOLD * RATE and abs(i - now) > 4:
+            # ruuhkassa pysytään luettavassa asemassa; vain selvästi paremmin viritetty asema ohittaa sen
+            if abs(i * hz - self.pitch) + 50 > abs(self.freq - self.pitch):
+                return True
         was, self.open = self.open, clear(s, i, hz) > (SHUT if self.open else OPEN)
         if not self.open:
             return False
         if not was or (abs(i - now) > 4 and fit[i] > 3 * fit[now]):         # uusi tai selvästi voimakkaampi asema
             if self.dot and self.trust > 11.5:
                 self.known[self.freq] = self.total, self.dot, self.level, self.pace, self.gaps, self.rank, self.skew
-            self.freq, self.since, self.wait = i * hz, self.total, 9.0
+            self.freq, self.since, self.wait, self.many = i * hz, self.total, 9.0, 0
             old = min(self.known, key=lambda f: abs(f - self.freq), default=-99)
             if abs(old - self.freq) < 12 and self.total - self.known[old][0] < 60 * RATE:
                 _, self.dot, self.level, self.pace, self.gaps, self.rank, self.skew = self.known.pop(old)
@@ -416,7 +438,7 @@ class Reader:
                 if not false:
                     for k, x in enumerate(self._signs(code, inner)):
                         out += self.words.add(x, 0.6 if k else self.wait)
-                    self.spaced, self.wait = False, 0.0
+                    self.spaced, self.wait, self.heard, self.many = False, 0.0, self.total, self.many + 1
                     if len(code) > 1:
                         units = sum(2 if x == '.' else 4 for x in code) - 1
                         self.pace += (0.15 if self.pace else 1) * (long * self.dot / GRID / units - self.pace)
@@ -435,33 +457,106 @@ class Reader:
 
 
 class Listener:
-    """Ajaa lukijaa omassa säikeessään, jottei laskenta pätki ääntä. tell(teksti, nopeus) kutsutaan valmiista tekstistä."""
+    """Lukija omana ohjelmanaan, jotta laskenta käyttää toista ydintä eikä pätki ääntä. tell(teksti, nopeus) kutsutaan
+    valmiista tekstistä. Ohjelma lopetetaan, kun sitä ei ole tarvittu hetkeen."""
+    REST = 60                   # s
 
-    def __init__(self, table, tell):
-        self.table, self.tell = table, tell
-        self.reader, self.blocks, self.task, self.pitch = None, [], None, 600
+    def __init__(self, tell):
+        self.tell, self.pitch, self.reader = tell, 600, None      # reader: luettavan aseman järjestysnumero, None = ei lueta
+        self.blocks, self.count, self.used = [], 0, 0.0
+        self.proc, self.queue, self.born = None, None, -99.0
 
     def feed(self, pcm):
-        self.blocks = [*self.blocks[-100:], pcm]        # jos laskenta jää jälkeen, vanhin ääni ohitetaan
-        if len(self.blocks) >= 5 and not self.task:
-            self.reader = self.reader or Reader(self.table)
-            self.reader.pitch = self.pitch
-            self.task = asyncio.create_task(self._run(self.reader))
+        self.used = time.monotonic()
+        if self.reader is None:
+            self.count += 1
+            self.reader = self.count
+        self.blocks.append(pcm)
+        if len(self.blocks) < 5:
+            return
+        data, self.blocks = np.concatenate(self.blocks).tobytes(), []
+        if not self.proc or self.proc.poll() is not None:
+            if self.used - self.born < 10:                          # ei käynnistetä kaatuvaa ohjelmaa yhä uudelleen
+                return
+            self._open()
+        try:                                                        # jos laskenta jää jälkeen, uusin ääni ohitetaan
+            self.queue.put_nowait(HEAD.pack(self.reader, int(self.pitch), len(data)) + data)
+        except queue.Full:
+            pass
 
     def stop(self):
         self.reader, self.blocks = None, []
+        if self.proc and time.monotonic() - self.used > self.REST:
+            self.close()
 
     def fresh(self):
         """Taajuus vaihtui: uuden aseman nopeus ja tapa opitaan alusta."""
-        if self.reader:
+        if self.reader is not None:
             self.stop()
             self.tell(' ', 0)
 
-    async def _run(self, reader):
-        blocks, self.blocks = self.blocks, []
-        try:
-            out = await asyncio.to_thread(lambda: ''.join([reader(b) for b in blocks]))
-        finally:
-            self.task = None
-        if out and reader is self.reader:
-            self.tell(out, reader.wpm)
+    def close(self):
+        if self.proc:
+            self.proc.kill()
+            self.proc = None
+            try:
+                self.queue.put_nowait(None)
+            except queue.Full:
+                pass                                                # kirjoittaja huomaa katkenneen putken
+
+    def _open(self):
+        self.born, loop = time.monotonic(), asyncio.get_running_loop()
+        p = self.proc = subprocess.Popen(
+            [sys.executable, '-m', 'lbk.decode'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            cwd=pathlib.Path(__file__).parent.parent, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        q = self.queue = queue.Queue(100)                           # 10 s
+
+        def write():
+            try:
+                while (data := q.get()) is not None:
+                    p.stdin.write(data)
+                    p.stdin.flush()
+            except OSError:
+                pass
+
+        def listen():
+            for line in p.stdout:
+                try:
+                    loop.call_soon_threadsafe(self._said, *json.loads(line))
+                except RuntimeError:                                # palvelin on jo sulkeutunut
+                    break
+            p.wait()
+            if q.empty():
+                q.put(None)
+
+        for f in (write, listen):
+            threading.Thread(target=f, daemon=True, name='cw-lukija').start()
+
+    def _said(self, number, text, wpm):
+        if number == self.reader:
+            self.tell(text, wpm)
+
+
+HEAD = struct.Struct('<IHI')                # aseman järjestysnumero, sävelkorkeus, äänen pituus tavuina
+
+
+def main():
+    """Lukijan oma ohjelma: ääni sisään, rivit [numero, teksti, nopeus] ulos. Loppuu, kun palvelin sulkee putken."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    if hasattr(os, 'nice'):
+        os.nice(5)                          # radion ohjaus ja ääni ensin
+    read, number, reader = sys.stdin.buffer.read, None, None
+    while len(head := read(HEAD.size)) == HEAD.size:
+        n, pitch, size = HEAD.unpack(head)
+        pcm = np.frombuffer(read(size), np.int16)
+        if n != number:
+            number, reader = n, Reader(MORSE)
+        reader.pitch = pitch
+        out = ''.join([reader(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960)])
+        if out:
+            sys.stdout.write(json.dumps([n, out, reader.wpm]) + '\n')
+            sys.stdout.flush()
+
+
+if __name__ == '__main__':
+    main()

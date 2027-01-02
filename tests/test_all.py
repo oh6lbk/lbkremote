@@ -427,6 +427,30 @@ class Reading2(unittest.TestCase):
         r = decode.Reader(civ.MORSE); got = typed(r(x[i:i + 960]) for i in range(0, len(x) - 959, 960))
         self.assertIn('DE OH6LBK OH6LBK PSE K', got); self.assertAlmostEqual(r.wpm, 18, delta=2)
 
+    def test_cw_reader_stays_on_station_in_a_crowd(self):
+        """Kilpailuruuhka: oma asema pitää taukoja, ja 200 Hz:n päässä toinen kutsuu voimakkaampana koko ajan."""
+        a, b = np.concatenate([sim.morse('TU G4PIQ TEST', 32, 20, 590)] * 3) * .6, np.concatenate([sim.morse('CQ TEST DL1ABC DL1ABC', 28, 20, 800)] * 4) * .8
+        k = min(len(a), len(b)); x = (a[:k] + b[:k]).astype(np.int16); r = decode.Reader(civ.MORSE)
+        self.assertEqual(typed(r(x[i:i + 960]) for i in range(0, k - 959, 960)).split(), 'TU G4PIQ TEST'.split() * 3)
+
+    def test_reader_runs_as_its_own_program(self):
+        """Laskenta ei saa viedä aikaa ääneltä: teksti tulee toisesta ohjelmasta, uusi asema alkaa alusta ja ohjelma loppuu."""
+        async def go():
+            got, l = [], None; l = decode.Listener(lambda t, w: got.append(t)); x = sim.morse('CQ DE OH6LBK K', 25)
+            def feed(): [l.feed(x[i:i + 960]) for i in range(0, len(x) - 959, 960)]
+            async def until(f):
+                for _ in range(300):
+                    if f(): return True
+                    await asyncio.sleep(.1)
+            t0 = time.monotonic(); feed(); self.assertLess(time.monotonic() - t0, 1); p = l.proc
+            self.assertTrue(await until(lambda: 'DE OH6LBK K' in typed(got)), got); l.fresh(); self.assertIsNone(l.reader); got.clear(); feed(); self.assertIs(l.proc, p)
+            self.assertTrue(await until(lambda: 'DE OH6LBK K' in typed(got)), got)
+            l.stop(); self.assertIs(l.proc, p); l.used -= 100; l.stop(); self.assertIsNone(l.proc); self.assertIsNotNone(p.wait(5))
+        asyncio.run(go())
+
+    def test_word_gaps_without_known_words(self):
+        w = decode.Words(); self.assertEqual(typed(w.add(c, g) for c, g in (('X', 9), ('Å', .6), ('J', 1.5), ('Ö', .6), ('V', .6), ('Z', 1.5), ('U', .6))), 'XÅ JÖV ZU')
+
     def test_cw_reader_narrow_filter_and_neighbour(self):
         def read(pcm):
             r = decode.Reader(civ.MORSE); return typed(r(pcm[i:i + 960]) for i in range(0, len(pcm) - 959, 960))

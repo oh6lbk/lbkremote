@@ -199,7 +199,7 @@ class Station:
         self.cw_past, self.zero_task = collections.deque(maxlen=75), None      # CW-haku: viime äänet
         self.cw_side, self.cw_sure = -1, False                                  # mihin suuntaan viritys siirtää säveltä, onko varmistettu
         self.cw_place = 0                           # taajuus, jolla CW-lukija kuuntelee
-        self.reading, self.capture.on_pcm = decode.Listener(civ.MORSE, self._heard), self._read
+        self.reading, self.capture.on_pcm = decode.Listener(self._heard), self._read
 
     # --- radion otto ja palautus ---
     async def take(self, force=False):
@@ -1136,6 +1136,7 @@ def make_app(station, pin):
         for t in station.tasks:
             t.cancel()
         await station.give()                # radio ensin
+        station.reading.close()
         for c in list(station.clients.values()):
             await c.ws.close()
 
