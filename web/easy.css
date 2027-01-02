@@ -33,3 +33,4 @@
 #easy .eHush{padding:2px;line-height:1.1}#easy .eHush small{font-size:14px;line-height:1.05}#easy .eHush b{font-size:17px}
 @media (max-height:720px){#easy .eHush{height:56px}#easy .eHush~*,#easy .eR>.eRow button{height:56px}}
 #views .vFoot{display:flex;flex-wrap:wrap;gap:10px}#views .vFoot button{flex:1 1 140px;justify-content:center;min-height:54px;padding:0 8px;width:auto;text-align:center}#views .vFoot [hidden]{display:none}
+#views .vPwr{border-color:#ff7a6b}#views .vPwr.vOn{border-color:#3ee07f}
