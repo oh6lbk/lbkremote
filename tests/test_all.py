@@ -234,6 +234,51 @@ class RadioThread(unittest.TestCase):
                 half = (12, 25)[not released]; self.assertAlmostEqual(civ.to_percent(self.f.levels[0x0A]), half, delta=1); self.assertAlmostEqual(self.r.state['power'], half, delta=1)
                 if not released: self.assertEqual(self.r.press('a'), 'Vapauta PTT ensin'); self.r.release('a')
 
+    def _stalls(self, heals=True):
+        """Radiolta tuleva tieto pysähtyy, mutta komennot menevät perille; portin uusi avaus korjaa (heals)."""
+        stuck, real, opens = [False], radio.port.read, []
+        def read(fd, t):
+            if stuck[0]: time.sleep(t); return None
+            return real(fd, t)
+        def opener():
+            opens.append(time.monotonic())
+            if heals: stuck[0] = False
+            return self.f.open()
+        self.r.opener = opener; p = mock.patch.object(radio.port, 'read', read); p.start(); self.addCleanup(p.stop)
+        self.assertTrue(wait(lambda: self.r.state.get('power') == 50, 5)); self.ev.clear()
+        return stuck, opens
+
+    def _talk(self, seconds):
+        t = time.monotonic(); on = True
+        while time.monotonic() - t < seconds: self.r.hold('a'); time.sleep(.02); on &= self.f.tx
+        return on
+
+    def test_short_usb_stall_keeps_tx(self):
+        stuck, opens = self._stalls(); self.assertIsNone(self.r.press('a')); self.assertTrue(wait(lambda: self.f.tx)); self._talk(.6)
+        for n in range(1, 4):
+            stuck[0] = True; self.assertTrue(self._talk(1.5), 'lähetys katkesi'); self.assertEqual(len(opens), n); self.assertFalse(stuck[0])
+        self.assertEqual(self.ev, []); self.assertTrue(self.r.state['link']); self.assertEqual(self.r.state['power'], 50)
+        # PTT vapautetaan pysähdyksen aikana: lähetys loppuu heti
+        stuck[0] = True; self.r.release('a'); self.assertTrue(wait(lambda: not self.f.tx, .3)); self.assertTrue(wait(lambda: self.r.state['tx'] is False and not stuck[0], 1))
+        self.assertIsNone(self.r.press('a')); self.assertTrue(wait(lambda: self.f.tx, .5))
+        # käyttäjän yhteys katkeaa samaan aikaan
+        stuck[0] = True; self.assertTrue(wait(lambda: not self.f.tx, 1.5)); self.assertEqual(self.ev, ['yhteys'])
+
+    def test_lasting_usb_stall_ends_tx(self):
+        stuck, opens = self._stalls(False); self.r.press('a'); self.assertTrue(wait(lambda: self.f.tx)); self._talk(.6)
+        stuck[0] = True; t = time.monotonic()
+        while time.monotonic() - t < 2 and self.f.tx: self.r.hold('a'); time.sleep(.02)
+        self.assertLess(time.monotonic() - t, 1.4); self.assertEqual(self.ev, ['usb']); self._talk(.5); self.assertFalse(self.f.tx); self.assertLess(len(opens), 5)
+
+    def test_swr_guard_over_stalls(self):
+        stuck, opens = self._stalls(); self.r.press('a'); self.assertTrue(wait(lambda: self.f.tx)); self._talk(.6)
+        stuck[0] = True; self.f.swr = 200; self._talk(1.5); self.assertFalse(self.f.tx); self.assertEqual(self.ev, ['swr'])
+
+    def test_constant_stalls_end_tx(self):
+        stuck, opens = self._stalls(); self.r.press('a'); self.assertTrue(wait(lambda: self.f.tx)); self._talk(.6)
+        for _ in range(8): stuck[0] = True; self._talk(1)
+        self.assertFalse(self.f.tx); self.assertEqual(self.ev[0], 'usb'); self.assertLessEqual(len(opens), 7)
+
     def test_silent_radio_ends_tx_soon(self):
         self.r.press('a'); self.assertTrue(wait(lambda: self.r.state['tx'])); self.f.mute = True; t = time.monotonic()
         while time.monotonic() - t < 2 and self.f.tx: self.r.hold('a'); time.sleep(.05)

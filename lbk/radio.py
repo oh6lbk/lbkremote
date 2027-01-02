@@ -22,6 +22,9 @@ ANSWER_S = 0.12     # radion vastausta odotetaan enintään näin kauan ennen se
 CW_LEAD_S = 0.2     # radio vaihtuu ensin lähetykselle; muuten ensimmäinen piste venyy pitkäksi
 CW_HANG_S = 0.2     # lähetys jatkuu näin kauan viimeisen CW-merkin jälkeen, ellei avainta paineta
 MUTE_TX_S = 1.0     # lähetys loppuu, jos radio ei sen aikana vastaa: USB-yhteys voi olla katkennut
+STALL_S = 0.35      # lähetyksen aikana radio vastaa 50 ms välein: tämän hiljaisuuden jälkeen portti avataan heti uudelleen
+STALLS = 5          # näin monta pysähdystä STALLS_IN_S sisällä: lähetys lopetetaan
+STALLS_IN_S = 20
 RUSH_S = 60         # katkon jälkeen porttia yritetään avata tiheästi näin kauan, kunnes lähetys on varmasti loppunut
 SILENT_S = 8        # radio on tämän verran hiljaa: portti avataan uudelleen
 SCOPE_S = 3         # spektrikuvaa ei tule: se pyydetään uudelleen (radio unohtaa pyynnön sammuessaan)
@@ -111,6 +114,8 @@ class Radio(threading.Thread):
         self.lost_at = None       # yhteys katkesi lähetyksen aikana eikä radio ole vielä vahvistanut vastaanottoa
         self.cut = None           # [teho %, seuraava pyyntö, luovutusaika]: katkon jälkeen teho puoleen, ettei sama toistu heti
         self.off = False          # käyttäjä sammutti radion
+        self.repairs = collections.deque(maxlen=STALLS)    # milloin portti avattiin uudelleen kesken lähetyksen
+        self.swr_at = 0.0
 
     # --- kutsut muista säikeistä ---
     def send(self, *frames, **expect):
@@ -217,6 +222,8 @@ class Radio(threading.Thread):
             self._merge(new)
         if self.cut and self.lost_at is None and self.state['tx'] is False:
             self._less_power(now, 'power' in new)
+        if 'swr' in new:
+            self.swr_at = now
         if 'swr' in new or 'po' in new:
             self._guard(now, civ.swr_value(new['swr']) if 'swr' in new else None)
 
@@ -257,6 +264,18 @@ class Radio(threading.Thread):
             self._unkey()
         log.warning('yhteys radioon katkesi lähetyksen aikana')
         self.on_event('usb')
+
+    def _repair(self, now):
+        """Lähete häiritsi USB:tä: radiolta tuleva tieto pysähtyi, mutta komennot menevät yleensä perille. Portti avataan heti uudelleen
+        lähetystä katkaisematta. Jos radio ei vastaa MUTE_TX_S:n sisällä, lähetys loppuu kuten muissakin katkoissa."""
+        with self.lock:
+            fd, self.fd = self.fd, None
+        try:
+            port.close(fd)
+        except OSError:
+            pass
+        self.fd = self.opener()
+        log.warning('USB pysähtyi lähetyksen aikana: portti avattiin uudelleen, %d ms', (time.monotonic() - now) * 1000)
 
     def _pause(self, length):
         rush = self.lost_at and time.monotonic() - self.lost_at < RUSH_S
@@ -348,12 +367,27 @@ class Radio(threading.Thread):
         next_poll, turn, slow, wait_until = 0.0, 0, 0, 0.0
         last = b''
         scope_at = opened       # viimeisin spektrikuva tai sen pyyntö
+        tried, tries = 0.0, 0   # portin avaukset tämän hiljaisuuden aikana
         try:
             while self.run_flag:
                 now = time.monotonic()
                 self._guard(now)
                 if self.keyer.on and self.heard and now - max(self.heard, self.keyer.since) > MUTE_TX_S:
                     self._lost()
+                if self.heard and (self.keyer.on or self.unkey_at) and not self.off:
+                    if self.heard > tried:
+                        tries = 0
+                    if tries < 2 and now - max(self.heard, self.keyer.since if self.keyer.on else 0, tried) > STALL_S:
+                        if self.keyer.on and not tries:
+                            # SWR on nähtävä pysähdysten välissä, eikä jatkuvasti katkeilevalla yhteydellä lähetetä
+                            often = len(self.repairs) == STALLS and now - self.repairs[0] < STALLS_IN_S
+                            if often or self.repairs and now - self.repairs[-1] < STALLS_IN_S and self.swr_at < self.repairs[-1]:
+                                self._lost()
+                            self.repairs.append(now)
+                        self._repair(now)
+                        split, wait_until = civ.Splitter(), 0.0
+                        tried, tries = time.monotonic(), tries + 1
+                        continue
                 with self.lock:
                     if self.unkey_at and now >= self.unkey_at:
                         self.queue.appendleft(civ.TX_READ)
@@ -413,7 +447,8 @@ class Radio(threading.Thread):
         finally:
             # Portti ei koskaan sulkeudu niin, että radio jäisi lähettämään
             try:
-                self._write(civ.TX_OFF + civ.CW_STOP)
-                port.drain(self.fd)
+                if self.fd is not None:
+                    self._write(civ.TX_OFF + civ.CW_STOP)
+                    port.drain(self.fd)
             except OSError:
                 pass
