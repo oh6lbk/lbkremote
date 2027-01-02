@@ -2,11 +2,11 @@
 
 *[Suomeksi](README.md) · [Website](https://oh6lbk.github.io/lbkremote/en.html)*
 
-### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.18/lbkremote-1.9.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
+### 📱 [Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.19/lbkremote-1.9.apk) · 💻 [Install on the Raspberry Pi](#installing) · 🪟 [Install on Windows (trial)](#a-windows-computer-instead-of-a-raspberry-pi)
 
 **The app alone is not enough.** First install the program on a Raspberry Pi or Windows computer. Your phone also needs the free Tailscale app, logged in with the same account.
 
-> **Test version 0.9.18.** The program has been tried with only one IC-7300.
+> **Test version 0.9.19.** The program has been tried with only one IC-7300.
 > Start with low power and a dummy load, next to the radio.
 > Report problems in [Issues](https://github.com/oh6lbk/lbkremote/issues). Never post your address or PIN there.
 
@@ -225,13 +225,13 @@ Optional. It shows the same page as the browser, and in addition:
 - listening continues with the screen off
 - a volume button of the phone can be the PTT: *Set* → *Program* → *Volume button*
 - the PTT button of a Bluetooth microphone works without Chrome. Works with the Inrico B01; the button of a Dellking microphone has not been made to work
-- **Map** (in the simple view) opens Google Maps while the radio keeps playing. The back button of the phone brings the radio back to the front. Drive safely
+- **Map** (in the simple view) opens Google Maps while the radio keeps playing. The back button of the phone brings the radio back to the front. The button is also shown in the browser of the phone, but listening in the background is more reliable in the app. Drive safely
 - **a wired microphone** in the headphone socket, or in the charging port with an adapter, including its PTT: plug it in and press *Mic* in the simple view (or *Set* → *Microphone* → *Wired PTT*). If the microphone only gives a short pulse, the program notices it: the first pulse starts transmitting and the next one stops it. **Check on the screen that the transmission has ended.** Tried with one microphone in the headphone socket; the PTT works only while LBKREMOTE is visible
 - during a phone call the radio is muted and transmitting is blocked (not yet tried with a real call)
 
 You need Android 8 or newer, and version 0.9.5 or newer of the program on the Raspberry Pi. The map button, wired microphone and call detection need version 0.9.18 and app 1.9.
 
-1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.18/lbkremote-1.9.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
+1. Open this link on the phone: **[Download the Android app](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.19/lbkremote-1.9.apk)**. Then open the downloaded file (in Chrome: menu → *Downloads*).
 2. The phone gives a warning because the app does not come from the Play Store. Allow installing from the browser you used, and remove that permission afterwards if you like.
 3. Keep Tailscale on, open LBKREMOTE and type the same address as in the browser.
 

@@ -2,11 +2,11 @@
 
 *[In English](README.en.md) · [Esittelysivu](https://oh6lbk.github.io/lbkremote/)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.18/lbkremote-1.9.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.19/lbkremote-1.9.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
 
 **Pelkkä sovellus ei riitä.** Asenna ensin ohjelma Raspberryyn tai Windowsiin. Puhelimeen tarvitset myös ilmaisen Tailscalen, kirjautuneena samalla tilillä.
 
-> **Testiversio 0.9.18.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.19.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -221,13 +221,13 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 - kuuntelu jatkuu, kun näyttö on kiinni
 - puhelimen äänenvoimakkuuspainike voi olla PTT: *Säädöt* → *Ohjelma* → *Äänenvoimakkuuspainike*
 - Bluetooth-mikrofonin PTT-painike toimii ilman Chromea. Toimii Inrico B01:llä; Dellkingin painiketta ei ole saatu toimimaan
-- **Navi** (karvalakkimallissa) avaa Google Mapsin, ja radio kuuluu taustalla. Puhelimen paluunuoli tuo radion takaisin esiin. Aja turvallisesti
+- **Navi** (karvalakkimallissa) avaa Google Mapsin, ja radio kuuluu taustalla. Puhelimen paluunuoli tuo radion takaisin esiin. Nappi näkyy myös puhelimen selaimessa, mutta sovelluksessa kuuntelu jatkuu taustalla varmemmin. Aja turvallisesti
 - **langallinen mikrofoni** kuulokeliitännässä tai latausliitännän sovittimella, myös sen PTT: kytke mikrofoni ja paina karvalakkimallissa *Mikki* (tai *Säädöt* → *Mikrofoni* → *Langallinen PTT*). Jos mikrofoni antaa vain lyhyen pulssin, ohjelma huomaa sen: ensimmäinen pulssi aloittaa lähetyksen ja seuraava lopettaa. **Katso ruudulta, että lähetys loppui.** Kokeiltu yhdellä mikrofonilla kuulokeliitännässä; PTT toimii vain, kun LBKREMOTE on näkyvissä
 - puhelun ajaksi radio hiljenee ja lähetys lukittuu (kokeilematta oikealla puhelulla)
 
 Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman. Navi, langallinen mikrofoni ja puhelun tunnistus vaativat version 0.9.18 ja sovelluksen 1.9.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.18/lbkremote-1.9.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.19/lbkremote-1.9.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 
