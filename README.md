@@ -2,11 +2,11 @@
 
 *[In English](README.en.md) · [Esittelysivu](https://oh6lbk.github.io/lbkremote/)*
 
-### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.17/lbkremote-1.2.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
+### 📱 [Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.18/lbkremote-1.9.apk) · 💻 [Asenna Raspberryyn](#asennus) · 🪟 [Asenna Windowsiin (kokeilu)](#windows-tietokone-raspberryn-sijasta)
 
 **Pelkkä sovellus ei riitä.** Asenna ensin ohjelma Raspberryyn tai Windowsiin. Puhelimeen tarvitset myös ilmaisen Tailscalen, kirjautuneena samalla tilillä.
 
-> **Testiversio 0.9.17.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
+> **Testiversio 0.9.18.** Ohjelmaa on kokeiltu vasta yhdellä IC-7300:lla.
 > Kokeile ensin pienellä teholla ja keinokuormalla, radion vieressä.
 > Kerro vioista kohdassa [Issues](https://github.com/oh6lbk/lbkremote/issues). Älä laita sinne osoitettasi tai PIN-koodiasi.
 
@@ -18,9 +18,12 @@ iPhonella ja iPadilla ohjelman pitäisi toimia Safarissa, mutta sitä ei ole vie
 
 <img src="kuvat/pysty.jpg" width="250" alt="Puhelin pystyssä: spektri, viritysnuppi, bandit ja PTT"> <img src="kuvat/cw.jpg" width="250" alt="CW-painikkeet ja CW-lukija puhelimessa"> <img src="kuvat/cw-kirjoitus.jpg" width="250" alt="CW:n lähetys kirjoittamalla: iso näppäimistö ja CW-lukija">
 
+<img src="kuvat/karvalakki.jpg" width="250" alt="Karvalakkimalli: iso taajuus, isot napit ja iso PTT"> <img src="kuvat/karvalakki-vaaka.jpg" width="500" alt="Karvalakkimalli puhelin vaakatasossa">
+
 <img src="kuvat/vaaka.jpg" width="760" alt="Puhelin vaakatasossa: PTT vasemmalla, näyttö keskellä, viritysnuppi oikealla">
 
 - Radion etupaneelia muistuttava näkymä tietokoneelle, tabletille ja puhelimelle, pystyssä ja vaakatasossa. Entinen näkymä jää valittavaksi (*Säädöt* → *Ohjelma*)
+- **Karvalakkimalli:** pelkistetty näkymä isoilla napeilla, esim. heikkonäköiselle tai autoon. Näkymä vaihtuu napista *Näkymä* tai *Valikko*; samasta valikosta radio menee päälle ja pois
 - Kuuntelu ja puhe (PTT), 1750 Hz:n avausääni FM:llä
 - CW kolmella tavalla: iambic (A), bug tai käsiavain; merkit lähettää radion oma avain
 - CW-lukija kirjoittaa kuullun sähkötyksen tekstinä (kokeilu); lukuikkunan saa suureksi. AUTO-nappi virittää kuuluvan CW-aseman kohdalleen
@@ -40,6 +43,8 @@ iPhonella ja iPadilla ohjelman pitäisi toimia Safarissa, mutta sitä ei ole vie
 - Bluetooth-mikrofonin PTT-painike: *Säädöt* → *Mikrofoni* → *Bluetooth-PTT* (Android, uusi Chrome). Kokeiltu Inrico B01:llä; Zello pitää sulkea ensin
 - PTT-lukitus: yksi napautus aloittaa lähetyksen ja toinen lopettaa sen (*Säädöt* → *Mikrofoni*)
 - Taustamelun ja tuulen vaimennus puheesta
+
+- Jos USB-yhteys radioon katkeaa lähetyksen aikana, ohjelma pudottaa tehon puoleen ennen seuraavaa lähetystä
 
 ## Vastuu
 
@@ -216,10 +221,13 @@ Vapaaehtoinen. Se näyttää saman sivun kuin selain, ja lisäksi:
 - kuuntelu jatkuu, kun näyttö on kiinni
 - puhelimen äänenvoimakkuuspainike voi olla PTT: *Säädöt* → *Ohjelma* → *Äänenvoimakkuuspainike*
 - Bluetooth-mikrofonin PTT-painike toimii ilman Chromea. Toimii Inrico B01:llä; Dellkingin painiketta ei ole saatu toimimaan
+- **Navi** (karvalakkimallissa) avaa Google Mapsin, ja radio kuuluu taustalla. Puhelimen paluunuoli tuo radion takaisin esiin. Aja turvallisesti
+- **langallinen mikrofoni** kuulokeliitännässä tai latausliitännän sovittimella, myös sen PTT: kytke mikrofoni ja paina karvalakkimallissa *Mikki* (tai *Säädöt* → *Mikrofoni* → *Langallinen PTT*). Jos mikrofoni antaa vain lyhyen pulssin, ohjelma huomaa sen: ensimmäinen pulssi aloittaa lähetyksen ja seuraava lopettaa. **Katso ruudulta, että lähetys loppui.** Kokeiltu yhdellä mikrofonilla kuulokeliitännässä; PTT toimii vain, kun LBKREMOTE on näkyvissä
+- puhelun ajaksi radio hiljenee ja lähetys lukittuu (kokeilematta oikealla puhelulla)
 
-Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman.
+Tarvitset Android 8:n tai uudemman ja Raspberryyn ohjelman version 0.9.5 tai uudemman. Navi, langallinen mikrofoni ja puhelun tunnistus vaativat version 0.9.18 ja sovelluksen 1.9.
 
-1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.17/lbkremote-1.2.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
+1. Avaa puhelimella tämä linkki: **[Lataa Android-sovellus](https://github.com/oh6lbk/lbkremote/releases/download/v0.9.18/lbkremote-1.9.apk)**. Avaa sitten ladattu tiedosto (Chromessa valikko → *Lataukset*).
 2. Puhelin varoittaa, koska sovellus ei tule Play-kaupasta. Salli asennus siitä selaimesta, jolla latasit, ja ota lupa halutessasi pois asennuksen jälkeen.
 3. Pidä Tailscale päällä, avaa LBKREMOTE ja kirjoita sama osoite kuin selaimessa.
 
