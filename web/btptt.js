@@ -19,6 +19,7 @@ else{
   const text=(s)=>{txt($("btTxt"),s?T(s):"");for(const k in btn)btn[k].classList.toggle("on",kind===k)};
   const up=()=>{if(mine){mine=false;release()}};
   // painikkeen tuntemattomatkin viestit lokiin, jotta uudelle mikrofonille voi lisätä tuen
+  globalThis.btState=()=>!kind?0:linked?2:1;      // 0 = ei käytössä, 1 = yhdistetään, 2 = yhdistetty
   let heap=[],heapT;const raw=b=>{if(unknown>=30)return;heap.push(...b);clearTimeout(heapT);heapT=setTimeout(()=>{unknown++;note("viesti "+heap.slice(0,60).map(x=>x.toString(16).padStart(2,"0")).join(" "));heap=[]},150)};
   addEventListener("keydown",e=>{if(kind&&e.key.length>1&&unknown++<30)note("nappain "+e.key+" "+e.code)});
   // mikrofonin sammuminen lähettää puhelimelle myös taukokäskyn: se ei saa lopettaa kuuntelua
