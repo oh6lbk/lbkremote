@@ -8,14 +8,13 @@ function make(P={},late=.02){const tones=[],timers=[],track={enabled:false},b={c
     setTimeout:(f,ms)=>timers.push({f,at:now+ms}),clearTimeout:i=>{if(timers[i-1])timers[i-1].f=null}});c.window=c;vm.runInContext("var showTx=()=>{};"+src,c);
   const run=ms=>{const to=now+ms;for(;;){const n=timers.filter(t=>t.f&&t.at<=to).sort((x,y)=>x.at-y.at)[0];if(!n)break;now=n.at;const f=n.f;n.f=null;f()}now=to};
   return{c,tones,track,run,tx:on=>{c.tx=on;c.showTx()},now:()=>now/1000}}
-{const m=make();m.tx(true);a.strictEqual(m.tones.length,1);a.ok(m.tones[0].end+.02<.35,"aloitusääni ehtisi lähetykseen");
-  m.track.enabled=true;m.run(5000);m.tx(false);a.strictEqual(m.tones.length,2);a.ok(m.tones[1].t>=m.now()+.15,"lopetusääni liian aikaisin");
+{const m=make();m.tx(true);a.strictEqual(m.tones.length,0,"alussa ei saa kuulua ääntä");
+  m.track.enabled=true;m.run(5000);m.tx(false);a.strictEqual(m.tones.length,1);a.ok(m.tones[0].t>=m.now()+.15,"lopetusääni liian aikaisin");
   // uusi lähetys heti perään: vanha ääni loppuu
-  m.run(50);m.tx(true);a.ok(m.tones[1].end<=m.now())}
-{const m=make();m.tx(true);m.track.enabled=true;m.run(159900);a.strictEqual(m.tones.length,1);m.run(150);a.strictEqual(m.track.enabled,false,"mikrofoni auki varoituksen aikana");
+  m.run(50);m.tx(true);a.ok(m.tones[0].end<=m.now())}
+{const m=make();m.tx(true);m.track.enabled=true;m.run(159900);a.strictEqual(m.tones.length,0);m.run(150);a.strictEqual(m.track.enabled,false,"mikrofoni auki varoituksen aikana");
   const end=Math.max(...m.tones.map(o=>o.end));a.ok(end<160.42);m.run(500);a.strictEqual(m.track.enabled,true,"mikrofoni jäi kiinni")}
 {const m=make();m.tx(true);m.run(160050);m.track.enabled=false;m.tx(false);m.run(1000);a.strictEqual(m.track.enabled,false,"mikrofoni aukesi lähetyksen jälkeen")}
-{const m=make();m.tx(true);m.c.txBad=true;m.tx(false);a.strictEqual(m.tones.length,4);m.tx(true);m.tx(false);a.strictEqual(m.tones.length,6)}
-a.strictEqual((()=>{const m=make({},.35);m.tx(true);return m.tones.length})(),0,"hidas äänilaite");
+{const m=make();m.tx(true);m.c.txBad=true;m.tx(false);a.strictEqual(m.tones.length,3);m.tx(true);m.tx(false);a.strictEqual(m.tones.length,4)}
 a.strictEqual((()=>{const m=make({beep:false});m.tx(true);m.run(170000);m.tx(false);return m.tones.length})(),0);
 console.log("OK beep");
