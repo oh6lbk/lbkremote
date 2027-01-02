@@ -5,12 +5,12 @@ let easySet;
 {const root=document.documentElement,B=(cls,s,act)=>{const b=el("button",cls,s);if(act)b.onclick=act;return b},free=()=>own&&st.link&&!tx&&!st.tx&&!onPhone;
   const box=el("div");box.id="easy";box.hidden=true;
   const top=el("div","eTop"),mode=el("b"),state=el("span"),leaveB=B("viewBtn",T("Näkymä"));top.append(mode,state,leaveB);state.setAttribute("role","status");
-  const freq=B("eFreq","",()=>{if(free()){bands.hidden=false}}),met=el("div","eMet"),bar=el("i"),val=el("b"),track=el("div");track.append(bar);met.append(track,val);
+  const openB=()=>{if(free())bands.hidden=false},freq=B("eFreq","",openB),bandB=B("eBand","",openB),bandT=el("b"),met=el("div","eMet"),bar=el("i"),val=el("b"),track=el("div");track.append(bar);met.append(track,val);
   // pohjassa pidetty nuoli virittää jatkuvasti; lähetys, puhelu tai sormen nosto lopettaa
   const arrow=(n,s,name)=>{const b=B("eArr",s);b.setAttribute("aria-label",T(name));let t;const stop=()=>clearTimeout(t),one=()=>{if(free()){if(scan.on)send("scan",false);turn(n)}else stop()};
     b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}stop();const go=()=>{t=setTimeout(go,120);one()};t=setTimeout(go,450);one()};
     for(const x of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(x,stop);addEventListener("blur",stop);b.onclick=e=>{if(!e.detail)one()};b.oncontextmenu=e=>e.preventDefault();return b};
-  const arrows=el("div","eRow");arrows.append(arrow(-1,"◀","Taajuus alas"),arrow(1,"▶","Taajuus ylös"));
+  bandB.append(el("small","",T("Bandi")),bandT);const arrows=el("div","eRow");arrows.append(arrow(-1,"◀","Taajuus alas"),bandB,arrow(1,"▶","Taajuus ylös"));
   const modes=el("div","eRow");for(const m of ["LSB","USB","CW","FM"])modes.append(B("",m,()=>{if(free())send("mode",m,{data:false})}));
   const STEPS=[100,1000,5000,10000,12500],step=B("","",()=>{P.step=STEPS[(STEPS.indexOf(P.step)+1)%STEPS.length];keep();show()});
   // viritin lähettää kantoaaltoa: siksi sitä pidetään sekunti pohjassa, eikä lyhyt osuma tee mitään
@@ -40,7 +40,7 @@ let easySet;
     txt(freq,st.freq?s.slice(0,-6)+"."+s.slice(-6,-3)+","+s.slice(-3,-2):"–");freq.setAttribute("aria-label",T("Taajuus {0}. Vaihda bandi.",freq.textContent));
     bar.style.width=Math.min(100,(st.tx?(st.po||0)/213:(st.s||0)/241)*100)+"%";txt(val,st.link?(st.tx?watts(st.po||0)+" W":sTxt(st.s||0)):"–");
     for(const b of modes.children){const y=b.textContent===st.mode;b.classList.toggle("on",y);b.setAttribute("aria-pressed",y)}
-    txt(step,P.step<1000?P.step+" Hz":(P.step/1000).toLocaleString(P.en?"en":"fi")+" kHz");vol._draw();sql._draw();txt(hushT,T(["pois","tavallinen","vahva"][P.hush]));hushB.classList.toggle("on",P.hush===2);hushB.hidden=isCw();sql.hidden=st.mode!=="FM";spd.hidden=!isCw();txt(spdT,(st.wpm||"–")+" WPM");
+    txt(step,P.step<1000?P.step+" Hz":(P.step/1000).toLocaleString(P.en?"en":"fi")+" kHz");vol._draw();sql._draw();const bd=band(now());txt(bandT,bd?bd[0]+" m":"–");for(const b of bands.children)b.classList.toggle("on",!!bd&&b.textContent===bd[0]+" m");txt(hushT,T(["pois","tavallinen","vahva"][P.hush]));hushB.classList.toggle("on",P.hush===2);hushB.hidden=isCw();sql.hidden=st.mode!=="FM";spd.hidden=!isCw();txt(spdT,(st.wpm||"–")+" WPM");
     box.classList.toggle("tx",!!air1);box.classList.toggle("off",!free());txt(big,T(need||"–"));big.hidden=!need;big.classList.toggle("dim",!live||onPhone);
     // PTT tulee juuri painetun napin paikalle: lyhyt tauko, jottei toinen napautus lähetä vahingossa
     if(asked!==need){const was=asked;asked=need;if(was&&!need){air.classList.add("wait");setTimeout(()=>air.classList.remove("wait"),1000)}}air.classList.toggle("need",!!need)}
